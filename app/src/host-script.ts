@@ -122,6 +122,7 @@ export const HOST_SCRIPT = `<script>
     timer = setTimeout(save, SAVE_DELAY_MS);
   }
   status.addEventListener("click", function () {
+    if (!link) { openCreate(); return; } // not connected: the badge reopens the Create a Campaign dialog
     if (status.dataset.state !== "failed") return;
     if (loadedPath !== characterPath) { if (retryLoad) retryLoad(); return; } // nothing loaded: load, never save
     if (conflicted) { setBusy(true); save(true); return; } // resend the overwrite the user chose
@@ -879,7 +880,98 @@ export const HOST_SCRIPT = `<script>
     showRoster();
   }
 
-  if (!link) setStatus("Not connected to a Campaign");
+  // ---- No link: offer to create a Campaign ----
+  function makeCopy(input, value) {
+    var copy = document.createElement("button");
+    copy.type = "button";
+    copy.textContent = "Copy";
+    copy.addEventListener("click", function () {
+      input.select();
+      var ok = navigator.clipboard ? navigator.clipboard.writeText(value) : Promise.reject();
+      ok.then(function () { copy.textContent = "Copied"; }, function () {
+        try { document.execCommand("copy"); copy.textContent = "Copied"; } catch (e) { copy.textContent = "Press Ctrl+C to copy"; }
+      });
+    });
+    return copy;
+  }
+  function linkRow(d, caption, value) {
+    var c = document.createElement("p");
+    c.textContent = caption;
+    var input = document.createElement("input");
+    input.readOnly = true;
+    input.setAttribute("value", value);
+    input.setAttribute("aria-label", caption);
+    input.addEventListener("focus", function () { input.select(); });
+    d.append(c, input, makeCopy(input, value));
+  }
+  function openCreate() {
+    if (document.getElementById("ts-host-dialog")) return; // one dialog at a time
+    var d = document.createElement("dialog");
+    d.id = "ts-host-dialog";
+    var h = document.createElement("h2");
+    h.textContent = "Create a Campaign";
+    var p = document.createElement("p");
+    p.textContent = "A Campaign holds your group's characters. You get a GM link to run it and a Join link to send to your players. Both are shown once, so save them. You can also use the sheet on its own: nothing is stored online.";
+    var name = document.createElement("input");
+    name.maxLength = 100;
+    name.placeholder = "Campaign name";
+    name.setAttribute("aria-label", "Campaign name");
+    var msg = document.createElement("p");
+    msg.setAttribute("role", "alert");
+    var create = document.createElement("button");
+    create.type = "button";
+    create.textContent = "Create Campaign";
+    var skip = document.createElement("button");
+    skip.type = "button";
+    skip.textContent = "Use the sheet on its own";
+    function close() { d.close(); d.remove(); }
+    skip.addEventListener("click", close);
+    d.addEventListener("cancel", function () { setTimeout(function () { if (d.parentNode) d.remove(); }, 0); }); // Esc dismisses the form
+    create.addEventListener("click", function () {
+      var n = name.value.trim();
+      if (!n) { msg.textContent = "Give the Campaign a name."; name.focus(); return; }
+      msg.textContent = "";
+      create.disabled = true;
+      api("/api/campaigns", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: n }) }).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (body) {
+        // The links are shown once: Esc must not lose them, so this view cannot be cancelled.
+        d.replaceChildren();
+        d.addEventListener("cancel", function (e) { e.preventDefault(); });
+        var h2 = document.createElement("h2");
+        h2.textContent = "Your Campaign links";
+        var w = document.createElement("p");
+        w.textContent = "Both links are shown once. Save them now (bookmark them or send them to yourself). Anyone who has the GM link can run this Campaign, and if you lose it you cannot get it back.";
+        var go = document.createElement("button");
+        go.type = "button";
+        go.textContent = "I have saved both, open the GM dashboard";
+        go.addEventListener("click", function () {
+          var token = /#gm=([A-Za-z0-9_-]+)$/.exec(body.gmLink)[1];
+          history.replaceState(null, "", location.pathname + location.search + "#gm=" + token);
+          location.reload();
+        });
+        d.append(h2, w);
+        linkRow(d, "GM link (keep it secret, it runs the Campaign)", body.gmLink);
+        linkRow(d, "Join link (send it to your players)", body.joinLink);
+        var gap = document.createElement("p");
+        d.append(gap, go);
+      }, function () {
+        msg.textContent = "Could not create the Campaign. Check your connection and try again.";
+        create.disabled = false;
+      });
+    });
+    d.append(h, p, name, msg, create, skip);
+    document.body.appendChild(d);
+    d.showModal();
+    name.focus();
+  }
+
+  if (!link) {
+    setStatus("Not connected to a Campaign (click to create one)");
+    status.style.cursor = "pointer";
+    openCreate();
+  }
   else if (link.kind === "edit") loadCharacter();
   else if (link.kind === "join") chooseJoin();
   else startGm();
