@@ -209,13 +209,13 @@ g('1fr 1fr',`<div>${h2('Apps')}${rows(12,'1.6fr 34px 1fr 1fr 1fr 1fr',['App','BP
 g('1fr 1fr',`<div>${h2('Hazards')}<div class="row">${lh('Radiation',tr(10,'rad'))}${['Sick','Hungry','Thirsty','Cold','Blinded','Exhausted'].map(x=>lh(x,tg('hz'+x,'md'))).join('')}</div></div><div>${h2('Addiction')}<div class="row">${ln('Drug','dr').replace('<label','<label style="flex:1"')}${lh('Dependency / tolerance',tr(8,'dep'))}${lh('Overdose?',tg('od','sm'))}</div></div>`,'gap:0 26px');
 
 // state
-let sketch='';const KEY='terminal-state-sheet';
+let sketch='';const KEY='terminal-state-sheet',SCHEMA=1,subs=new Set(); // SCHEMA: version of the saved JSON; subs: host change listeners
 const ov=new Set(),AUTO=new Set([...SKL,'hp','rs','fw','al','gcc','rep','cp','dmz','cred','ta']); // hand-edited auto fields; clearing a field hands it back to auto-fill
 const setA=(k,x)=>{if(!ov.has(k))$k(k).value=x};
 const B0=()=>({s:0,at:{},dr:[],sk:{},kit:{},au:[],ap:{}}),B=B0(),rd=n=>1+Math.floor(Math.random()*n); // B = character builder state, saved with the sheet
 const tl=()=>v('ld').startsWith('Tailor')?1:0; // Tailor-made: +1 Rep, not Cred
 const els=()=>document.querySelectorAll('[data-k]');
-function collect(){const o={};els().forEach(e=>{o[e.dataset.k]=e.classList.contains('tg')?e.classList.contains('on'):e.value});o._sketch=sketch;o._ov=[...ov];o._b=B;return o}
+function collect(){const o={};els().forEach(e=>{o[e.dataset.k]=e.classList.contains('tg')?e.classList.contains('on'):e.value});o._v=SCHEMA;o._sketch=sketch;o._ov=[...ov];o._b=B;return o}
 const num=v=>{const m=String(v||'').match(/\d+/);return m?+m[0]:0};
 const fr=s=>{const m=String(s||'').trim().replace('¼','1/4').replace('½','1/2').match(/^(\d+(?:\.\d+)?)(?:\/(\d+))?$/);return m?(m[2]?m[1]/m[2]:+m[1]):0};
 const $k=k=>document.querySelector('[data-k="'+k+'"]');
@@ -268,9 +268,12 @@ A.forEach(k=>{if(kc&&kc!==k&&(v(k)==='D12'||v(k+'m')==='D12'))w.push(k.toUpperCa
 document.getElementById('warn').textContent=w.length?'Check: '+w.join('; ')+'. Ignore if advancing.':'';
 document.getElementById('bgn').textContent=n.join('   //   ');
 [['alu','as','al','extra augments cost permanent stress or damage'],['gcu','gs','gcc','FORCE check to move far']].forEach(([id,p,lim,msg])=>{const u=Array.from({length:10},(_,i)=>fr(v(p+i))).reduce((a,b)=>a+b,0),l=num(v(lim));document.getElementById(id).textContent=u||v(lim)?'Used '+u+' / '+l+(u>l?' OVER: '+msg:''):''})}
-function apply(o){Object.keys(B).forEach(k=>delete B[k]);Object.assign(B,B0(),o._b||{});ov.clear();(o._ov||[]).forEach(k=>ov.add(k));fillDeps(k=>o[k]||'');els().forEach(e=>{const v=o[e.dataset.k];if(e.classList.contains('tg'))e.classList.toggle('on',!!v);else if(e.tagName=='SELECT'){e.value=[...e.options].some(x=>x.value==v)?v:(e.dataset.d||'')}else e.value=v||''});setSketch(o._sketch||'');recalc()}
+function apply(o){o=o||{};Object.keys(B).forEach(k=>delete B[k]);Object.assign(B,B0(),o._b||{});ov.clear();(o._ov||[]).forEach(k=>ov.add(k));fillDeps(k=>o[k]||'');els().forEach(e=>{const v=o[e.dataset.k];if(e.classList.contains('tg'))e.classList.toggle('on',!!v);else if(e.tagName=='SELECT'){e.value=[...e.options].some(x=>x.value==v)?v:(e.dataset.d||'')}else e.value=v||''});setSketch(o._sketch||'');recalc()}
 function setSketch(s){sketch=s;const b=document.getElementById('sk');b.querySelector('img')?.remove();if(s){const i=new Image();i.src=s;b.append(i)}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(collect()))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(collect()))}catch(e){}subs.forEach(f=>{try{f()}catch(e){}})}
+// Host hooks (see docs/adr/0001): copies in and out, onChange returns an unsubscribe. apply() stays silent so a host load does not echo back as a save.
+const copy=o=>JSON.parse(JSON.stringify(o));
+window.TSSheet={collect:()=>copy(collect()),apply:o=>apply(copy(o===undefined?null:o)),onChange:f=>{subs.add(f);return()=>subs.delete(f)}};
 function onEdit(k){const mx=A.includes(k.slice(0,-1))&&k.endsWith('m');
 if(A.includes(k)||mx){const a=mx?k.slice(0,-1):k;if(DICE.indexOf(v(a))>DICE.indexOf(v(a+'m'))){if(mx)$k(a).value=v(k);else $k(a+'m').value=v(a)}autoDerived()}
 if(k==='or'){fillDeps();const c=OR[v('or')];if(c&&c.length===1)$k('ca').value=c[0]}
