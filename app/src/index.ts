@@ -3,6 +3,7 @@ import { HOST_SCRIPT } from "./host-script";
 
 const MAX_BODY_CHARS = 4096;
 const MAX_NAME_CHARS = 100;
+const MAX_SHEET_CHARS = 1_000_000;
 
 function newToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -59,19 +60,86 @@ async function createCampaign(request: Request, env: Env): Promise<Response> {
   );
 }
 
-// Looks up the token header. Returns the Campaign name, or the rejecting
-// response: 401 for a missing or unknown token, 403 for the wrong kind.
-async function authorise(request: Request, env: Env, kind: "gm" | "join"): Promise<{ name: string } | Response> {
+type Caller = { kind: "gm" | "join"; name: string } | { kind: "edit"; name: string; characterId: string };
+
+// Looks up the token header. Returns who is calling, or the rejecting
+// response: 401 for a missing or unknown token.
+async function identify(request: Request, env: Env): Promise<Caller | Response> {
   const token = request.headers.get("x-link-token");
   if (!token) return error(401, "Missing link token");
-  const row = await env.DB.prepare(
+  const hash = await hashToken(token);
+  const link = await env.DB.prepare(
     "SELECT link.kind AS kind, campaign.name AS name FROM link JOIN campaign ON campaign.id = link.campaign_id WHERE link.token_hash = ?",
   )
-    .bind(await hashToken(token))
-    .first<{ kind: string; name: string }>();
-  if (!row) return error(401, "Unknown link token");
-  if (row.kind !== kind) return error(403, "This link cannot do that");
-  return { name: row.name };
+    .bind(hash)
+    .first<{ kind: "gm" | "join"; name: string }>();
+  if (link) return link;
+  const character = await env.DB.prepare(
+    "SELECT character.id AS characterId, campaign.name AS name FROM character JOIN campaign ON campaign.id = character.campaign_id WHERE character.edit_token_hash = ?",
+  )
+    .bind(hash)
+    .first<{ characterId: string; name: string }>();
+  if (character) return { kind: "edit", ...character };
+  return error(401, "Unknown link token");
+}
+
+// Like identify, but 403 unless the token is of the wanted kind.
+async function authorise<K extends Caller["kind"]>(
+  request: Request,
+  env: Env,
+  kind: K,
+): Promise<Extract<Caller, { kind: K }> | Response> {
+  const caller = await identify(request, env);
+  if (caller instanceof Response) return caller;
+  if (caller.kind !== kind) return error(403, "This link cannot do that");
+  return caller as Extract<Caller, { kind: K }>;
+}
+
+async function joinCampaign(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "join");
+  if (caller instanceof Response) return caller;
+  const token = newToken();
+  const now = Date.now();
+  await env.DB.prepare(
+    "INSERT INTO character (id, campaign_id, edit_token_hash, sheet, schema_version, rev, created_at, updated_at) " +
+      "SELECT ?, link.campaign_id, ?, '{}', NULL, 1, ?, ? FROM link WHERE link.token_hash = ?",
+  )
+    .bind(crypto.randomUUID(), await hashToken(token), now, now, await hashToken(request.headers.get("x-link-token") ?? ""))
+    .run();
+  return Response.json({ editLink: `${new URL(request.url).origin}/#edit=${token}` }, { status: 201 });
+}
+
+async function loadCharacter(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "edit");
+  if (caller instanceof Response) return caller;
+  const row = await env.DB.prepare("SELECT sheet, rev FROM character WHERE id = ?")
+    .bind(caller.characterId)
+    .first<{ sheet: string; rev: number }>();
+  if (!row) return error(404, "Not found");
+  return Response.json({ sheet: JSON.parse(row.sheet), rev: row.rev });
+}
+
+async function saveCharacter(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "edit");
+  if (caller instanceof Response) return caller;
+  const text = await request.text();
+  if (text.length > MAX_SHEET_CHARS) return error(413, "Sheet too large");
+  let sheet: unknown;
+  try {
+    sheet = (JSON.parse(text) as { sheet?: unknown }).sheet;
+  } catch {
+    return error(400, "Body must be JSON");
+  }
+  if (typeof sheet !== "object" || sheet === null || Array.isArray(sheet)) return error(400, "sheet must be an object");
+  const version = (sheet as { _v?: unknown })._v;
+  // Revision conflicts are not rejected yet; rev only counts saves.
+  const row = await env.DB.prepare(
+    "UPDATE character SET sheet = ?, schema_version = ?, rev = rev + 1, updated_at = ? WHERE id = ? RETURNING rev",
+  )
+    .bind(JSON.stringify(sheet), Number.isInteger(version) ? version : null, Date.now(), caller.characterId)
+    .first<{ rev: number }>();
+  if (!row) return error(404, "Not found");
+  return Response.json({ rev: row.rev });
 }
 
 function servePage(): Response {
@@ -100,8 +168,11 @@ export default {
     if (pathname === "/api/campaigns" && request.method === "POST") return createCampaign(request, env);
     if (request.method === "GET" && (pathname === "/api/campaign" || pathname === "/api/join")) {
       const result = await authorise(request, env, pathname === "/api/campaign" ? "gm" : "join");
-      return result instanceof Response ? result : Response.json(result);
+      return result instanceof Response ? result : Response.json({ name: result.name });
     }
+    if (pathname === "/api/join" && request.method === "POST") return joinCampaign(request, env);
+    if (pathname === "/api/character" && request.method === "GET") return loadCharacter(request, env);
+    if (pathname === "/api/character" && request.method === "PUT") return saveCharacter(request, env);
     return error(404, "Not found");
   },
 } satisfies ExportedHandler<Env>;

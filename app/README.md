@@ -36,11 +36,19 @@ JSON over HTTP. Tokens are sent in the `x-link-token` header, never in the URL.
 | `POST /api/campaigns` body `{"name": "..."}` | 201 `{name, gmLink, joinLink}`; links look like `<origin>/#gm=<token>` and `<origin>/#join=<token>` |
 | `GET /api/campaign` with a GM token | 200 `{name}` |
 | `GET /api/join` with a Join token | 200 `{name}` |
+| `POST /api/join` with a Join token | 201 `{editLink}`; creates a blank character in that Campaign. The link (`<origin>/#edit=<token>`) is returned this once; only its hash is stored |
+| `GET /api/character` with an Edit token | 200 `{sheet, rev}` for that token's own character |
+| `PUT /api/character` with an Edit token, body `{"sheet": {...}}` | 200 `{rev}`; replaces the sheet and increments `rev` (1 for a new character). Sheets over 1,000,000 characters get 413, a non-object sheet gets 400 |
 | any of the above with a missing or unknown token | 401 |
-| any of the above with a token of the wrong kind | 403 |
+| any of the above with a token of the wrong kind (an Edit token only works on the two character endpoints) | 403 |
 | `GET /` | the sheet with the host script injected |
 
-In the browser the host script exposes `window.TSHost` (`link`, `api(path, init)`, `setStatus(text)`) next to the sheet's `window.TSSheet`.
+A Character record (migration `0002_character.sql`) keeps the sheet JSON as TEXT, its schema version (the sheet's `_v`), `rev`, and created and updated times. `rev` only counts saves for now; conflicting saves are not rejected yet.
+
+In the browser the host script exposes `window.TSHost` (`link`, `api(path, init)`, `setStatus(text)`) next to the sheet's `window.TSSheet`, and drives the links:
+
+- `#join=<token>`: creates a character, shows the Edit link once (with a warning and a copy button), switches the address bar to `#edit=<token>`, then starts the character builder.
+- `#edit=<token>`: loads the character into the sheet and autosaves about 800 ms after each change. The badge bottom right shows Saved, Saving or Save failed (click it to retry). A character that fails to load is never overwritten.
 
 ## Deploying (owner, one time)
 
