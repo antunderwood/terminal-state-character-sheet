@@ -194,6 +194,31 @@ o.afterDelete={puts:puts(),badge:badge()};
     check("12: no saves are sent for a deleted character after the edit", o.afterDelete.puts.length === 0 && live.length === 0, { o: o.afterDelete, live });
     void a;
   }
+  // 13. Opening another character does not show the previous character's wizard progress.
+  {
+    const c = await campaign("E2E fresh");
+    await character(c.gm, { name: "Alpha" });
+    await character(c.gm, { name: "Bravo" });
+    const o = await dump("#gm=" + c.gm, PRE + `
+await w(500);
+const PL=document.getElementById('bld');
+btn('#ts-gm','Open Alpha').click();await w(1200);
+document.getElementById('bb').click();await w(500);
+const ht=PL.querySelector('[data-f="ht"]');ht.value='Human';ht.dispatchEvent(new Event('change',{bubbles:true}));await w(800);
+o.alpha={open:PL.classList.contains('open'),ticks:PL.querySelectorAll('.bc .ok').length};
+document.getElementById('ts-gm-back').click();await w(1500);
+o.afterBack=PL.classList.contains('open');
+btn('#ts-gm','Open Bravo').click();await w(1500);
+o.bravo={open:PL.classList.contains('open'),name:nm().value,ht:document.querySelector('[data-k=ht]').value};
+document.getElementById('bb').click();await w(500);
+o.reopened={open:PL.classList.contains('open'),ticks:PL.querySelectorAll('.bc .ok').length,step:(PL.querySelector('.bc .on')||{}).textContent};
+`);
+    check("13: the wizard shows progress while building Alpha", o.alpha && o.alpha.open && o.alpha.ticks >= 1, o.alpha);
+    check("13: going back to the Roster closes the wizard", o.afterBack === false, o);
+    check("13: opening Bravo leaves the wizard closed and Bravo's own data on the sheet", o.bravo && o.bravo.open === false && o.bravo.name === "Bravo" && o.bravo.ht === "", o.bravo);
+    check("13: opening the wizard for Bravo starts at step 1 with nothing ticked", o.reopened && o.reopened.open && o.reopened.ticks === 0 && /1 Humanity/.test(o.reopened.step || ""), o.reopened);
+  }
+
 } finally {
   stop();
 }

@@ -52,3 +52,13 @@ go(0);chg('ht','Fabricant');go(11);ok('fabricant no biomorph option',!has('pk','
 go(0);chg('ht','Ringer');chg('rc','Labor');go(11);click('pk','bm');ok('ringer caste biomorph auto row',[0,1,2].some(i=>gv('au'+i).includes('Backup Organs')),gv('au0')+'|'+gv('au1'));
 go(5);chg('co','Active');go(12);click('app','ty|WIZARD');ok('non-hacker typed app',gv('pa7')==='WIZARD'&&gv('pa0')==='HAMMER',gv('pa7'));
 go(13);ok('last step says Finish',[...PL.querySelectorAll('button')].find(b=>b.dataset.a==='next').textContent==='Finish');click('next');ok('finish closes panel',!PL.classList.contains('open'));
+
+// a load or clear from outside closes the panel, so it never shows another character's progress
+document.getElementById('bb').click();ok('reopens after finish',PL.classList.contains('open'));
+go(5);chg('co','Hacker');chg('pr','Decoder');ok('there is progress to forget',OK[5]());
+window.TSSheet.apply({});
+ok('loading another character closes the panel',!PL.classList.contains('open')&&!document.body.classList.contains('bo'));
+ok('and forgets the old progress',!B.a&&B.s===0&&!OK[5]());
+document.getElementById('bb').click();
+ok('reopening for a fresh character starts clean',PL.classList.contains('open')&&B.a===1&&B.s===0&&!PL.querySelector('.bc .ok'),PL.querySelector('.bc').innerHTML.slice(0,200));
+document.getElementById('clr').click();ok('Clear sheet closes the panel',!PL.classList.contains('open'));

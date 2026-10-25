@@ -222,6 +222,7 @@ let sketch='';const KEY='terminal-state-sheet',SCHEMA=1,subs=new Set(); // SCHEM
 const ov=new Set(),AUTO=new Set([...SKL,'hp','rs','fw','al','gcc','rep','cp','dmz','cred','ta']); // hand-edited auto fields; clearing a field hands it back to auto-fill
 const setA=(k,x)=>{if(!ov.has(k))$k(k).value=x};
 const B0=()=>({s:0,at:{},dr:[],sk:{},kit:{},au:[],ap:{}}),B=B0(),rd=n=>1+Math.floor(Math.random()*n); // B = character builder state, saved with the sheet
+let onLoaded=()=>{}; // the builder panel sets this: a load or clear from outside closes it, so it never shows another character's progress
 const tl=()=>v('ld').startsWith('Tailor')?1:0; // Tailor-made: +1 Rep, not Cred
 const els=()=>document.querySelectorAll('[data-k]');
 function collect(){const o={};els().forEach(e=>{o[e.dataset.k]=e.classList.contains('tg')?e.classList.contains('on'):e.value});o._v=SCHEMA;o._sketch=sketch;o._ov=[...ov];o._b=B;return o}
@@ -278,8 +279,8 @@ A.forEach(k=>{if(kc&&kc!==k&&(v(k)==='D12'||v(k+'m')==='D12'))w.push(k.toUpperCa
 document.getElementById('warn').textContent=w.length?'Check: '+w.join('; ')+'. Ignore if advancing.':'';
 document.getElementById('bgn').textContent=n.join('   //   ');
 [['alu','as','al','extra augments cost permanent stress or damage'],['gcu','gs','gcc','FORCE check to move far']].forEach(([id,p,lim,msg])=>{const u=Array.from({length:10},(_,i)=>fr(v(p+i))).reduce((a,b)=>a+b,0),l=num(v(lim));document.getElementById(id).textContent=u||v(lim)?'Used '+u+' / '+l+(u>l?' OVER: '+msg:''):''})}
-function apply(o){o=o&&typeof o=='object'?o:{};const T=x=>typeof x=='string'||typeof x=='number'?String(x):'',plain=x=>x&&typeof x=='object'&&!Array.isArray(x); // loading never throws on odd values: anything unknown is blank
-Object.keys(B).forEach(k=>delete B[k]);Object.assign(B,B0(),plain(o._b)?o._b:{});ov.clear();(Array.isArray(o._ov)?o._ov:[]).forEach(k=>ov.add(k));fillDeps(k=>T(o[k]));els().forEach(e=>{const v=o[e.dataset.k];if(e.classList.contains('tg'))e.classList.toggle('on',v===true);else if(e.tagName=='SELECT'){e.value=[...e.options].some(x=>x.value===T(v))?T(v):(e.dataset.d||'')}else e.value=T(v)});setSketch(typeof o._sketch=='string'?o._sketch:'');recalc()}
+function apply(o,keep){o=o&&typeof o=='object'?o:{};const T=x=>typeof x=='string'||typeof x=='number'?String(x):'',plain=x=>x&&typeof x=='object'&&!Array.isArray(x); // loading never throws on odd values: anything unknown is blank
+Object.keys(B).forEach(k=>delete B[k]);Object.assign(B,B0(),plain(o._b)?o._b:{});ov.clear();(Array.isArray(o._ov)?o._ov:[]).forEach(k=>ov.add(k));fillDeps(k=>T(o[k]));els().forEach(e=>{const v=o[e.dataset.k];if(e.classList.contains('tg'))e.classList.toggle('on',v===true);else if(e.tagName=='SELECT'){e.value=[...e.options].some(x=>x.value===T(v))?T(v):(e.dataset.d||'')}else e.value=T(v)});setSketch(typeof o._sketch=='string'?o._sketch:'');recalc();if(!keep)onLoaded()}
 function setSketch(s){sketch=s;const b=document.getElementById('sk');b.querySelector('img')?.remove();if(s){const i=new Image();i.src=s;b.append(i)}}
 let local=true; // host switch (TSSheet.localSave): false stops save() writing to this browser
 function save(){if(local)try{localStorage.setItem(KEY,JSON.stringify(collect()))}catch(e){}subs.forEach(f=>{try{f()}catch(e){}})}
@@ -388,12 +389,13 @@ return sec(1,'Starting gear','Pick one item from each row.',g.map(([r,i],n)=>`<h
 ()=>`<p>Contact Pool <b>${v('cp')}</b>. Spend it on new contacts, favours or rank increases. Rank 1 to 3 costs 1 point each, VIPs are always rank 3, some contacts need a minimum Rep or a PC type in the crew.</p>`+[0,1,2,3,4,5].map(i=>ftxt('cn'+i,'Contact '+(i+1))).join('')];
 const PN=document.createElement('aside');PN.id='bld';PN.innerHTML='<div class="bh"><b>BUILD CHARACTER</b><button data-a="close">Close</button></div><div class="bc"></div><div class="bb"></div><div class="bf"><button data-a="back">Back</button><button data-a="restart">Restart</button><button data-a="next">Next</button></div>';document.body.append(PN);
 const Q=s=>PN.querySelector(s);
+onLoaded=()=>{PN.classList.remove('open');document.body.classList.remove('bo')};
 function render(){Q('.bc').innerHTML=STEPS.map((s,i)=>`<button data-a="go" data-p="${i}" class="${i===B.s?'on ':''}${OK[i]()?'ok':''}">${s}</button>`).join('');Q('.bb').innerHTML=(B.msg?`<p class="m">${esc(B.msg)}</p>`:'')+R[B.s]();Q('[data-a="next"]').textContent=B.s===STEPS.length-1?'Finish':'Next'}
 const one=t=>{const n=rd(10);return (BD.APPEAR.rollTwice[t]||[]).includes(n)?BD.APPEAR[t][rd(9)-1]+' + '+BD.APPEAR[t][rd(9)-1]:BD.APPEAR[t][n-1]};
 const ACT={
 close(){PN.classList.remove('open');document.body.classList.remove('bo');return 1},
 go(p){B.s=+p;return 2},back(){B.s=Math.max(0,B.s-1);return 2},next(){if(B.s===STEPS.length-1)return ACT.close();B.s++;return 2},
-restart(){if(!confirm('Restart? This clears the sheet.'))return 2;apply({});B.a=1},
+restart(){if(!confirm('Restart? This clears the sheet.'))return 2;apply({},1);B.a=1},
 rollht(){const n=rd(8);setv('ht',band(BD.HUM,n).type);B.msg='D8 rolled '+n},
 rollneo(){const n=rd(6);B.neo=band(BD.NEO,n).type;B.msg='D6 rolled '+n},neo(p){B.neo=p},
 rollrc(){const n=rd(10);setv('rc',n<=3?'Security':n<=7?'Labor':n<=9?'Command':'Operations');B.msg='D10 rolled '+n},
@@ -418,6 +420,6 @@ kit(p){const[i,j]=p.split('|').map(Number);B.kit[i]=j;Object.keys(B.kit).forEach
 const adv=was=>{if(!was&&OK[B.s]()&&B.s<STEPS.length-1){B.msg='Step '+STEPS[B.s]+' complete';B.s++}}; // move on only when this action completed the step
 PN.onclick=e=>{const b=e.target.closest('button');if(!b)return;B.msg='';const was=OK[B.s](),r=ACT[b.dataset.a](b.dataset.p);if(r!==1){if(r!==2){sync();recalc();adv(was)}render();save()}};
 PN.onchange=e=>{const t=e.target,d=t.dataset,was=OK[B.s]();B.msg='';if(d.f)setv(d.f,t.value);else if(d.rel!==undefined){const i=+d.rel;if(t.value!=='')setv('rr'+i,BD.CONC[v('co')].relationships[+t.value].replace('___',v('rp'+i)||'___'))}else if(d.t)setv(d.t,t.checked);else if(d.gt!==undefined)B.gt=t.value;sync();recalc();adv(was);render();save()};
-document.getElementById('bb').onclick=()=>{if(!B.a){if(!confirm('Start a new character? This clears the sheet.'))return;apply({});B.a=1;sync();save()}
+document.getElementById('bb').onclick=()=>{if(!B.a){if(!confirm('Start a new character? This clears the sheet.'))return;apply({},1);B.a=1;sync();save()}
 const i=OK.findIndex(f=>!f());B.s=i<0?STEPS.length-1:i;PN.classList.add('open');document.body.classList.add('bo');render()};
 </script></body></html>
