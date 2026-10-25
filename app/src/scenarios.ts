@@ -7,11 +7,14 @@ const MAX_NAME_CHARS = 100;
 const MAX_NOTES_CHARS = 20_000;
 const MAX_PARTICIPANTS = 200;
 
-type Scenario = { id: string; name: string; notes: string; participants: string[]; createdAt: number };
+import { handleSnapshots, isSnapshotPath } from "./snapshots";
+
+type Status = "not_started" | "running" | "ended";
+type Scenario = { id: string; name: string; notes: string; status: Status; participants: string[]; createdAt: number };
 
 const error = (status: number, message: string) => Response.json({ error: message }, { status });
 
-const SELECT = "SELECT id, name, notes, created_at AS createdAt FROM scenario";
+const SELECT = "SELECT id, name, notes, status, created_at AS createdAt FROM scenario";
 
 async function withParticipants(env: Env, campaignId: string, rows: Omit<Scenario, "participants">[]): Promise<Scenario[]> {
   const { results } = await env.DB.prepare(
@@ -81,11 +84,11 @@ async function parseParticipants(env: Env, campaignId: string, value: unknown): 
 
 const insertParticipants = (env: Env, campaignId: string, scenarioId: string, ids: string[]) =>
   ids.map((characterId) =>
-    env.DB.prepare("INSERT INTO scenario_participant (scenario_id, campaign_id, character_id) VALUES (?, ?, ?)").bind(
-      scenarioId,
-      campaignId,
-      characterId,
-    ),
+    // Guarded by the status, so a start that lands between update()'s check and this batch wins.
+    env.DB.prepare(
+      "INSERT INTO scenario_participant (scenario_id, campaign_id, character_id) SELECT ?, ?, ? " +
+        "WHERE EXISTS (SELECT 1 FROM scenario WHERE id = ? AND campaign_id = ? AND status = 'not_started')",
+    ).bind(scenarioId, campaignId, characterId, scenarioId, campaignId),
   );
 
 async function parseWrite(request: Request, env: Env, campaignId: string) {
@@ -118,7 +121,14 @@ async function create(request: Request, env: Env, campaignId: string): Promise<R
     ).bind(id, campaignId, write.name, write.notes ?? "", now, now),
     ...insertParticipants(env, campaignId, id, participants),
   ]);
-  const scenario: Scenario = { id, name: write.name, notes: write.notes ?? "", participants, createdAt: now };
+  const scenario: Scenario = {
+    id,
+    name: write.name,
+    notes: write.notes ?? "",
+    status: "not_started",
+    participants,
+    createdAt: now,
+  };
   return Response.json(scenario, { status: 201 });
 }
 
@@ -131,10 +141,14 @@ async function show(env: Env, campaignId: string, id: string): Promise<Response>
 async function update(request: Request, env: Env, campaignId: string, id: string): Promise<Response> {
   const write = await parseWrite(request, env, campaignId);
   if (write instanceof Response) return write;
-  const found = await env.DB.prepare("SELECT 1 AS found FROM scenario WHERE id = ? AND campaign_id = ?")
+  const found = await env.DB.prepare("SELECT status FROM scenario WHERE id = ? AND campaign_id = ?")
     .bind(id, campaignId)
-    .first();
+    .first<{ status: Status }>();
   if (!found) return error(404, "Not found");
+  // Every participant has both Snapshots, so the list is fixed once the Scenario starts.
+  if (write.participants !== undefined && found.status !== "not_started") {
+    return error(400, "participants cannot change once the Scenario has started");
+  }
   await env.DB.batch([
     env.DB.prepare(
       "UPDATE scenario SET name = COALESCE(?, name), notes = COALESCE(?, notes), updated_at = ? WHERE id = ? AND campaign_id = ?",
@@ -142,7 +156,10 @@ async function update(request: Request, env: Env, campaignId: string, id: string
     ...(write.participants === undefined
       ? []
       : [
-          env.DB.prepare("DELETE FROM scenario_participant WHERE scenario_id = ? AND campaign_id = ?").bind(id, campaignId),
+          env.DB.prepare(
+            "DELETE FROM scenario_participant WHERE scenario_id = ? AND campaign_id = ? " +
+              "AND EXISTS (SELECT 1 FROM scenario WHERE id = ? AND campaign_id = ? AND status = 'not_started')",
+          ).bind(id, campaignId, id, campaignId),
           ...insertParticipants(env, campaignId, id, write.participants),
         ]),
   ]);
@@ -161,7 +178,9 @@ export async function handleScenarios(
   const one = /^\/api\/scenarios\/([A-Za-z0-9-]+)$/.exec(pathname);
   if (one && request.method === "GET") return show(env, campaignId, one[1]);
   if (one && request.method === "PATCH") return update(request, env, campaignId, one[1]);
-  return null;
+  return handleSnapshots(request, env, campaignId, pathname, (id) => show(env, campaignId, id));
 }
 
-export const isScenarioPath = (pathname: string) => pathname === "/api/scenarios" || pathname.startsWith("/api/scenarios/");
+// Also claims /api/snapshots/..., which snapshots.ts answers.
+export const isScenarioPath = (pathname: string) =>
+  pathname === "/api/scenarios" || pathname.startsWith("/api/scenarios/") || isSnapshotPath(pathname);
