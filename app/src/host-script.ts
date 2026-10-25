@@ -2,8 +2,9 @@
 // It reads the link from the URL fragment, so the token never reaches the
 // server in a URL, and sends it to the API in a request header.
 //
-// #join=<token>: creates a character, shows its Edit link once, switches the
-//   fragment to #edit=<token> and starts the character builder.
+// #join=<token>: offers to build a character or import a sheet file, creates it,
+//   shows its Edit link once, switches the fragment to #edit=<token> and (unless
+//   imported) starts the character builder.
 // #edit=<token>: loads the character into the sheet (TSSheet.apply, which does
 //   not fire onChange) and autosaves about 800 ms after each change. Each save
 //   states the revision it is based on; on a 409 a conflict banner offers Reload
@@ -208,9 +209,65 @@ export const HOST_SCRIPT = `<script>
     d.showModal();
   }
 
-  function joinCampaign() {
+  // Reads a chosen sheet JSON file (the standalone sheet's "Save to file" output) and
+  // resolves with the parsed object, or rejects when it is not a JSON object.
+  function readSheetFile(file) {
+    return file.text().then(function (text) {
+      var sheet = JSON.parse(text);
+      if (typeof sheet !== "object" || sheet === null || Array.isArray(sheet)) throw new Error("not a sheet");
+      return sheet;
+    });
+  }
+  function fileInput(id) {
+    var input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".json,application/json";
+    input.id = id;
+    input.style.display = "none";
+    document.body.appendChild(input);
+    return input;
+  }
+  // A POST init that carries an imported sheet, or none for a blank character.
+  function postInit(sheet) {
+    return sheet ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sheet: sheet }) } : { method: "POST" };
+  }
+
+  // The first thing a Player sees on a Join link: build a new character or import a file.
+  function chooseJoin() {
+    var d = document.createElement("dialog");
+    d.id = "ts-host-dialog";
+    var title = document.createElement("h2");
+    title.textContent = "Join this Campaign";
+    var text = document.createElement("p");
+    text.textContent = "Build a character with the guided builder, or bring in a sheet file you saved from the standalone sheet.";
+    var msg = document.createElement("p");
+    msg.setAttribute("role", "alert");
+    var build = document.createElement("button");
+    build.type = "button"; build.id = "ts-join-build"; build.textContent = "Build a new character";
+    var imp = document.createElement("button");
+    imp.type = "button"; imp.id = "ts-join-import"; imp.textContent = "Import a sheet file";
+    var input = fileInput("ts-join-file");
+    d.append(title, text, build, imp, msg);
+    d.addEventListener("cancel", function (e) { e.preventDefault(); });
+    build.addEventListener("click", function () { d.close(); d.remove(); joinCampaign(null); });
+    imp.addEventListener("click", function () { input.click(); });
+    input.addEventListener("change", function () {
+      var f = input.files[0];
+      input.value = "";
+      if (!f) return;
+      readSheetFile(f).then(function (sheet) {
+        d.close(); d.remove(); input.remove();
+        joinCampaign(sheet);
+      }, function () { msg.textContent = "That file could not be read as a character sheet."; });
+    });
+    document.body.appendChild(d);
+    d.showModal();
+  }
+
+  // sheet: an imported sheet object, or null to build a new character.
+  function joinCampaign(sheet) {
     setStatus("Creating your character...", "saving");
-    api("/api/join", { method: "POST" }).then(function (res) {
+    api("/api/join", postInit(sheet)).then(function (res) {
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
     }).then(function (body) {
@@ -220,17 +277,18 @@ export const HOST_SCRIPT = `<script>
       history.replaceState(null, "", location.pathname + location.search + "#edit=" + token);
       link = readLink();
       rev = 1;
-      TSSheet.apply({});
+      TSSheet.apply(sheet || {});
       TSSheet.onChange(scheduleSave);
       setStatus("Saved", "saved");
       showEditLink(body.editLink, function () {
+        if (sheet) return; // imported: the sheet is already built
         // The builder asks to confirm clearing the sheet; this sheet is brand new, so accept.
         var realConfirm = window.confirm;
         window.confirm = function () { return true; };
         try { document.getElementById("bb").click(); } finally { window.confirm = realConfirm; }
-      });
+      }, sheet ? { button: "I have saved it, open my character" } : null);
     }, function () {
-      setStatus("Could not join: check the link", "failed");
+      setStatus(sheet ? "Could not import: try again" : "Could not join: check the link", "failed");
     });
   }
 
@@ -263,7 +321,9 @@ export const HOST_SCRIPT = `<script>
     var heading = el("h1", "Roster");
     var tools = el("div", null, { id: "ts-gm-tools" });
     var add = el("button", "Add character", { type: "button" });
-    tools.appendChild(add);
+    var importBtn = el("button", "Import character", { type: "button", id: "ts-gm-import" });
+    var importFile = fileInput("ts-gm-import-file");
+    tools.append(add, importBtn);
     var newGm = el("button", "New GM link", { type: "button" });
     var newJoin = el("button", "New Join link", { type: "button" });
     tools.append(newGm, newJoin);
@@ -308,6 +368,8 @@ export const HOST_SCRIPT = `<script>
         });
         var open = el("button", "Open", { type: "button", "aria-label": "Open " + (c.name || "unnamed character") });
         open.addEventListener("click", function () { openCharacter(c.id); });
+        var exp = el("button", "Export", { type: "button", "aria-label": "Export " + (c.name || "unnamed character") });
+        exp.addEventListener("click", function () { exportCharacter(c); });
         var reissue = el("button", "New Edit link", { type: "button", "aria-label": "New Edit link for " + (c.name || "unnamed character") });
         reissue.addEventListener("click", function () {
           reissueLink(reissue, "/api/roster/characters/" + encodeURIComponent(c.id) + "/reissue", "editLink",
@@ -315,7 +377,7 @@ export const HOST_SCRIPT = `<script>
             { title: "New Edit link", text: "This is the new Edit link. It is shown once. The old link no longer works. Copy it now and send it to the player.", button: "I have copied it" });
         });
         var cell = el("td");
-        cell.append(open, reissue);
+        cell.append(open, " ", exp, " ", reissue);
         row.appendChild(cell);
         table.appendChild(row);
       });
@@ -424,6 +486,20 @@ export const HOST_SCRIPT = `<script>
       scenariosHost.appendChild(form);
     }
 
+    // Downloads the stored sheet, nothing else: the file the standalone "Load from file" accepts.
+    function exportCharacter(c) {
+      api("/api/roster/characters/" + encodeURIComponent(c.id)).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (body) {
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(body.sheet)], { type: "application/json" }));
+        a.download = (c.name || "character").replace(/[^\\w-]+/g, "_") + ".terminal-state.json";
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      }, function () { message.textContent = "Could not export that character."; });
+    }
+
     function showRoster() {
       back.style.display = "none";
       page.style.display = "";
@@ -464,9 +540,10 @@ export const HOST_SCRIPT = `<script>
       } else showRoster();
     });
 
-    add.addEventListener("click", function () {
-      add.disabled = true;
-      api("/api/roster/characters", { method: "POST" }).then(function (res) {
+    // sheet (optional): an imported sheet object; without it a blank character is added.
+    function addCharacter(sheet) {
+      add.disabled = true; importBtn.disabled = true;
+      api("/api/roster/characters", postInit(sheet)).then(function (res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json();
       }).then(function (body) {
@@ -476,8 +553,18 @@ export const HOST_SCRIPT = `<script>
           button: "I have copied it"
         });
       }, function () {
-        message.textContent = "Could not add a character.";
-      }).then(function () { add.disabled = false; });
+        message.textContent = sheet ? "Could not import that character." : "Could not add a character.";
+      }).then(function () { add.disabled = false; importBtn.disabled = false; });
+    }
+    add.addEventListener("click", function () { addCharacter(null); });
+    importBtn.addEventListener("click", function () { importFile.click(); });
+    importFile.addEventListener("change", function () {
+      var f = importFile.files[0];
+      importFile.value = "";
+      if (!f) return;
+      readSheetFile(f).then(addCharacter, function () {
+        message.textContent = "That file could not be read as a character sheet.";
+      });
     });
 
     // Re-issue a link: confirm (the old link dies at once), call the API, show the new link once.
@@ -517,7 +604,7 @@ export const HOST_SCRIPT = `<script>
 
   if (!link) setStatus("Not connected to a Campaign");
   else if (link.kind === "edit") loadCharacter();
-  else if (link.kind === "join") joinCampaign();
+  else if (link.kind === "join") chooseJoin();
   else startGm();
 })();
 </script>`;

@@ -100,17 +100,62 @@ async function authorise<K extends Caller["kind"]>(
   return caller as Extract<Caller, { kind: K }>;
 }
 
+// Optional import: an empty body means a blank character; otherwise the body is
+// {sheet} and the sheet is validated like a save (a JSON object, size capped).
+async function readImport(request: Request): Promise<Record<string, unknown> | Response> {
+  const text = await request.text();
+  if (text.trim() === "") return {};
+  if (text.length > MAX_SHEET_CHARS + 100) return error(413, "Sheet too large");
+  let sheet: unknown;
+  try {
+    sheet = (JSON.parse(text) as { sheet?: unknown }).sheet;
+  } catch {
+    return error(400, "Body must be JSON");
+  }
+  if (sheet === undefined) return {};
+  if (typeof sheet !== "object" || sheet === null || Array.isArray(sheet)) return error(400, "sheet must be an object");
+  if (JSON.stringify(sheet).length > MAX_SHEET_CHARS) return error(413, "Sheet too large");
+  return sheet as Record<string, unknown>;
+}
+
+// New character with the given sheet; schema version and Roster summary columns
+// are filled as a save does.
+function insertCharacter(env: Env, id: string, campaignId: string, tokenHash: string, sheet: Record<string, unknown>) {
+  const s = summarise(sheet);
+  const now = Date.now();
+  const version = sheet._v;
+  return env.DB.prepare(
+    "INSERT INTO character (id, campaign_id, edit_token_hash, sheet, schema_version, rev, created_at, updated_at, " +
+      "name, concept, profession, humanity_type, social_status, health, resolve, firewall, rep, cred) " +
+      "VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  ).bind(
+    id,
+    campaignId,
+    tokenHash,
+    JSON.stringify(sheet),
+    Number.isInteger(version) ? version : null,
+    now,
+    now,
+    s.name,
+    s.concept,
+    s.profession,
+    s.humanityType,
+    s.socialStatus,
+    s.health,
+    s.resolve,
+    s.firewall,
+    s.rep,
+    s.cred,
+  );
+}
+
 async function joinCampaign(request: Request, env: Env): Promise<Response> {
   const caller = await authorise(request, env, "join");
   if (caller instanceof Response) return caller;
+  const sheet = await readImport(request);
+  if (sheet instanceof Response) return sheet;
   const token = newToken();
-  const now = Date.now();
-  await env.DB.prepare(
-    "INSERT INTO character (id, campaign_id, edit_token_hash, sheet, schema_version, rev, created_at, updated_at) " +
-      "SELECT ?, link.campaign_id, ?, '{}', NULL, 1, ?, ? FROM link WHERE link.token_hash = ?",
-  )
-    .bind(crypto.randomUUID(), await hashToken(token), now, now, await hashToken(request.headers.get("x-link-token") ?? ""))
-    .run();
+  await insertCharacter(env, crypto.randomUUID(), caller.campaignId, await hashToken(token), sheet).run();
   return Response.json({ editLink: `${new URL(request.url).origin}/#edit=${token}` }, { status: 201 });
 }
 
@@ -207,15 +252,11 @@ async function listRoster(request: Request, env: Env): Promise<Response> {
 async function addCharacter(request: Request, env: Env): Promise<Response> {
   const caller = await authorise(request, env, "gm");
   if (caller instanceof Response) return caller;
+  const sheet = await readImport(request);
+  if (sheet instanceof Response) return sheet;
   const token = newToken();
   const id = crypto.randomUUID();
-  const now = Date.now();
-  await env.DB.prepare(
-    "INSERT INTO character (id, campaign_id, edit_token_hash, sheet, schema_version, rev, created_at, updated_at) " +
-      "VALUES (?, ?, ?, '{}', NULL, 1, ?, ?)",
-  )
-    .bind(id, caller.campaignId, await hashToken(token), now, now)
-    .run();
+  await insertCharacter(env, id, caller.campaignId, await hashToken(token), sheet).run();
   return Response.json({ id, editLink: `${new URL(request.url).origin}/#edit=${token}` }, { status: 201 });
 }
 
