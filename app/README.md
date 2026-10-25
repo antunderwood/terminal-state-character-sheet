@@ -98,11 +98,20 @@ Export: the sheet's own Save to file button works unchanged in the app (it downl
 
 `node tests/e2e/review.mjs` (from the repository root, needs Chrome; set `CHROME` to its path elsewhere than macOS) starts `wrangler dev` against a throwaway local D1, drives the host script in headless Chrome and checks the retry badge, failed overwrite, Snapshot view, local storage, odd imports and delete behaviour. It stops the server when done. The sheet itself is checked with `node tests/sheet/run.mjs`.
 
-## Deploying (owner, one time)
+## Deploying
+
+The database `terminal-state` (region WEUR) already exists and its id is in `wrangler.jsonc`. The Worker is served at https://terminal-state.flying-ant.uk through a custom domain route, so the `flying-ant.uk` zone must be on the same Cloudflare account.
+
+First time on a new account or machine:
 
 ```sh
 npx wrangler login
-npx wrangler d1 create terminal-state      # then add the printed database_id to wrangler.jsonc
+npx wrangler d1 create terminal-state      # then put the printed database_id in wrangler.jsonc
+```
+
+Every release (apply new migrations first, then deploy):
+
+```sh
 npx wrangler d1 migrations apply terminal-state --remote
 npm run deploy
 ```

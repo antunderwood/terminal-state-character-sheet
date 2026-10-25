@@ -6,8 +6,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "routes": [{ "pattern": "terminal-state.flying-ant.uk", "custom_domain": true }],
   "d1_databases": [
-    // No database_id on purpose: the owner creates the database (see README).
-    { "binding": "DB", "database_name": "terminal-state", "migrations_dir": "migrations" }
+    // Created with `wrangler d1 create terminal-state` (region WEUR). The id is not a secret.
+    { "binding": "DB", "database_name": "terminal-state", "database_id": "9acd3239-c084-4dec-96a1-21fc6a0c8df2", "migrations_dir": "migrations" }
   ],
   "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": true }
