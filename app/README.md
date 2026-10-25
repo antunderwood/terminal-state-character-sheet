@@ -36,13 +36,16 @@ JSON over HTTP. Tokens are sent in the `x-link-token` header, never in the URL.
 | `POST /api/campaigns` body `{"name": "..."}` | 201 `{name, gmLink, joinLink}`; links look like `<origin>/#gm=<token>` and `<origin>/#join=<token>` |
 | `GET /api/campaign` with a GM token | 200 `{name}` |
 | `GET /api/join` with a Join token | 200 `{name}` |
-| `POST /api/join` with a Join token | 201 `{editLink}`; creates a blank character in that Campaign. The link (`<origin>/#edit=<token>`) is returned this once; only its hash is stored |
+| `POST /api/join` with a Join token | 201 `{editLink}`; creates a character in that Campaign: blank, or the body `{"sheet": {...}}` imports a sheet JSON file (validated and size capped like a save, summary columns computed, a file without `_v` is fine; 400 for a non-object, 413 over 1,000,000 characters, nothing created on error). The link (`<origin>/#edit=<token>`) is returned this once; only its hash is stored |
 | `GET /api/character` with an Edit token | 200 `{sheet, rev}` for that token's own character |
 | `PUT /api/character` with an Edit token, body `{"sheet": {...}, "baseRev": <rev>}` or `{"sheet": {...}, "overwrite": true}` | 200 `{rev}`; replaces the sheet and increments `rev`. With `baseRev`, the save only happens if that is still the current revision, otherwise 409 `{error, rev}` with the current revision and nothing written (one atomic UPDATE). `overwrite: true` saves on top of whatever is current. One of the two is required (else 400). Sheets over 1,000,000 characters get 413, a non-object sheet gets 400 |
 | `GET /api/roster` with a GM token | 200 `{characters: [{id, name, concept, profession, humanityType, socialStatus, health, resolve, firewall, rep, cred, updatedAt}]}`, one per character of that Campaign, oldest first. Read from summary columns only; a value the sheet does not have is `null` |
-| `POST /api/roster/characters` with a GM token | 201 `{id, editLink}`; adds a blank character to the GM's Campaign. The Edit link is returned this once |
+| `POST /api/roster/characters` with a GM token | 201 `{id, editLink}`; adds a character to the GM's Campaign: blank, or with `{"sheet": {...}}` imported as above. The Edit link is returned this once |
 | `GET /api/roster/characters/<id>` with a GM token | 200 `{sheet, rev}` for any character of the GM's Campaign |
 | `PUT /api/roster/characters/<id>` with a GM token | Same body, rules and responses as `PUT /api/character` (`baseRev` or `overwrite`, 409 on a stale save) |
+| `POST /api/reissue/gm` with a GM token | 200 `{gmLink}`; the new GM link, returned this once. The old GM token stops working immediately (the stored hash is replaced in one UPDATE, never both) |
+| `POST /api/reissue/join` with a GM token | 200 `{joinLink}`; same, for the Campaign's Join link. Existing characters are unaffected |
+| `POST /api/roster/characters/<id>/reissue` with a GM token | 200 `{editLink}`; same, for that one character's Edit link. No other character or link changes. An id in another Campaign (or unknown) gets 404 |
 | the two GM character endpoints for an id in another Campaign (or unknown) | 404 |
 | any of the above with a missing or unknown token | 401 |
 | any of the above with a token of the wrong kind (an Edit token only works on the two character endpoints, a GM token only on the Campaign and Roster endpoints) | 403 |
@@ -54,10 +57,13 @@ Migration `0003_roster_columns.sql` adds summary columns (name, concept, profess
 
 In the browser the host script exposes `window.TSHost` (`link`, `api(path, init)`, `setStatus(text)`) next to the sheet's `window.TSSheet`, and drives the links:
 
-- `#join=<token>`: creates a character, shows the Edit link once (with a warning and a copy button), switches the address bar to `#edit=<token>`, then starts the character builder.
+- `#join=<token>`: first offers Build a new character or Import a sheet file (the file goes up in the same request as the join), creates it, shows the Edit link once (with a warning and a copy button), switches the address bar to `#edit=<token>`, then starts the character builder. An imported character skips the builder.
 - `#edit=<token>`: loads the character into the sheet and autosaves about 800 ms after each change. The badge bottom right shows Saved, Saving or Save failed (click it to retry). A character that fails to load is never overwritten.
-- `#gm=<token>`: shows the GM dashboard over the sheet: the Roster (name, Concept / Profession, Humanity type, Social status, current Health, Resolve and Firewall, Rep, Cred, last saved), an Add character button (shows the new Edit link once) and an Open button per character. An opened character is edited and autosaved like an Edit link character, through the GM endpoint, with the same badge and conflict banner. "Back to Roster" appears top right and waits for pending saves, then reloads the Roster.
+- `#gm=<token>`: shows the GM dashboard over the sheet: the Roster (name, Concept / Profession, Humanity type, Social status, current Health, Resolve and Firewall, Rep, Cred, last saved), an Add character button (shows the new Edit link once) and an Open button per character. An opened character is edited and autosaved like an Edit link character, through the GM endpoint, with the same badge and conflict banner. "Back to Roster" appears top right and waits for pending saves, then reloads the Roster. An Import character button next to Add character creates a character from a sheet file (the new Edit link is shown once), and each Roster row has an Export button that downloads that character's sheet.
+- Re-issuing links: the dashboard has "New GM link" and "New Join link" buttons and each Roster row has "New Edit link". Each asks for confirmation (the old link stops working at once) and shows the new link once in the same dialog. After a new GM link the page switches its address bar and token to it.
 - Conflicts: if the character changed elsewhere since it was loaded, the save is refused (409), the badge shows Conflict and a banner offers Reload latest (discards the local edits, loads the newer version) or Overwrite with mine (resends as an overwrite). Until one is chosen, local edits stay on the sheet and autosave is paused.
+
+Export: the sheet's own Save to file button works unchanged in the app (it downloads the sheet state, which is exactly what the app stores, with no revision, id or link), for Edit link and GM-opened characters alike. Its Load from file also works and autosaves. The Roster Export button downloads the same file for any character. `tests/sheet/files.js` checks in headless Chrome that exported files, with or without `_v`, load in the sheet.
 
 ## Deploying (owner, one time)
 
@@ -69,3 +75,4 @@ npm run deploy
 ```
 
 `npx wrangler deploy --dry-run --outdir dist` shows what would be uploaded (the Worker and the one HTML file).
+
