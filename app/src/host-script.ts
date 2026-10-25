@@ -14,7 +14,10 @@
 //   any character of the Campaign into the sheet, saved through the same
 //   autosave to the GM endpoint. See the "GM dashboard" section at the end.
 //
-// This is thin page code: the Worker tests cover the API, not this script.
+// With a link, the host also stops the sheet writing to this browser (TSSheet.localSave = false)
+// and removes the standalone sheet's saved copy, so no character is kept in localStorage.
+//
+// This is thin page code: the Worker tests cover the API; tests/e2e drives this script in a real browser.
 // Written with plain string concatenation because it lives in a template literal.
 export const HOST_SCRIPT = `<script>
 (function () {
@@ -32,9 +35,18 @@ export const HOST_SCRIPT = `<script>
   status.setAttribute("role", "status");
   status.style.cssText = "position:fixed;right:8px;bottom:8px;z-index:30;border:0;font:12px sans-serif;padding:2px 8px;background:#161026;color:#F0F0F7;border-radius:10px;opacity:.85;cursor:default";
   var noPrint = document.createElement("style");
-  noPrint.textContent = "@media print{#ts-host-status,#ts-host-dialog,#ts-host-conflict{display:none!important}}#ts-host-conflict{position:fixed;left:8px;right:8px;bottom:36px;z-index:40;max-width:40rem;margin:0 auto;font:14px sans-serif;background:#F0F0F7;color:#161026;border:2px solid #BA335C;border-radius:8px;padding:12px 16px}#ts-host-conflict p{margin:0 0 8px}#ts-host-conflict button{margin-right:8px}#ts-host-dialog{max-width:32rem;font:14px sans-serif;border:2px solid #161026;border-radius:8px;padding:16px}#ts-host-dialog input{width:100%;box-sizing:border-box;font:12px monospace;margin:8px 0}#ts-host-dialog button{margin-right:8px}";
+  noPrint.textContent = "@media print{#ts-host-status,#ts-host-dialog,#ts-host-conflict,#ts-host-problem{display:none!important}}#ts-host-conflict,#ts-host-problem{position:fixed;left:8px;right:8px;bottom:36px;z-index:40;max-width:40rem;margin:0 auto;font:14px sans-serif;background:#F0F0F7;color:#161026;border:2px solid #BA335C;border-radius:8px;padding:12px 16px}#ts-host-conflict p,#ts-host-problem p{margin:0 0 8px}#ts-host-conflict button,#ts-host-problem button{margin-right:8px}#ts-host-dialog{max-width:32rem;font:14px sans-serif;border:2px solid #161026;border-radius:8px;padding:16px}#ts-host-dialog input{width:100%;box-sizing:border-box;font:12px monospace;margin:8px 0}#ts-host-dialog button{margin-right:8px}";
   document.head.appendChild(noPrint);
   document.body.appendChild(status);
+
+  // A character lives on the server, not in this browser: stop the sheet's own localStorage
+  // save before anything is applied, drop any copy the standalone sheet left, and clear the
+  // sheet it restored from that copy.
+  if (link) {
+    TSSheet.localSave = false;
+    try { localStorage.removeItem("terminal-state-sheet"); } catch (e) { /* storage unavailable: nothing to remove */ }
+    TSSheet.apply({});
+  }
 
   function setStatus(text, state) {
     status.textContent = text;
@@ -62,8 +74,14 @@ export const HOST_SCRIPT = `<script>
   // the server answers 409 if the character has moved on (see the conflict banner below).
   var timer = null, saving = false, dirty = false, rev = null, conflicted = false;
   var characterPath = "/api/character"; // the GM dashboard points this at the opened character
+  // The path whose character is on the sheet right now (loaded, and listened to), or null.
+  // save() only ever runs for the character that was loaded, so a sheet that was never loaded
+  // for characterPath (a failed load) is never written over it.
+  var loadedPath = null;
+  var retryLoad = null; // what the badge does after a failed load: load again (the GM dashboard reopens)
   var afterSave = null;                 // run once, when the pending save has succeeded
   function save(overwrite) {
+    if (loadedPath !== characterPath) return;
     if (saving) { dirty = true; return; }
     if (conflicted && overwrite !== true) return; // autosave stays paused until the user chooses
     saving = true; dirty = false;
@@ -90,7 +108,11 @@ export const HOST_SCRIPT = `<script>
       });
     }).catch(function () {
       saving = false; afterSave = null;
-      setStatus("Save failed, click to retry", "failed");
+      if (conflicted) {
+        // A failed overwrite: the banner stays usable (Reload latest, or Overwrite again) and the badge retries it.
+        setBusy(false);
+        setStatus("Overwrite failed, click to retry", "failed");
+      } else setStatus("Save failed, click to retry", "failed");
     });
   }
   function scheduleSave() {
@@ -100,7 +122,10 @@ export const HOST_SCRIPT = `<script>
     timer = setTimeout(save, SAVE_DELAY_MS);
   }
   status.addEventListener("click", function () {
-    if (status.dataset.state === "failed") save();
+    if (status.dataset.state !== "failed") return;
+    if (loadedPath !== characterPath) { if (retryLoad) retryLoad(); return; } // nothing loaded: load, never save
+    if (conflicted) { setBusy(true); save(true); return; } // resend the overwrite the user chose
+    save();
   });
   window.addEventListener("beforeunload", function (e) {
     var s = status.dataset.state;
@@ -153,15 +178,50 @@ export const HOST_SCRIPT = `<script>
   }
 
   var stopListening = null;
+  // Puts a loaded character on the sheet and starts autosave. If the sheet cannot show it, nothing
+  // is subscribed and nothing is marked loaded, so the stored copy is never overwritten by a blank sheet.
   function startEditing(body) {
-    if (stopListening) stopListening();
+    if (stopListening) { stopListening(); stopListening = null; }
+    loadedPath = null;
+    try {
+      TSSheet.apply(body.sheet);
+    } catch (e) {
+      TSSheet.apply({});
+      showProblem("This character's data could not be shown on the sheet. It has not been changed, and its link still works. Nothing will be saved from this page.");
+      setStatus("Could not show this character", "failed");
+      return;
+    }
     rev = body.rev;
-    TSSheet.apply(body.sheet);
+    loadedPath = characterPath;
     stopListening = TSSheet.onChange(scheduleSave);
     setStatus("Saved", "saved");
   }
+  // Leaves the character on the sheet: no more autosave, nothing marked loaded, sheet cleared.
+  function stopEditing() {
+    if (stopListening) { stopListening(); stopListening = null; }
+    clearTimeout(timer); timer = null;
+    loadedPath = null;
+    TSSheet.apply({});
+  }
+  // A message that stays on screen until dismissed, for problems the badge is too small for.
+  function showProblem(text) {
+    var old = document.getElementById("ts-host-problem");
+    if (old) old.remove();
+    var box = document.createElement("div");
+    box.id = "ts-host-problem";
+    box.setAttribute("role", "alert");
+    var p = document.createElement("p");
+    p.textContent = text;
+    var ok = document.createElement("button");
+    ok.type = "button";
+    ok.textContent = "Dismiss";
+    ok.addEventListener("click", function () { box.remove(); });
+    box.append(p, ok);
+    document.body.appendChild(box);
+  }
 
   function loadCharacter() {
+    loadedPath = null;
     setStatus("Loading...", "saving");
     return api(characterPath).then(function (res) {
       if (!res.ok) throw new Error("HTTP " + res.status);
@@ -169,8 +229,10 @@ export const HOST_SCRIPT = `<script>
     }).then(function (body) {
       startEditing(body);
     }, function () {
-      // Not subscribed to changes, so a failed load never overwrites the stored character.
-      setStatus("Could not load this character", "failed");
+      // Nothing is marked loaded (loadedPath stays null) and nothing is subscribed, so save() refuses
+      // to run: a failed load can never write another character's sheet over this one. The badge
+      // retries the load.
+      setStatus("Could not load this character, click to retry", "failed");
     });
   }
 
@@ -276,11 +338,25 @@ export const HOST_SCRIPT = `<script>
       var token = /#edit=([A-Za-z0-9_-]+)$/.exec(body.editLink)[1];
       history.replaceState(null, "", location.pathname + location.search + "#edit=" + token);
       link = readLink();
-      rev = 1;
-      TSSheet.apply(sheet || {});
-      TSSheet.onChange(scheduleSave);
-      setStatus("Saved", "saved");
+      characterPath = "/api/character";
+      retryLoad = loadCharacter;
+      setStatus("Your character is created", "saved");
+      // The Edit link comes first: whatever happens to the sheet after this, the Player has the link.
       showEditLink(body.editLink, function () {
+        // Applying can still fail for an odd imported file. Then nothing is subscribed (autosave
+        // would overwrite the stored import with a blank sheet) and the Edit link stays valid.
+        try {
+          TSSheet.apply(sheet || {});
+        } catch (e) {
+          TSSheet.apply({});
+          showProblem("The imported sheet could not be opened. Your character was created with that data and your Edit link works: open it again from the link, or ask the GM. Nothing will be saved from this page.");
+          setStatus("Could not show this character", "failed");
+          return;
+        }
+        rev = 1;
+        loadedPath = characterPath;
+        stopListening = TSSheet.onChange(scheduleSave);
+        setStatus("Saved", "saved");
         if (sheet) return; // imported: the sheet is already built
         // The builder asks to confirm clearing the sheet; this sheet is brand new, so accept.
         var realConfirm = window.confirm;
@@ -384,7 +460,7 @@ export const HOST_SCRIPT = `<script>
         var del = el("button", "Delete", { type: "button", "aria-label": "Delete " + (c.name || "unnamed character") });
         del.addEventListener("click", function () {
           moveToTrash(del, "/api/roster/characters/" + encodeURIComponent(c.id),
-            "Delete " + (c.name || "this character") + "? It goes to the trash for " + TRASH_DAYS + " days and can be restored from there. Its Edit link stops working until then.",
+            "Delete " + (c.name || "this character") + "? It goes to the trash for " + TRASH_DAYS + " days and can be restored from there. Its Edit link stops working until then. After " + TRASH_DAYS + " days the character and its Snapshots are permanently removed, including from Scenarios that are still in use.",
             showRoster);
         });
         var cell = el("td");
@@ -404,6 +480,15 @@ export const HOST_SCRIPT = `<script>
     function scenarioJson(res) {
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
+    }
+    // Like scenarioJson, but a 409 carries the server's reason (for example a participant in the trash).
+    function lifecycleJson(res) {
+      if (res.ok) return res.json();
+      return res.json().then(function (b) { return b; }, function () { return {}; }).then(function (b) {
+        var e = new Error("HTTP " + res.status);
+        if (res.status === 409 && b && typeof b.error === "string") e.reason = b.error;
+        throw e;
+      });
     }
     function showScenarios() {
       api("/api/scenarios").then(scenarioJson).then(function (body) {
@@ -519,8 +604,8 @@ export const HOST_SCRIPT = `<script>
         msg.textContent = action === "start" ? "Starting..." : "Ending...";
         patchForm().then(function () {
           return api("/api/scenarios/" + encodeURIComponent(sc.id) + "/" + action, { method: "POST" });
-        }).then(scenarioJson).then(renderEditor, function () {
-          msg.textContent = "Could not " + action + " the Scenario. It may have changed; go back to the list and open it again.";
+        }).then(lifecycleJson).then(renderEditor, function (e) {
+          msg.textContent = e && e.reason ? e.reason : "Could not " + action + " the Scenario. It may have changed; go back to the list and open it again.";
           saveButton.disabled = startButton.disabled = endButton.disabled = false;
         });
       }
@@ -597,6 +682,7 @@ export const HOST_SCRIPT = `<script>
         msg.textContent = "";
         page.style.display = "none";
         back.style.display = "none";
+        stopEditing(); // no character is open, so nothing listens or saves while a Snapshot is shown
         TSSheet.apply(body.sheet);
         var disabled = [];
         document.querySelectorAll("input,select,textarea,button").forEach(function (c) {
@@ -620,6 +706,7 @@ export const HOST_SCRIPT = `<script>
           banner.remove();
           document.body.classList.remove("ts-viewing");
           disabled.forEach(function (c) { c.disabled = false; });
+          stopEditing(); // clear the Snapshot off the sheet: it is never shown as a live character
           if (builder) builder.style.display = builderDisplay;
           page.style.display = "";
           setStatus("Roster loaded");
@@ -654,7 +741,9 @@ export const HOST_SCRIPT = `<script>
           var isCharacter = item.kind === "character";
           var label = (isCharacter ? "Character: " : "Scenario: ") + (item.name || "(unnamed)");
           var li = el("li");
-          li.appendChild(el("span", label + " (" + item.daysLeft + (item.daysLeft === 1 ? " day left)" : " days left)")));
+          var left = item.daysLeft + (item.daysLeft === 1 ? " day left" : " days left");
+          var note = isCharacter ? "; after that the character and its Snapshots are permanently removed" : "";
+          li.appendChild(el("span", label + " (" + left + note + ")"));
           var restore = el("button", "Restore", { type: "button", "aria-label": "Restore " + label });
           restore.addEventListener("click", function () {
             restore.disabled = true;
@@ -685,6 +774,7 @@ export const HOST_SCRIPT = `<script>
     }
 
     function showRoster() {
+      stopEditing();
       back.style.display = "none";
       page.style.display = "";
       message.textContent = "";
@@ -705,7 +795,9 @@ export const HOST_SCRIPT = `<script>
 
     function openCharacter(id) {
       characterPath = "/api/roster/characters/" + encodeURIComponent(id);
+      retryLoad = function () { openCharacter(id); };
       hideConflict();
+      stopEditing(); // nothing of a previous character or Snapshot stays on the sheet
       page.style.display = "none";
       back.style.display = "block";
       loadCharacter().then(function () {
