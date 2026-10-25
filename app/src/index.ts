@@ -1,0 +1,378 @@
+import sheet from "../../terminal-state-character-sheet.html";
+import { HOST_SCRIPT } from "./host-script";
+import { summarise } from "./roster";
+import { sheetProblem } from "./sheet-validation";
+import { handleScenarios, isScenarioPath } from "./scenarios";
+import { handleTrash, isTrashRoute, purgeTrash } from "./trash";
+
+const MAX_BODY_CHARS = 4096;
+const MAX_NAME_CHARS = 100;
+const MAX_SHEET_CHARS = 1_000_000;
+
+function newToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
+}
+
+async function hashToken(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function error(status: number, message: string): Response {
+  return Response.json({ error: message }, { status });
+}
+
+async function createCampaign(request: Request, env: Env): Promise<Response> {
+  const text = await request.text();
+  if (text.length > MAX_BODY_CHARS) return error(413, "Request too large");
+  let name: unknown;
+  try {
+    name = (JSON.parse(text) as { name?: unknown }).name;
+  } catch {
+    return error(400, "Body must be JSON");
+  }
+  if (typeof name !== "string" || !name.trim() || name.trim().length > MAX_NAME_CHARS) {
+    return error(400, `name must be 1 to ${MAX_NAME_CHARS} characters`);
+  }
+  name = name.trim();
+
+  const id = crypto.randomUUID();
+  const gmToken = newToken();
+  const joinToken = newToken();
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO campaign (id, name, created_at) VALUES (?, ?, ?)").bind(id, name, now),
+    env.DB.prepare("INSERT INTO link (token_hash, campaign_id, kind, created_at) VALUES (?, ?, 'gm', ?)").bind(
+      await hashToken(gmToken),
+      id,
+      now,
+    ),
+    env.DB.prepare("INSERT INTO link (token_hash, campaign_id, kind, created_at) VALUES (?, ?, 'join', ?)").bind(
+      await hashToken(joinToken),
+      id,
+      now,
+    ),
+  ]);
+  const origin = new URL(request.url).origin;
+  return Response.json(
+    { name, gmLink: `${origin}/#gm=${gmToken}`, joinLink: `${origin}/#join=${joinToken}` },
+    { status: 201 },
+  );
+}
+
+type Caller =
+  | { kind: "gm"; name: string; campaignId: string }
+  | { kind: "join"; name: string; campaignId: string }
+  | { kind: "edit"; name: string; characterId: string };
+
+// Looks up the token header. Returns who is calling, or the rejecting
+// response: 401 for a missing or unknown token.
+async function identify(request: Request, env: Env): Promise<Caller | Response> {
+  const token = request.headers.get("x-link-token");
+  if (!token) return error(401, "Missing link token");
+  const hash = await hashToken(token);
+  const link = await env.DB.prepare(
+    "SELECT link.kind AS kind, campaign.name AS name, campaign.id AS campaignId FROM link JOIN campaign ON campaign.id = link.campaign_id WHERE link.token_hash = ?",
+  )
+    .bind(hash)
+    .first<{ kind: "gm" | "join"; name: string; campaignId: string }>();
+  if (link) return link;
+  const character = await env.DB.prepare(
+    "SELECT character.id AS characterId, campaign.name AS name FROM character JOIN campaign ON campaign.id = character.campaign_id WHERE character.edit_token_hash = ? AND character.deleted_at IS NULL",
+  )
+    .bind(hash)
+    .first<{ characterId: string; name: string }>();
+  if (character) return { kind: "edit", ...character };
+  return error(401, "Unknown link token");
+}
+
+// Like identify, but 403 unless the token is of the wanted kind.
+async function authorise<K extends Caller["kind"]>(
+  request: Request,
+  env: Env,
+  kind: K,
+): Promise<Extract<Caller, { kind: K }> | Response> {
+  const caller = await identify(request, env);
+  if (caller instanceof Response) return caller;
+  if (caller.kind !== kind) return error(403, "This link cannot do that");
+  return caller as Extract<Caller, { kind: K }>;
+}
+
+// Optional import: an empty body means a blank character; otherwise the body is
+// {sheet} and the sheet is validated like a save (shape checked, size capped).
+async function readImport(request: Request): Promise<Record<string, unknown> | Response> {
+  const text = await request.text();
+  if (text.trim() === "") return {};
+  if (text.length > MAX_SHEET_CHARS + 100) return error(413, "Sheet too large");
+  let sheet: unknown;
+  try {
+    sheet = (JSON.parse(text) as { sheet?: unknown }).sheet;
+  } catch {
+    return error(400, "Body must be JSON");
+  }
+  if (sheet === undefined) return {};
+  if (JSON.stringify(sheet).length > MAX_SHEET_CHARS) return error(413, "Sheet too large");
+  const problem = sheetProblem(sheet);
+  if (problem) return error(400, problem);
+  return sheet as Record<string, unknown>;
+}
+
+// New character with the given sheet; schema version and Roster summary columns
+// are filled as a save does.
+function insertCharacter(env: Env, id: string, campaignId: string, tokenHash: string, sheet: Record<string, unknown>) {
+  const s = summarise(sheet);
+  const now = Date.now();
+  const version = sheet._v;
+  return env.DB.prepare(
+    "INSERT INTO character (id, campaign_id, edit_token_hash, sheet, schema_version, rev, created_at, updated_at, " +
+      "name, concept, profession, humanity_type, social_status, health, resolve, firewall, rep, cred) " +
+      "VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  ).bind(
+    id,
+    campaignId,
+    tokenHash,
+    JSON.stringify(sheet),
+    Number.isInteger(version) ? version : null,
+    now,
+    now,
+    s.name,
+    s.concept,
+    s.profession,
+    s.humanityType,
+    s.socialStatus,
+    s.health,
+    s.resolve,
+    s.firewall,
+    s.rep,
+    s.cred,
+  );
+}
+
+async function joinCampaign(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "join");
+  if (caller instanceof Response) return caller;
+  const sheet = await readImport(request);
+  if (sheet instanceof Response) return sheet;
+  const token = newToken();
+  await insertCharacter(env, crypto.randomUUID(), caller.campaignId, await hashToken(token), sheet).run();
+  return Response.json({ editLink: `${new URL(request.url).origin}/#edit=${token}` }, { status: 201 });
+}
+
+async function loadCharacter(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "edit");
+  if (caller instanceof Response) return caller;
+  const row = await env.DB.prepare("SELECT sheet, rev FROM character WHERE id = ?")
+    .bind(caller.characterId)
+    .first<{ sheet: string; rev: number }>();
+  if (!row) return error(404, "Not found");
+  return Response.json({ sheet: JSON.parse(row.sheet), rev: row.rev });
+}
+
+// Body: {sheet, baseRev} saves only if baseRev is still the current revision
+// (409 with the current rev otherwise); {sheet, overwrite: true} saves on top
+// of whatever is current. One of the two is required. The Roster summary
+// columns are recomputed in the same atomic statement. Used for an Edit token
+// (own character) and for a GM token (any character of its Campaign: pass
+// campaignId so no other Campaign's character matches).
+async function saveSheet(request: Request, env: Env, characterId: string, campaignId?: string): Promise<Response> {
+  const text = await request.text();
+  if (text.length > MAX_SHEET_CHARS) return error(413, "Sheet too large");
+  let body: { sheet?: unknown; baseRev?: unknown; overwrite?: unknown };
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return error(400, "Body must be JSON");
+  }
+  const { sheet, baseRev, overwrite } = body;
+  const problem = sheetProblem(sheet);
+  if (problem) return error(400, problem);
+  if (overwrite !== true && !Number.isInteger(baseRev)) return error(400, "baseRev (integer) or overwrite: true is required");
+  const version = (sheet as { _v?: unknown })._v;
+  const s = summarise(sheet as Record<string, unknown>);
+  const scope = " AND deleted_at IS NULL" + (campaignId === undefined ? "" : " AND campaign_id = ?");
+  const scopeBinds = campaignId === undefined ? [] : [campaignId];
+  // One atomic statement: the revision check and the write cannot be split by another save.
+  const row = await env.DB.prepare(
+    "UPDATE character SET sheet = ?, schema_version = ?, rev = rev + 1, updated_at = ?, " +
+      "name = ?, concept = ?, profession = ?, humanity_type = ?, social_status = ?, " +
+      "health = ?, resolve = ?, firewall = ?, rep = ?, cred = ? " +
+      `WHERE id = ?${scope} AND (? = 1 OR rev = ?) RETURNING rev`,
+  )
+    .bind(
+      JSON.stringify(sheet),
+      Number.isInteger(version) ? version : null,
+      Date.now(),
+      s.name,
+      s.concept,
+      s.profession,
+      s.humanityType,
+      s.socialStatus,
+      s.health,
+      s.resolve,
+      s.firewall,
+      s.rep,
+      s.cred,
+      characterId,
+      ...scopeBinds,
+      overwrite === true ? 1 : 0,
+      overwrite === true ? 0 : (baseRev as number),
+    )
+    .first<{ rev: number }>();
+  if (row) return Response.json({ rev: row.rev });
+  const current = await env.DB.prepare(`SELECT rev FROM character WHERE id = ?${scope}`)
+    .bind(characterId, ...scopeBinds)
+    .first<{ rev: number }>();
+  if (!current) return error(404, "Not found");
+  return Response.json({ error: "Character changed since it was loaded", rev: current.rev }, { status: 409 });
+}
+
+async function saveCharacter(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "edit");
+  if (caller instanceof Response) return caller;
+  return saveSheet(request, env, caller.characterId);
+}
+
+// ---- GM: Roster and editing any character of the GM's own Campaign ----
+// Characters of other Campaigns answer 404, the same as a missing id, so the GM
+// token (not the id) is the authority and ids reveal nothing.
+
+async function listRoster(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "gm");
+  if (caller instanceof Response) return caller;
+  const { results } = await env.DB.prepare(
+    "SELECT id, name, concept, profession, humanity_type AS humanityType, social_status AS socialStatus, " +
+      "health, resolve, firewall, rep, cred, updated_at AS updatedAt FROM character " +
+      "WHERE campaign_id = ? AND deleted_at IS NULL ORDER BY created_at, id",
+  )
+    .bind(caller.campaignId)
+    .all();
+  return Response.json({ characters: results });
+}
+
+async function addCharacter(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "gm");
+  if (caller instanceof Response) return caller;
+  const sheet = await readImport(request);
+  if (sheet instanceof Response) return sheet;
+  const token = newToken();
+  const id = crypto.randomUUID();
+  await insertCharacter(env, id, caller.campaignId, await hashToken(token), sheet).run();
+  return Response.json({ id, editLink: `${new URL(request.url).origin}/#edit=${token}` }, { status: 201 });
+}
+
+async function loadGmCharacter(request: Request, env: Env, id: string): Promise<Response> {
+  const caller = await authorise(request, env, "gm");
+  if (caller instanceof Response) return caller;
+  const row = await env.DB.prepare("SELECT sheet, rev FROM character WHERE id = ? AND campaign_id = ? AND deleted_at IS NULL")
+    .bind(id, caller.campaignId)
+    .first<{ sheet: string; rev: number }>();
+  if (!row) return error(404, "Not found");
+  return Response.json({ sheet: JSON.parse(row.sheet), rev: row.rev });
+}
+
+async function saveGmCharacter(request: Request, env: Env, id: string): Promise<Response> {
+  const caller = await authorise(request, env, "gm");
+  if (caller instanceof Response) return caller;
+  return saveSheet(request, env, id, caller.campaignId);
+}
+
+// ---- Re-issue links (GM only) ----
+// Each swaps the stored hash in one UPDATE, so the old token stops working at once
+// and never coexists with the new one. The new link is returned this once.
+
+async function reissueGmLink(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "gm");
+  if (caller instanceof Response) return caller;
+  const token = newToken();
+  const row = await env.DB.prepare("UPDATE link SET token_hash = ? WHERE token_hash = ? AND kind = 'gm' RETURNING 1 AS ok")
+    .bind(await hashToken(token), await hashToken(request.headers.get("x-link-token") ?? ""))
+    .first();
+  // Lost a race with another re-issue: the token we were given is already dead.
+  if (!row) return error(401, "Unknown link token");
+  return Response.json({ gmLink: `${new URL(request.url).origin}/#gm=${token}` });
+}
+
+async function reissueJoinLink(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "gm");
+  if (caller instanceof Response) return caller;
+  const token = newToken();
+  await env.DB.prepare("UPDATE link SET token_hash = ? WHERE campaign_id = ? AND kind = 'join'")
+    .bind(await hashToken(token), caller.campaignId)
+    .run();
+  return Response.json({ joinLink: `${new URL(request.url).origin}/#join=${token}` });
+}
+
+async function reissueEditLink(request: Request, env: Env, id: string): Promise<Response> {
+  const caller = await authorise(request, env, "gm");
+  if (caller instanceof Response) return caller;
+  const token = newToken();
+  const row = await env.DB.prepare("UPDATE character SET edit_token_hash = ? WHERE id = ? AND campaign_id = ? AND deleted_at IS NULL RETURNING 1 AS ok")
+    .bind(await hashToken(token), id, caller.campaignId)
+    .first();
+  if (!row) return error(404, "Not found");
+  return Response.json({ editLink: `${new URL(request.url).origin}/#edit=${token}` });
+}
+
+function servePage(): Response {
+  return new HTMLRewriter()
+    .on("body", {
+      element(body) {
+        body.append(HOST_SCRIPT, { html: true });
+      },
+    })
+    .transform(
+      new Response(sheet, {
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          // The page is per deploy and links live in the fragment: never cache, never leak a referrer.
+          "cache-control": "no-store",
+          "referrer-policy": "no-referrer",
+        },
+      }),
+    );
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/" && request.method === "GET") return servePage();
+    if (pathname === "/api/campaigns" && request.method === "POST") return createCampaign(request, env);
+    if (request.method === "GET" && (pathname === "/api/campaign" || pathname === "/api/join")) {
+      const result = await authorise(request, env, pathname === "/api/campaign" ? "gm" : "join");
+      return result instanceof Response ? result : Response.json({ name: result.name });
+    }
+    if (pathname === "/api/join" && request.method === "POST") return joinCampaign(request, env);
+    if (pathname === "/api/character" && request.method === "GET") return loadCharacter(request, env);
+    if (pathname === "/api/character" && request.method === "PUT") return saveCharacter(request, env);
+    if (pathname === "/api/roster" && request.method === "GET") return listRoster(request, env);
+    if (pathname === "/api/roster/characters" && request.method === "POST") return addCharacter(request, env);
+    const gmCharacter = /^\/api\/roster\/characters\/([A-Za-z0-9-]+)$/.exec(pathname);
+    if (gmCharacter && request.method === "GET") return loadGmCharacter(request, env, gmCharacter[1]);
+    if (gmCharacter && request.method === "PUT") return saveGmCharacter(request, env, gmCharacter[1]);
+    if (isTrashRoute(request.method, pathname)) {
+      const caller = await authorise(request, env, "gm");
+      if (caller instanceof Response) return caller;
+      const response = await handleTrash(request, env, caller.campaignId, pathname);
+      if (response) return response;
+    }
+    if (isScenarioPath(pathname)) {
+      const caller = await authorise(request, env, "gm");
+      if (caller instanceof Response) return caller;
+      const response = await handleScenarios(request, env, caller.campaignId, pathname);
+      if (response) return response;
+    }
+    if (pathname === "/api/reissue/gm" && request.method === "POST") return reissueGmLink(request, env);
+    if (pathname === "/api/reissue/join" && request.method === "POST") return reissueJoinLink(request, env);
+    const reissueEdit = /^\/api\/roster\/characters\/([A-Za-z0-9-]+)\/reissue$/.exec(pathname);
+    if (reissueEdit && request.method === "POST") return reissueEditLink(request, env, reissueEdit[1]);
+    return error(404, "Not found");
+  },
+  // Daily cron (wrangler.jsonc): purge items that have been in the trash too long.
+  scheduled(controller, env, ctx): void {
+    ctx.waitUntil(purgeTrash(env, controller.scheduledTime));
+  },
+} satisfies ExportedHandler<Env>;

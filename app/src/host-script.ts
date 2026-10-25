@@ -1,0 +1,979 @@
+// The host script injected into the served sheet (see docs/adr/0001 and 0003).
+// It reads the link from the URL fragment, so the token never reaches the
+// server in a URL, and sends it to the API in a request header.
+//
+// #join=<token>: offers to build a character or import a sheet file, creates it,
+//   shows its Edit link once, switches the fragment to #edit=<token> and (unless
+//   imported) starts the character builder.
+// #edit=<token>: loads the character into the sheet (TSSheet.apply, which does
+//   not fire onChange) and autosaves about 800 ms after each change. Each save
+//   states the revision it is based on; on a 409 a conflict banner offers Reload
+//   (fetch the latest) or Overwrite (resend marked as an overwrite), and autosave
+//   stays paused with local edits kept until one is chosen.
+// #gm=<token>: shows the GM dashboard (the Roster, Add character, Scenarios), and opens
+//   any character of the Campaign into the sheet, saved through the same
+//   autosave to the GM endpoint. See the "GM dashboard" section at the end.
+//
+// With a link, the host also stops the sheet writing to this browser (TSSheet.localSave = false)
+// and removes the standalone sheet's saved copy, so no character is kept in localStorage.
+//
+// This is thin page code: the Worker tests cover the API; tests/e2e drives this script in a real browser.
+// Written with plain string concatenation because it lives in a template literal.
+export const HOST_SCRIPT = `<script>
+(function () {
+  var SAVE_DELAY_MS = 800;
+  var link = null;
+  function readLink() {
+    var m = /^#(gm|join|edit)=([A-Za-z0-9_-]+)$/.exec(location.hash);
+    return m ? { kind: m[1], token: m[2] } : null;
+  }
+  link = readLink();
+
+  var status = document.createElement("button");
+  status.id = "ts-host-status";
+  status.type = "button";
+  status.setAttribute("role", "status");
+  status.style.cssText = "position:fixed;right:8px;bottom:8px;z-index:30;border:0;font:12px sans-serif;padding:2px 8px;background:#161026;color:#F0F0F7;border-radius:10px;opacity:.85;cursor:default";
+  var noPrint = document.createElement("style");
+  noPrint.textContent = "@media print{#ts-host-status,#ts-host-dialog,#ts-host-conflict,#ts-host-problem{display:none!important}}#ts-host-conflict,#ts-host-problem{position:fixed;left:8px;right:8px;bottom:36px;z-index:40;max-width:40rem;margin:0 auto;font:14px sans-serif;background:#F0F0F7;color:#161026;border:2px solid #BA335C;border-radius:8px;padding:12px 16px}#ts-host-conflict p,#ts-host-problem p{margin:0 0 8px}#ts-host-conflict button,#ts-host-problem button{margin-right:8px}#ts-host-dialog{max-width:32rem;font:14px sans-serif;border:2px solid #161026;border-radius:8px;padding:16px}#ts-host-dialog input{width:100%;box-sizing:border-box;font:12px monospace;margin:8px 0}#ts-host-dialog button{margin-right:8px}";
+  document.head.appendChild(noPrint);
+  document.body.appendChild(status);
+
+  // A character lives on the server, not in this browser: stop the sheet's own localStorage
+  // save before anything is applied, drop any copy the standalone sheet left, and clear the
+  // sheet it restored from that copy.
+  if (link) {
+    TSSheet.localSave = false;
+    try { localStorage.removeItem("terminal-state-sheet"); } catch (e) { /* storage unavailable: nothing to remove */ }
+    TSSheet.apply({});
+  }
+
+  function setStatus(text, state) {
+    status.textContent = text;
+    status.dataset.state = state || "";
+    status.style.background = state === "failed" || state === "conflict" ? "#BA335C" : "#161026";
+    status.style.cursor = state === "failed" ? "pointer" : "default";
+  }
+
+  function api(path, init) {
+    init = init || {};
+    var headers = new Headers(init.headers || {});
+    if (link) headers.set("x-link-token", link.token);
+    return fetch(path, Object.assign({}, init, { headers: headers }));
+  }
+
+  // window.TSHost: { link: {kind, token} | null, api(path, init), setStatus(text) }
+  window.TSHost = {
+    get link() { return link; },
+    api: api,
+    setStatus: function (text) { setStatus(text); }
+  };
+
+  // ---- Edit link: load, then autosave ----
+  // rev is the revision of the stored character our copy is based on. A save states it;
+  // the server answers 409 if the character has moved on (see the conflict banner below).
+  var timer = null, saving = false, dirty = false, rev = null, conflicted = false;
+  var characterPath = "/api/character"; // the GM dashboard points this at the opened character
+  // The path whose character is on the sheet right now (loaded, and listened to), or null.
+  // save() only ever runs for the character that was loaded, so a sheet that was never loaded
+  // for characterPath (a failed load) is never written over it.
+  var loadedPath = null;
+  var retryLoad = null; // what the badge does after a failed load: load again (the GM dashboard reopens)
+  var afterSave = null;                 // run once, when the pending save has succeeded
+  function save(overwrite) {
+    if (loadedPath !== characterPath) return;
+    if (saving) { dirty = true; return; }
+    if (conflicted && overwrite !== true) return; // autosave stays paused until the user chooses
+    saving = true; dirty = false;
+    setStatus("Saving...", "saving");
+    api(characterPath, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(Object.assign({ sheet: TSSheet.collect() }, overwrite === true ? { overwrite: true } : { baseRev: rev }))
+    }).then(function (res) {
+      if (res.status === 409) {
+        return res.json().then(function () { saving = false; afterSave = null; showConflict(); });
+      }
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json().then(function (body) {
+        rev = body.rev;
+        hideConflict();
+        saving = false;
+        if (dirty) save();
+        else {
+          setStatus("Saved", "saved");
+          var next = afterSave; afterSave = null;
+          if (next) next();
+        }
+      });
+    }).catch(function () {
+      saving = false; afterSave = null;
+      if (conflicted) {
+        // A failed overwrite: the banner stays usable (Reload latest, or Overwrite again) and the badge retries it.
+        setBusy(false);
+        setStatus("Overwrite failed, click to retry", "failed");
+      } else setStatus("Save failed, click to retry", "failed");
+    });
+  }
+  function scheduleSave() {
+    clearTimeout(timer);
+    if (conflicted) return; // local edits stay in the sheet; the banner is the way forward
+    setStatus("Unsaved changes", "saving");
+    timer = setTimeout(save, SAVE_DELAY_MS);
+  }
+  status.addEventListener("click", function () {
+    if (!link) { openCreate(); return; } // not connected: the badge reopens the Create a Campaign dialog
+    if (status.dataset.state !== "failed") return;
+    if (loadedPath !== characterPath) { if (retryLoad) retryLoad(); return; } // nothing loaded: load, never save
+    if (conflicted) { setBusy(true); save(true); return; } // resend the overwrite the user chose
+    save();
+  });
+  window.addEventListener("beforeunload", function (e) {
+    var s = status.dataset.state;
+    if (s === "saving" || s === "failed" || s === "conflict") { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  // ---- Save conflict: changed elsewhere since this sheet was loaded ----
+  var banner = null;
+  function showConflict() {
+    clearTimeout(timer);
+    conflicted = true;
+    setStatus("Conflict: not saved", "conflict");
+    if (banner) { banner.querySelectorAll("button").forEach(function (b) { b.disabled = false; }); return; }
+    banner = document.createElement("div");
+    banner.id = "ts-host-conflict";
+    banner.setAttribute("role", "alert");
+    var msg = document.createElement("p");
+    msg.textContent = "This character was changed somewhere else since you opened it, so your latest changes were not saved. Your edits are still on this sheet and nothing is saved until you choose. Reload discards your unsaved edits and loads the newer version. Overwrite keeps your version and replaces the newer one.";
+    var reload = document.createElement("button");
+    reload.type = "button";
+    reload.textContent = "Reload latest";
+    reload.addEventListener("click", reloadLatest);
+    var over = document.createElement("button");
+    over.type = "button";
+    over.textContent = "Overwrite with mine";
+    over.addEventListener("click", function () { setBusy(true); save(true); });
+    banner.append(msg, reload, over);
+    document.body.appendChild(banner);
+  }
+  function setBusy(busy) {
+    if (banner) banner.querySelectorAll("button").forEach(function (b) { b.disabled = busy; });
+  }
+  function hideConflict() {
+    conflicted = false;
+    if (banner) { banner.remove(); banner = null; }
+  }
+  function reloadLatest() {
+    setBusy(true);
+    api(characterPath).then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }).then(function (body) {
+      TSSheet.apply(body.sheet); // does not fire onChange
+      rev = body.rev;
+      hideConflict();
+      setStatus("Saved", "saved");
+    }, function () {
+      setBusy(false); // still conflicted, local edits kept
+    });
+  }
+
+  var stopListening = null;
+  // Puts a loaded character on the sheet and starts autosave. If the sheet cannot show it, nothing
+  // is subscribed and nothing is marked loaded, so the stored copy is never overwritten by a blank sheet.
+  function startEditing(body) {
+    if (stopListening) { stopListening(); stopListening = null; }
+    loadedPath = null;
+    try {
+      TSSheet.apply(body.sheet);
+    } catch (e) {
+      TSSheet.apply({});
+      showProblem("This character's data could not be shown on the sheet. It has not been changed, and its link still works. Nothing will be saved from this page.");
+      setStatus("Could not show this character", "failed");
+      return;
+    }
+    rev = body.rev;
+    loadedPath = characterPath;
+    stopListening = TSSheet.onChange(scheduleSave);
+    setStatus("Saved", "saved");
+  }
+  // Leaves the character on the sheet: no more autosave, nothing marked loaded, sheet cleared.
+  function stopEditing() {
+    if (stopListening) { stopListening(); stopListening = null; }
+    clearTimeout(timer); timer = null;
+    loadedPath = null;
+    TSSheet.apply({});
+  }
+  // A message that stays on screen until dismissed, for problems the badge is too small for.
+  function showProblem(text) {
+    var old = document.getElementById("ts-host-problem");
+    if (old) old.remove();
+    var box = document.createElement("div");
+    box.id = "ts-host-problem";
+    box.setAttribute("role", "alert");
+    var p = document.createElement("p");
+    p.textContent = text;
+    var ok = document.createElement("button");
+    ok.type = "button";
+    ok.textContent = "Dismiss";
+    ok.addEventListener("click", function () { box.remove(); });
+    box.append(p, ok);
+    document.body.appendChild(box);
+  }
+
+  function loadCharacter() {
+    loadedPath = null;
+    setStatus("Loading...", "saving");
+    return api(characterPath).then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }).then(function (body) {
+      startEditing(body);
+    }, function () {
+      // Nothing is marked loaded (loadedPath stays null) and nothing is subscribed, so save() refuses
+      // to run: a failed load can never write another character's sheet over this one. The badge
+      // retries the load.
+      setStatus("Could not load this character, click to retry", "failed");
+    });
+  }
+
+  // ---- Join link: create, show the Edit link once, build ----
+  // words (optional): { title, text, button } to reword the dialog, as the GM dashboard does.
+  function showEditLink(editLink, done, words) {
+    words = words || {};
+    var d = document.createElement("dialog");
+    d.id = "ts-host-dialog";
+    var h = document.createElement("h2");
+    h.textContent = words.title || "Your Edit link";
+    var p = document.createElement("p");
+    p.textContent = words.text || "This link is the only way to open and edit your character. It is shown once. Save it now (bookmark it or send it to yourself). Anyone who has it can edit your character, and if you lose it the GM has to issue a new one.";
+    var input = document.createElement("input");
+    input.readOnly = true;
+    input.setAttribute("value", editLink);
+    input.setAttribute("aria-label", words.title || "Edit link");
+    input.addEventListener("focus", function () { input.select(); });
+    var copy = document.createElement("button");
+    copy.type = "button";
+    copy.textContent = "Copy link";
+    copy.addEventListener("click", function () {
+      input.select();
+      var ok = navigator.clipboard ? navigator.clipboard.writeText(editLink) : Promise.reject();
+      ok.then(function () { copy.textContent = "Copied"; }, function () {
+        try { document.execCommand("copy"); copy.textContent = "Copied"; } catch (e) { copy.textContent = "Press Ctrl+C to copy"; }
+      });
+    });
+    var go = document.createElement("button");
+    go.type = "button";
+    go.textContent = words.button || "I have saved it, start building";
+    go.addEventListener("click", function () { d.close(); d.remove(); done(); });
+    d.addEventListener("cancel", function (e) { e.preventDefault(); });
+    d.append(h, p, input, copy, go);
+    document.body.appendChild(d);
+    d.showModal();
+  }
+
+  // Reads a chosen sheet JSON file (the standalone sheet's "Save to file" output) and
+  // resolves with the parsed object, or rejects when it is not a JSON object.
+  function readSheetFile(file) {
+    return file.text().then(function (text) {
+      var sheet = JSON.parse(text);
+      if (typeof sheet !== "object" || sheet === null || Array.isArray(sheet)) throw new Error("not a sheet");
+      return sheet;
+    });
+  }
+  function fileInput(id) {
+    var input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".json,application/json";
+    input.id = id;
+    input.style.display = "none";
+    document.body.appendChild(input);
+    return input;
+  }
+  // A POST init that carries an imported sheet, or none for a blank character.
+  function postInit(sheet) {
+    return sheet ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sheet: sheet }) } : { method: "POST" };
+  }
+
+  // The first thing a Player sees on a Join link: build a new character or import a file.
+  function chooseJoin() {
+    var d = document.createElement("dialog");
+    d.id = "ts-host-dialog";
+    var title = document.createElement("h2");
+    title.textContent = "Join this Campaign";
+    var text = document.createElement("p");
+    text.textContent = "Build a character with the guided builder, or bring in a sheet file you saved from the standalone sheet.";
+    var msg = document.createElement("p");
+    msg.setAttribute("role", "alert");
+    var build = document.createElement("button");
+    build.type = "button"; build.id = "ts-join-build"; build.textContent = "Build a new character";
+    var imp = document.createElement("button");
+    imp.type = "button"; imp.id = "ts-join-import"; imp.textContent = "Import a sheet file";
+    var input = fileInput("ts-join-file");
+    d.append(title, text, build, imp, msg);
+    d.addEventListener("cancel", function (e) { e.preventDefault(); });
+    build.addEventListener("click", function () { d.close(); d.remove(); joinCampaign(null); });
+    imp.addEventListener("click", function () { input.click(); });
+    input.addEventListener("change", function () {
+      var f = input.files[0];
+      input.value = "";
+      if (!f) return;
+      readSheetFile(f).then(function (sheet) {
+        d.close(); d.remove(); input.remove();
+        joinCampaign(sheet);
+      }, function () { msg.textContent = "That file could not be read as a character sheet."; });
+    });
+    document.body.appendChild(d);
+    d.showModal();
+  }
+
+  // sheet: an imported sheet object, or null to build a new character.
+  function joinCampaign(sheet) {
+    setStatus("Creating your character...", "saving");
+    api("/api/join", postInit(sheet)).then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }).then(function (body) {
+      // Switch to the Edit link straight away, so a reload cannot create a second character
+      // and the address bar always holds the link.
+      var token = /#edit=([A-Za-z0-9_-]+)$/.exec(body.editLink)[1];
+      history.replaceState(null, "", location.pathname + location.search + "#edit=" + token);
+      link = readLink();
+      characterPath = "/api/character";
+      retryLoad = loadCharacter;
+      setStatus("Your character is created", "saved");
+      // The Edit link comes first: whatever happens to the sheet after this, the Player has the link.
+      showEditLink(body.editLink, function () {
+        // Applying can still fail for an odd imported file. Then nothing is subscribed (autosave
+        // would overwrite the stored import with a blank sheet) and the Edit link stays valid.
+        try {
+          TSSheet.apply(sheet || {});
+        } catch (e) {
+          TSSheet.apply({});
+          showProblem("The imported sheet could not be opened. Your character was created with that data and your Edit link works: open it again from the link, or ask the GM. Nothing will be saved from this page.");
+          setStatus("Could not show this character", "failed");
+          return;
+        }
+        rev = 1;
+        loadedPath = characterPath;
+        stopListening = TSSheet.onChange(scheduleSave);
+        setStatus("Saved", "saved");
+        if (sheet) return; // imported: the sheet is already built
+        // The builder asks to confirm clearing the sheet; this sheet is brand new, so accept.
+        var realConfirm = window.confirm;
+        window.confirm = function () { return true; };
+        try { document.getElementById("bb").click(); } finally { window.confirm = realConfirm; }
+      }, sheet ? { button: "I have saved it, open my character" } : null);
+    }, function () {
+      setStatus(sheet ? "Could not import: try again" : "Could not join: check the link", "failed");
+    });
+  }
+
+  // ---- GM dashboard ----
+  // #ts-gm covers the sheet and holds, top to bottom: the heading, #ts-gm-tools
+  // (the Add character control; tickets 7 and 8 add their controls here) and the
+  // Roster table. Opening a character hides it and shows #ts-gm-back. All text
+  // goes in with textContent, because names are player input.
+  function el(tag, text, attrs) {
+    var e = document.createElement(tag);
+    if (text != null) e.textContent = text;
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+
+  function startGm() {
+    var gmStyle = el("style", "#ts-gm{position:fixed;inset:0;z-index:20;overflow:auto;background:#F0F0F7;color:#161026;font:14px sans-serif;padding:16px 24px}" +
+      "#ts-gm h1{font-size:20px;margin:0 0 12px}#ts-gm-tools{display:flex;gap:8px;margin-bottom:12px}" +
+      "#ts-gm table{border-collapse:collapse;width:100%;background:#fff}#ts-gm th,#ts-gm td{border-bottom:1px solid #CDCBD8;padding:6px 8px;text-align:left}" +
+      "#ts-gm th{color:#68637A;font-weight:600}#ts-gm td.num,#ts-gm th.num{text-align:right}#ts-gm .empty{color:#68637A}" +
+      "#ts-gm-scenarios{margin-top:24px}#ts-gm-scenarios h2{font-size:18px;margin:0 0 8px}#ts-gm-scenarios ul{list-style:none;padding:0;margin:0 0 12px}" +
+      "#ts-gm-scenarios li{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #CDCBD8;background:#fff}#ts-gm-scenarios li span{flex:1}" +
+      "#ts-gm-scenarios form{background:#fff;border:1px solid #CDCBD8;padding:12px;max-width:40rem}#ts-gm-scenarios label{display:block;margin:6px 0}" +
+      "#ts-gm-scenarios input[type=text],#ts-gm-scenarios textarea{width:100%;box-sizing:border-box;font:14px sans-serif}#ts-gm-scenarios textarea{min-height:10rem}" +
+      "#ts-gm-scenarios fieldset{margin:8px 0;border:1px solid #CDCBD8}#ts-gm-scenarios fieldset label{display:inline-block;margin-right:12px}" +
+      "#ts-gm-scenarios h3{font-size:16px;margin:16px 0 4px}#ts-gm-scenarios h4{font-size:14px;margin:8px 0 4px}#ts-gm-scenarios button[hidden]{display:none}" +
+      "#ts-snap-banner{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;gap:12px;align-items:center;background:#BA335C;color:#fff;font:14px sans-serif;padding:8px 16px}#ts-snap-banner span{flex:1}body.ts-viewing{padding-top:56px}" +
+      "#ts-gm-trash{margin-top:24px}#ts-gm-trash h2{font-size:18px;margin:0 0 8px}#ts-gm-trash ul{list-style:none;padding:0;margin:0 0 12px}" +
+      "#ts-gm-trash li{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #CDCBD8;background:#fff}#ts-gm-trash li span{flex:1}" +
+      "#ts-gm-back{position:fixed;top:8px;right:8px;z-index:30;display:none}@media print{#ts-gm,#ts-gm-back,#ts-snap-banner{display:none!important}}");
+    document.head.appendChild(gmStyle);
+
+    var page = el("div", null, { id: "ts-gm" });
+    var heading = el("h1", "Roster");
+    var tools = el("div", null, { id: "ts-gm-tools" });
+    var add = el("button", "Add character", { type: "button" });
+    var importBtn = el("button", "Import character", { type: "button", id: "ts-gm-import" });
+    var importFile = fileInput("ts-gm-import-file");
+    tools.append(add, importBtn);
+    var newGm = el("button", "New GM link", { type: "button" });
+    var newJoin = el("button", "New Join link", { type: "button" });
+    tools.append(newGm, newJoin);
+    var message = el("p", "", { role: "alert" });
+    var tableHost = el("div");
+    var scenariosHost = el("section", null, { id: "ts-gm-scenarios" });
+    var trashHost = el("section", null, { id: "ts-gm-trash" });
+    page.append(heading, tools, message, tableHost, scenariosHost, trashHost);
+    var back = el("button", "Back to Roster", { type: "button", id: "ts-gm-back" });
+    document.body.append(page, back);
+
+    var COLUMNS = [
+      ["Name", function (c) { return c.name || "(unnamed)"; }],
+      ["Concept / Profession", function (c) { return [c.concept, c.profession].filter(Boolean).join(" / "); }],
+      ["Humanity type", function (c) { return c.humanityType; }],
+      ["Social status", function (c) { return c.socialStatus; }],
+      ["Health", function (c) { return c.health; }, true],
+      ["Resolve", function (c) { return c.resolve; }, true],
+      ["Firewall", function (c) { return c.firewall; }, true],
+      ["Rep", function (c) { return c.rep; }, true],
+      ["Cred", function (c) { return c.cred; }],
+      ["Last saved", function (c) { return new Date(c.updatedAt).toLocaleString(); }]
+    ];
+
+    var rosterCharacters = [];
+    function renderRoster(characters) {
+      rosterCharacters = characters;
+      tableHost.textContent = "";
+      if (!characters.length) {
+        tableHost.appendChild(el("p", "No characters yet. Add one, or share the Join link.", { class: "empty" }));
+        return;
+      }
+      var table = el("table");
+      var head = el("tr");
+      COLUMNS.forEach(function (c) { head.appendChild(el("th", c[0], c[2] ? { class: "num" } : {})); });
+      head.appendChild(el("th", ""));
+      table.appendChild(head);
+      characters.forEach(function (c) {
+        var row = el("tr");
+        COLUMNS.forEach(function (col) {
+          var value = col[1](c);
+          row.appendChild(el("td", value == null ? "" : String(value), col[2] ? { class: "num" } : {}));
+        });
+        var open = el("button", "Open", { type: "button", "aria-label": "Open " + (c.name || "unnamed character") });
+        open.addEventListener("click", function () { openCharacter(c.id); });
+        var exp = el("button", "Export", { type: "button", "aria-label": "Export " + (c.name || "unnamed character") });
+        exp.addEventListener("click", function () { exportCharacter(c); });
+        var reissue = el("button", "New Edit link", { type: "button", "aria-label": "New Edit link for " + (c.name || "unnamed character") });
+        reissue.addEventListener("click", function () {
+          reissueLink(reissue, "/api/roster/characters/" + encodeURIComponent(c.id) + "/reissue", "editLink",
+            "Replace the Edit link for " + (c.name || "this character") + "? The old link stops working immediately, so the player cannot open the character until you send them the new one.",
+            { title: "New Edit link", text: "This is the new Edit link. It is shown once. The old link no longer works. Copy it now and send it to the player.", button: "I have copied it" });
+        });
+        var del = el("button", "Delete", { type: "button", "aria-label": "Delete " + (c.name || "unnamed character") });
+        del.addEventListener("click", function () {
+          moveToTrash(del, "/api/roster/characters/" + encodeURIComponent(c.id),
+            "Delete " + (c.name || "this character") + "? It goes to the trash for " + TRASH_DAYS + " days and can be restored from there. Its Edit link stops working until then. After " + TRASH_DAYS + " days the character and its Snapshots are permanently removed, including from Scenarios that are still in use.",
+            showRoster);
+        });
+        var cell = el("td");
+        cell.append(open, " ", exp, " ", reissue, " ", del);
+        row.appendChild(cell);
+        table.appendChild(row);
+      });
+      tableHost.appendChild(table);
+    }
+
+    // ---- Scenarios (ticket 8) ----
+    // A list in creation order under the Roster, a name box to create one, and an
+    // editor form (name, notes, one tick box per Roster character) with an
+    // explicit Save. Separate from #ts-gm-tools.
+    var scenarioMessage = el("p", "", { role: "alert" });
+    function scenarioFail(text) { scenarioMessage.textContent = text; }
+    function scenarioJson(res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }
+    // Like scenarioJson, but a 409 carries the server's reason (for example a participant in the trash).
+    function lifecycleJson(res) {
+      if (res.ok) return res.json();
+      return res.json().then(function (b) { return b; }, function () { return {}; }).then(function (b) {
+        var e = new Error("HTTP " + res.status);
+        if (res.status === 409 && b && typeof b.error === "string") e.reason = b.error;
+        throw e;
+      });
+    }
+    function showScenarios() {
+      api("/api/scenarios").then(scenarioJson).then(function (body) {
+        renderScenarios(body.scenarios);
+      }, function () { scenarioFail("Could not load the Scenarios."); });
+    }
+    function characterLabel(c) { return c.name || "(unnamed)"; }
+    function renderScenarios(scenarios) {
+      scenariosHost.textContent = "";
+      scenarioMessage.textContent = "";
+      scenariosHost.appendChild(el("h2", "Scenarios"));
+      if (!scenarios.length) scenariosHost.appendChild(el("p", "No Scenarios yet.", { class: "empty" }));
+      var ul = el("ul");
+      scenarios.forEach(function (sc) {
+        var li = el("li");
+        var count = sc.participants.length;
+        li.append(el("span", sc.name + " (" + count + (count === 1 ? " character)" : " characters)")));
+        var open = el("button", "Open", { type: "button", "aria-label": "Open Scenario " + sc.name });
+        open.addEventListener("click", function () { renderEditor(sc); });
+        li.appendChild(open);
+        ul.appendChild(li);
+      });
+      scenariosHost.appendChild(ul);
+      var form = el("form");
+      var label = el("label", "New Scenario name ");
+      var name = el("input", null, { type: "text", maxlength: "100", required: "required" });
+      label.appendChild(name);
+      var create = el("button", "Create Scenario", { type: "submit" });
+      form.append(label, create);
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        create.disabled = true;
+        api("/api/scenarios", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: name.value })
+        }).then(scenarioJson).then(function (sc) {
+          renderEditor(sc);
+        }, function () { scenarioFail("Could not create the Scenario (a name of 1 to 100 characters is needed)."); create.disabled = false; });
+      });
+      scenariosHost.append(form, scenarioMessage);
+    }
+    var STATUS_WORDS = { not_started: "Not started", running: "Running", ended: "Ended" };
+    function renderEditor(sc) {
+      scenariosHost.textContent = "";
+      scenariosHost.appendChild(el("h2", "Scenario"));
+      scenariosHost.appendChild(el("p", "Status: " + STATUS_WORDS[sc.status], { class: "scenario-status" }));
+      var form = el("form");
+      var nameLabel = el("label", "Name ");
+      var name = el("input", null, { type: "text", maxlength: "100", required: "required" });
+      name.value = sc.name;
+      nameLabel.appendChild(name);
+      var notesLabel = el("label", "Notes ");
+      var notes = el("textarea", null, { maxlength: "20000" });
+      notes.value = sc.notes;
+      notesLabel.appendChild(notes);
+      var who = el("fieldset");
+      who.appendChild(el("legend", "Characters taking part"));
+      var boxes = [];
+      if (!rosterCharacters.length) who.appendChild(el("span", "No characters in the Roster yet.", { class: "empty" }));
+      rosterCharacters.forEach(function (c) {
+        var l = el("label");
+        var box = el("input", null, { type: "checkbox" });
+        box.checked = sc.participants.indexOf(c.id) !== -1;
+        box.disabled = sc.status !== "not_started"; // fixed once started: every participant has both Snapshots
+        boxes.push([c.id, box]);
+        l.append(box, document.createTextNode(" " + characterLabel(c)));
+        who.appendChild(l);
+      });
+      var saveButton = el("button", "Save Scenario", { type: "submit" });
+      var close = el("button", "Back to Scenarios", { type: "button" });
+      close.addEventListener("click", showScenarios);
+      var msg = el("p", "", { role: "status" });
+      var delScenario = el("button", "Delete Scenario", { type: "button" });
+      delScenario.addEventListener("click", function () {
+        moveToTrash(delScenario, "/api/scenarios/" + encodeURIComponent(sc.id),
+          "Delete the Scenario " + sc.name + "? It goes to the trash for " + TRASH_DAYS + " days and can be restored from there.",
+          function () { showScenarios(); showTrash(); });
+      });
+      var startButton = el("button", "Start Scenario", { type: "button", id: "ts-scn-start" });
+      var endButton = el("button", "End Scenario", { type: "button", id: "ts-scn-end" });
+      startButton.hidden = sc.status !== "not_started";
+      endButton.hidden = sc.status !== "running";
+      form.append(nameLabel, notesLabel, who, saveButton, close, startButton, endButton, delScenario, msg);
+      // Participants are only sent while the Scenario has not started (the server refuses them after).
+      function patchForm() {
+        var body = { name: name.value, notes: notes.value };
+        if (sc.status === "not_started") {
+          body.participants = boxes.filter(function (b) { return b[1].checked; }).map(function (b) { return b[0]; });
+        }
+        return api("/api/scenarios/" + encodeURIComponent(sc.id), {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body)
+        }).then(scenarioJson);
+      }
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        saveButton.disabled = true;
+        msg.textContent = "Saving...";
+        patchForm().then(function (saved) {
+          sc = saved;
+          name.value = saved.name;
+          msg.textContent = "Saved";
+        }, function () { msg.textContent = "Could not save the Scenario. Check the name (1 to 100 characters) and try again."; })
+          .then(function () { saveButton.disabled = false; });
+      });
+
+      // Start and End save the form first, then freeze the Snapshots on the server in one step.
+      function lifecycle(action, question) {
+        if (!window.confirm(question)) return;
+        saveButton.disabled = startButton.disabled = endButton.disabled = true;
+        msg.textContent = action === "start" ? "Starting..." : "Ending...";
+        patchForm().then(function () {
+          return api("/api/scenarios/" + encodeURIComponent(sc.id) + "/" + action, { method: "POST" });
+        }).then(lifecycleJson).then(renderEditor, function (e) {
+          msg.textContent = e && e.reason ? e.reason : "Could not " + action + " the Scenario. It may have changed; go back to the list and open it again.";
+          saveButton.disabled = startButton.disabled = endButton.disabled = false;
+        });
+      }
+      startButton.addEventListener("click", function () {
+        lifecycle("start", "Start " + name.value + "? A start Snapshot of each ticked character is frozen now, and the characters taking part cannot be changed afterwards.");
+      });
+      endButton.addEventListener("click", function () {
+        lifecycle("end", "End " + name.value + "? An end Snapshot of each participant is frozen now. This cannot be undone.");
+      });
+      scenariosHost.appendChild(form);
+
+      var snapHost = el("section", null, { id: "ts-gm-snapshots" });
+      scenariosHost.appendChild(snapHost);
+      if (sc.status === "not_started") snapHost.appendChild(el("p", "Snapshots are frozen when the Scenario starts and ends.", { class: "empty" }));
+      else showSnapshots(sc, snapHost);
+    }
+
+    // ---- Snapshots (ticket 10) ----
+    // Per participant, their start and end Snapshots with View (a read-only sheet) and
+    // Restore (replaces the live character, after a confirmation).
+    function whenText(ms) { return new Date(ms).toLocaleString(); }
+    function showSnapshots(sc, host) {
+      host.appendChild(el("h3", "Snapshots"));
+      var msg = el("p", "", { role: "status" });
+      api("/api/scenarios/" + encodeURIComponent(sc.id) + "/snapshots").then(scenarioJson).then(function (body) {
+        if (!body.snapshots.length) host.appendChild(el("p", "No participants, so no Snapshots.", { class: "empty" }));
+        sc.participants.forEach(function (characterId) {
+          var found = rosterCharacters.filter(function (c) { return c.id === characterId; })[0];
+          var label = found ? characterLabel(found) : "(unknown character)";
+          host.appendChild(el("h4", label));
+          var ul = el("ul");
+          ["start", "end"].forEach(function (kind) {
+            var snap = body.snapshots.filter(function (s) { return s.characterId === characterId && s.kind === kind; })[0];
+            if (!snap) return;
+            var li = el("li");
+            var word = kind === "start" ? "Start" : "End";
+            li.append(el("span", word + " Snapshot, taken " + whenText(snap.takenAt) + " (revision " + snap.rev + ")"));
+            var view = el("button", "View", { type: "button", "aria-label": "View " + word + " Snapshot of " + label });
+            view.addEventListener("click", function () { viewSnapshot(sc, snap, label, msg); });
+            var restore = el("button", "Restore", { type: "button", "aria-label": "Restore " + label + " from " + word + " Snapshot" });
+            restore.addEventListener("click", function () { restoreSnapshot(snap, label, word, restore, msg); });
+            li.append(view, restore);
+            ul.appendChild(li);
+          });
+          host.appendChild(ul);
+        });
+        host.appendChild(msg);
+      }, function () { host.appendChild(el("p", "Could not load the Snapshots.", { role: "alert" })); });
+    }
+
+    function restoreSnapshot(snap, label, word, button, msg) {
+      if (!window.confirm("Restore " + label + " from the " + word.toLowerCase() + " Snapshot taken " + whenText(snap.takenAt) +
+        "? This replaces the live sheet with the Snapshot. Changes made since are lost from the live sheet (the Snapshot is kept), and anyone with the character open will be asked to reload.")) return;
+      button.disabled = true;
+      msg.textContent = "Restoring...";
+      api("/api/snapshots/" + encodeURIComponent(snap.id) + "/restore", { method: "POST" }).then(scenarioJson).then(function (body) {
+        msg.textContent = "Restored " + label + " from the " + word.toLowerCase() + " Snapshot (now revision " + body.rev + ").";
+        return api("/api/roster").then(scenarioJson).then(function (r) { renderRoster(r.characters); });
+      }).catch(function () { msg.textContent = "Could not restore " + label + "."; })
+        .then(function () { button.disabled = false; });
+    }
+
+    // Read-only view: the Snapshot is loaded into the sheet with every input disabled,
+    // clicks and edits swallowed, and no change listener, so nothing is ever saved.
+    var viewing = null;
+    function blockEdits(e) {
+      if (viewing && !e.target.closest('[id^="ts-"]')) { e.stopImmediatePropagation(); e.preventDefault(); }
+    }
+    ["click", "input", "change"].forEach(function (t) { window.addEventListener(t, blockEdits, true); });
+
+    function viewSnapshot(sc, snap, label, msg) {
+      msg.textContent = "Loading Snapshot...";
+      api("/api/snapshots/" + encodeURIComponent(snap.id)).then(scenarioJson).then(function (body) {
+        msg.textContent = "";
+        page.style.display = "none";
+        back.style.display = "none";
+        stopEditing(); // no character is open, so nothing listens or saves while a Snapshot is shown
+        TSSheet.apply(body.sheet);
+        var disabled = [];
+        document.querySelectorAll("input,select,textarea,button").forEach(function (c) {
+          if (c.closest('[id^="ts-"]') || c.disabled) return;
+          c.disabled = true; disabled.push(c);
+        });
+        var builder = document.getElementById("bld");
+        var builderDisplay = builder ? builder.style.display : "";
+        if (builder) builder.style.display = "none";
+        var banner = el("div", null, { id: "ts-snap-banner", role: "alert" });
+        var word = snap.kind === "start" ? "start" : "end";
+        banner.append(el("span", "Read-only Snapshot: " + label + ", " + word + " of " + sc.name + ", taken " + whenText(snap.takenAt) + ". This is not the live character and cannot be edited."));
+        var done = el("button", "Back to Scenario", { type: "button" });
+        banner.appendChild(done);
+        document.body.classList.add("ts-viewing");
+        document.body.appendChild(banner);
+        setStatus("Viewing a Snapshot (read-only)");
+        viewing = true;
+        done.addEventListener("click", function () {
+          viewing = null;
+          banner.remove();
+          document.body.classList.remove("ts-viewing");
+          disabled.forEach(function (c) { c.disabled = false; });
+          stopEditing(); // clear the Snapshot off the sheet: it is never shown as a live character
+          if (builder) builder.style.display = builderDisplay;
+          page.style.display = "";
+          setStatus("Roster loaded");
+          api("/api/scenarios/" + encodeURIComponent(sc.id)).then(scenarioJson).then(renderEditor, showScenarios);
+        });
+      }, function () { msg.textContent = "Could not load that Snapshot."; });
+    }
+
+    // ---- Trash (ticket 11) ----
+    // Delete asks first, then moves the item to the trash. The Trash section lists
+    // deleted characters and Scenarios with the days left, each with a Restore button.
+    var TRASH_DAYS = 30;
+    function moveToTrash(button, path, question, done) {
+      if (!window.confirm(question)) return;
+      button.disabled = true;
+      api(path, { method: "DELETE" }).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        done();
+      }, function () { message.textContent = "Could not delete that item."; })
+        .then(function () { button.disabled = false; });
+    }
+    function showTrash() {
+      api("/api/trash").then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (body) {
+        trashHost.textContent = "";
+        trashHost.appendChild(el("h2", "Trash"));
+        if (!body.items.length) trashHost.appendChild(el("p", "The trash is empty.", { class: "empty" }));
+        var ul = el("ul");
+        body.items.forEach(function (item) {
+          var isCharacter = item.kind === "character";
+          var label = (isCharacter ? "Character: " : "Scenario: ") + (item.name || "(unnamed)");
+          var li = el("li");
+          var left = item.daysLeft + (item.daysLeft === 1 ? " day left" : " days left");
+          var note = isCharacter ? "; after that the character and its Snapshots are permanently removed" : "";
+          li.appendChild(el("span", label + " (" + left + note + ")"));
+          var restore = el("button", "Restore", { type: "button", "aria-label": "Restore " + label });
+          restore.addEventListener("click", function () {
+            restore.disabled = true;
+            api("/api/trash/" + (isCharacter ? "characters/" : "scenarios/") + encodeURIComponent(item.id) + "/restore", { method: "POST" }).then(function (res) {
+              if (!res.ok) throw new Error("HTTP " + res.status);
+              showRoster();
+            }, function () { message.textContent = "Could not restore that item."; restore.disabled = false; });
+          });
+          li.appendChild(restore);
+          ul.appendChild(li);
+        });
+        trashHost.appendChild(ul);
+      }, function () { message.textContent = "Could not load the trash."; });
+    }
+
+    // Downloads the stored sheet, nothing else: the file the standalone "Load from file" accepts.
+    function exportCharacter(c) {
+      api("/api/roster/characters/" + encodeURIComponent(c.id)).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (body) {
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(body.sheet)], { type: "application/json" }));
+        a.download = (c.name || "character").replace(/[^\\w-]+/g, "_") + ".terminal-state.json";
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      }, function () { message.textContent = "Could not export that character."; });
+    }
+
+    function showRoster() {
+      stopEditing();
+      back.style.display = "none";
+      page.style.display = "";
+      message.textContent = "";
+      setStatus("Loading Roster...", "saving");
+      api("/api/roster").then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (body) {
+        renderRoster(body.characters);
+        setStatus("Roster loaded");
+        showScenarios();
+        showTrash();
+      }, function () {
+        message.textContent = "Could not load the Roster. Check the GM link and reload.";
+        setStatus("Could not load the Roster", "failed");
+      });
+    }
+
+    function openCharacter(id) {
+      characterPath = "/api/roster/characters/" + encodeURIComponent(id);
+      retryLoad = function () { openCharacter(id); };
+      hideConflict();
+      stopEditing(); // nothing of a previous character or Snapshot stays on the sheet
+      page.style.display = "none";
+      back.style.display = "block";
+      loadCharacter().then(function () {
+        if (status.dataset.state === "failed") { page.style.display = ""; back.style.display = "none"; }
+      });
+    }
+
+    // Leaves the opened character only once its edits are saved; a failed save or an
+    // open conflict banner has to be dealt with first.
+    back.addEventListener("click", function () {
+      if (status.dataset.state === "failed" || conflicted) return;
+      if (stopListening) { stopListening(); stopListening = null; }
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (saving || dirty || status.dataset.state === "saving") {
+        afterSave = showRoster;
+        if (!saving) save();
+      } else showRoster();
+    });
+
+    // sheet (optional): an imported sheet object; without it a blank character is added.
+    function addCharacter(sheet) {
+      add.disabled = true; importBtn.disabled = true;
+      api("/api/roster/characters", postInit(sheet)).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (body) {
+        showEditLink(body.editLink, showRoster, {
+          title: "Edit link for the new character",
+          text: "This link is the only way for a player to open and edit this character. It is shown once. Copy it now and send it to the player. You can also open the character from the Roster.",
+          button: "I have copied it"
+        });
+      }, function () {
+        message.textContent = sheet ? "Could not import that character." : "Could not add a character.";
+      }).then(function () { add.disabled = false; importBtn.disabled = false; });
+    }
+    add.addEventListener("click", function () { addCharacter(null); });
+    importBtn.addEventListener("click", function () { importFile.click(); });
+    importFile.addEventListener("change", function () {
+      var f = importFile.files[0];
+      importFile.value = "";
+      if (!f) return;
+      readSheetFile(f).then(addCharacter, function () {
+        message.textContent = "That file could not be read as a character sheet.";
+      });
+    });
+
+    // Re-issue a link: confirm (the old link dies at once), call the API, show the new link once.
+    // field is the response field: gmLink, joinLink or editLink. onNew gets the new link first.
+    function reissueLink(button, path, field, question, words, onNew) {
+      if (!window.confirm(question)) return;
+      button.disabled = true;
+      api(path, { method: "POST" }).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (body) {
+        if (onNew) onNew(body[field]);
+        showEditLink(body[field], function () { /* nothing to do, the dialog closes itself */ }, words);
+      }, function () {
+        message.textContent = "Could not replace the link.";
+      }).then(function () { button.disabled = false; });
+    }
+    newGm.addEventListener("click", function () {
+      reissueLink(newGm, "/api/reissue/gm", "gmLink",
+        "Replace the GM link? The old GM link, including the one in this page, stops working immediately. You will be shown the new one once and must save it.",
+        { title: "New GM link", text: "This is the new GM link. It is shown once. The old GM link no longer works. Save it now (bookmark it); anyone who has it can run this Campaign.", button: "I have saved it" },
+        function (newLink) {
+          // The token this page holds is dead now: switch to the new one.
+          var token = /#gm=([A-Za-z0-9_-]+)$/.exec(newLink)[1];
+          history.replaceState(null, "", location.pathname + location.search + "#gm=" + token);
+          link = readLink();
+        });
+    });
+    newJoin.addEventListener("click", function () {
+      reissueLink(newJoin, "/api/reissue/join", "joinLink",
+        "Replace the Join link? The old Join link stops working immediately, so nobody can join with it. Existing characters are not affected.",
+        { title: "New Join link", text: "This is the new Join link. It is shown once. Send it to the players who should join. The old Join link no longer works.", button: "I have copied it" });
+    });
+
+    showRoster();
+  }
+
+  // ---- No link: offer to create a Campaign ----
+  function makeCopy(input, value) {
+    var copy = document.createElement("button");
+    copy.type = "button";
+    copy.textContent = "Copy";
+    copy.addEventListener("click", function () {
+      input.select();
+      var ok = navigator.clipboard ? navigator.clipboard.writeText(value) : Promise.reject();
+      ok.then(function () { copy.textContent = "Copied"; }, function () {
+        try { document.execCommand("copy"); copy.textContent = "Copied"; } catch (e) { copy.textContent = "Press Ctrl+C to copy"; }
+      });
+    });
+    return copy;
+  }
+  function linkRow(d, caption, value) {
+    var c = document.createElement("p");
+    c.textContent = caption;
+    var input = document.createElement("input");
+    input.readOnly = true;
+    input.setAttribute("value", value);
+    input.setAttribute("aria-label", caption);
+    input.addEventListener("focus", function () { input.select(); });
+    d.append(c, input, makeCopy(input, value));
+  }
+  function openCreate() {
+    if (document.getElementById("ts-host-dialog")) return; // one dialog at a time
+    var d = document.createElement("dialog");
+    d.id = "ts-host-dialog";
+    var h = document.createElement("h2");
+    h.textContent = "Create a Campaign";
+    var p = document.createElement("p");
+    p.textContent = "A Campaign holds your group's characters. You get a GM link to run it and a Join link to send to your players. Both are shown once, so save them. You can also use the sheet on its own: nothing is stored online.";
+    var name = document.createElement("input");
+    name.maxLength = 100;
+    name.placeholder = "Campaign name";
+    name.setAttribute("aria-label", "Campaign name");
+    var msg = document.createElement("p");
+    msg.setAttribute("role", "alert");
+    var create = document.createElement("button");
+    create.type = "button";
+    create.textContent = "Create Campaign";
+    var skip = document.createElement("button");
+    skip.type = "button";
+    skip.textContent = "Use the sheet on its own";
+    function close() { d.close(); d.remove(); }
+    skip.addEventListener("click", close);
+    d.addEventListener("cancel", function () { setTimeout(function () { if (d.parentNode) d.remove(); }, 0); }); // Esc dismisses the form
+    create.addEventListener("click", function () {
+      var n = name.value.trim();
+      if (!n) { msg.textContent = "Give the Campaign a name."; name.focus(); return; }
+      msg.textContent = "";
+      create.disabled = true;
+      api("/api/campaigns", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: n }) }).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (body) {
+        // The links are shown once: Esc must not lose them, so this view cannot be cancelled.
+        d.replaceChildren();
+        d.addEventListener("cancel", function (e) { e.preventDefault(); });
+        var h2 = document.createElement("h2");
+        h2.textContent = "Your Campaign links";
+        var w = document.createElement("p");
+        w.textContent = "Both links are shown once. Save them now (bookmark them or send them to yourself). Anyone who has the GM link can run this Campaign, and if you lose it you cannot get it back.";
+        var go = document.createElement("button");
+        go.type = "button";
+        go.textContent = "I have saved both, open the GM dashboard";
+        go.addEventListener("click", function () {
+          var token = /#gm=([A-Za-z0-9_-]+)$/.exec(body.gmLink)[1];
+          history.replaceState(null, "", location.pathname + location.search + "#gm=" + token);
+          location.reload();
+        });
+        d.append(h2, w);
+        linkRow(d, "GM link (keep it secret, it runs the Campaign)", body.gmLink);
+        linkRow(d, "Join link (send it to your players)", body.joinLink);
+        var gap = document.createElement("p");
+        d.append(gap, go);
+      }, function () {
+        msg.textContent = "Could not create the Campaign. Check your connection and try again.";
+        create.disabled = false;
+      });
+    });
+    d.append(h, p, name, msg, create, skip);
+    document.body.appendChild(d);
+    d.showModal();
+    name.focus();
+  }
+
+  if (!link) {
+    setStatus("Not connected to a Campaign (click to create one)");
+    status.style.cursor = "pointer";
+    openCreate();
+  }
+  else if (link.kind === "edit") loadCharacter();
+  else if (link.kind === "join") chooseJoin();
+  else startGm();
+})();
+</script>`;

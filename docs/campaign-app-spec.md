@@ -52,7 +52,7 @@ A Cloudflare app that serves the same character sheet and adds cloud saving. A G
 42. As a developer, I want the standalone sheet to contain no cloud code, so that it stays a single offline file.
 43. As a developer, I want the app to serve the very same sheet file, so that rule fixes land in both places at once.
 44. As a developer, I want older stored characters to keep loading after the sheet changes, so that updates never break a Campaign.
-45. As the owner, I want to deploy with one command after a one-time login, so that publishing stays simple.
+45. As the owner, I want merging to the main branch to test and deploy the app, so that publishing stays simple.
 
 ## Implementation Decisions
 
@@ -65,7 +65,7 @@ A Cloudflare app that serves the same character sheet and adds cloud saving. A G
 - **Deleting.** Characters and Scenarios are soft-deleted with a timestamp. The GM can restore from a trash list for 30 days. A scheduled job purges expired items.
 - **Compatibility.** The sheet JSON carries a schema version. The sheet already tolerates missing and unknown fields when loading, so older stored characters load after the sheet changes.
 - **App pages.** Campaign pages (GM dashboard, Roster, Scenario list and detail, trash, Join page) are plain HTML and vanilla JavaScript served by the Worker. No framework and no build step, consistent with the sheet.
-- **Deployment.** Manual deploy with the Cloudflare command line tool after a one-time login by the owner. No automated pipeline.
+- **Deployment.** GitHub Actions: pull requests and pushes run the tests; a push to the main branch (or a manual run) applies the D1 migrations and deploys, with no approval step. The Cloudflare API token and account id are repository secrets set by the owner. A manual deploy with the command line tool still works. (This replaced an earlier manual-only decision.)
 - **Repository layout.** The app lives in a folder in this repository. The standalone sheet stays at the repository root.
 
 ## Testing Decisions
@@ -83,12 +83,12 @@ A Cloudflare app that serves the same character sheet and adds cloud saving. A G
 - Awarding Advancement Points, or any rules automation beyond the sheet.
 - Full edit history of every save.
 - A front-end framework.
-- Automated deployment and a custom domain.
+- Preview environments and a staging copy.
 - Sharing characters between Campaigns.
 
 ## Further Notes
 
-- The owner must run a one-time Cloudflare login before the first deploy. It cannot be done by the agent.
+- The owner sets the Cloudflare API token and account id as repository secrets. The agent cannot create or store the token.
 - A lost Edit link means the GM re-issues it. This is the accepted cost of having no accounts.
 - Terms used here are defined in the project glossary. The two ADRs record why the sheet is shared and why access is by link.
 - This spec was drafted locally because no issue tracker has been configured yet. It is ready to publish with the `ready-for-agent` label once a tracker exists.
