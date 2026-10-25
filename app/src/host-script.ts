@@ -6,6 +6,9 @@
 //   fragment to #edit=<token> and starts the character builder.
 // #edit=<token>: loads the character into the sheet (TSSheet.apply, which does
 //   not fire onChange) and autosaves about 800 ms after each change.
+// #gm=<token>: shows the GM dashboard (the Roster, Add character), and opens
+//   any character of the Campaign into the sheet, saved through the same
+//   autosave to the GM endpoint. See the "GM dashboard" section at the end.
 //
 // This is thin page code: the Worker tests cover the API, not this script.
 // Written with plain string concatenation because it lives in a template literal.
@@ -52,11 +55,13 @@ export const HOST_SCRIPT = `<script>
 
   // ---- Edit link: load, then autosave ----
   var timer = null, saving = false, dirty = false;
+  var characterPath = "/api/character"; // the GM dashboard points this at the opened character
+  var afterSave = null;                 // run once, when the pending save has succeeded
   function save() {
     if (saving) { dirty = true; return; }
     saving = true; dirty = false;
     setStatus("Saving...", "saving");
-    api("/api/character", {
+    api(characterPath, {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ sheet: TSSheet.collect() })
@@ -64,9 +69,14 @@ export const HOST_SCRIPT = `<script>
       if (!res.ok) throw new Error("HTTP " + res.status);
     }).then(function () {
       saving = false;
-      if (dirty) save(); else setStatus("Saved", "saved");
+      if (dirty) save();
+      else {
+        setStatus("Saved", "saved");
+        var next = afterSave; afterSave = null;
+        if (next) next();
+      }
     }, function () {
-      saving = false;
+      saving = false; afterSave = null;
       setStatus("Save failed, click to retry", "failed");
     });
   }
@@ -82,15 +92,17 @@ export const HOST_SCRIPT = `<script>
     if (status.dataset.state === "saving" || status.dataset.state === "failed") { e.preventDefault(); e.returnValue = ""; }
   });
 
+  var stopListening = null;
   function startEditing(sheet) {
+    if (stopListening) stopListening();
     TSSheet.apply(sheet);
-    TSSheet.onChange(scheduleSave);
+    stopListening = TSSheet.onChange(scheduleSave);
     setStatus("Saved", "saved");
   }
 
   function loadCharacter() {
     setStatus("Loading...", "saving");
-    return api("/api/character").then(function (res) {
+    return api(characterPath).then(function (res) {
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
     }).then(function (body) {
@@ -102,13 +114,15 @@ export const HOST_SCRIPT = `<script>
   }
 
   // ---- Join link: create, show the Edit link once, build ----
-  function showEditLink(editLink, done) {
+  // words (optional): { title, text, button } to reword the dialog, as the GM dashboard does.
+  function showEditLink(editLink, done, words) {
+    words = words || {};
     var d = document.createElement("dialog");
     d.id = "ts-host-dialog";
     var h = document.createElement("h2");
-    h.textContent = "Your Edit link";
+    h.textContent = words.title || "Your Edit link";
     var p = document.createElement("p");
-    p.textContent = "This link is the only way to open and edit your character. It is shown once. Save it now (bookmark it or send it to yourself). Anyone who has it can edit your character, and if you lose it the GM has to issue a new one.";
+    p.textContent = words.text || "This link is the only way to open and edit your character. It is shown once. Save it now (bookmark it or send it to yourself). Anyone who has it can edit your character, and if you lose it the GM has to issue a new one.";
     var input = document.createElement("input");
     input.readOnly = true;
     input.setAttribute("value", editLink);
@@ -126,7 +140,7 @@ export const HOST_SCRIPT = `<script>
     });
     var go = document.createElement("button");
     go.type = "button";
-    go.textContent = "I have saved it, start building";
+    go.textContent = words.button || "I have saved it, start building";
     go.addEventListener("click", function () { d.close(); d.remove(); done(); });
     d.addEventListener("cancel", function (e) { e.preventDefault(); });
     d.append(h, p, input, copy, go);
@@ -159,9 +173,136 @@ export const HOST_SCRIPT = `<script>
     });
   }
 
+  // ---- GM dashboard ----
+  // #ts-gm covers the sheet and holds, top to bottom: the heading, #ts-gm-tools
+  // (the Add character control; tickets 7 and 8 add their controls here) and the
+  // Roster table. Opening a character hides it and shows #ts-gm-back. All text
+  // goes in with textContent, because names are player input.
+  function el(tag, text, attrs) {
+    var e = document.createElement(tag);
+    if (text != null) e.textContent = text;
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+
+  function startGm() {
+    var gmStyle = el("style", "#ts-gm{position:fixed;inset:0;z-index:20;overflow:auto;background:#F0F0F7;color:#161026;font:14px sans-serif;padding:16px 24px}" +
+      "#ts-gm h1{font-size:20px;margin:0 0 12px}#ts-gm-tools{display:flex;gap:8px;margin-bottom:12px}" +
+      "#ts-gm table{border-collapse:collapse;width:100%;background:#fff}#ts-gm th,#ts-gm td{border-bottom:1px solid #CDCBD8;padding:6px 8px;text-align:left}" +
+      "#ts-gm th{color:#68637A;font-weight:600}#ts-gm td.num,#ts-gm th.num{text-align:right}#ts-gm .empty{color:#68637A}" +
+      "#ts-gm-back{position:fixed;top:8px;right:8px;z-index:30;display:none}@media print{#ts-gm,#ts-gm-back{display:none!important}}");
+    document.head.appendChild(gmStyle);
+
+    var page = el("div", null, { id: "ts-gm" });
+    var heading = el("h1", "Roster");
+    var tools = el("div", null, { id: "ts-gm-tools" });
+    var add = el("button", "Add character", { type: "button" });
+    tools.appendChild(add);
+    var message = el("p", "", { role: "alert" });
+    var tableHost = el("div");
+    page.append(heading, tools, message, tableHost);
+    var back = el("button", "Back to Roster", { type: "button", id: "ts-gm-back" });
+    document.body.append(page, back);
+
+    var COLUMNS = [
+      ["Name", function (c) { return c.name || "(unnamed)"; }],
+      ["Concept / Profession", function (c) { return [c.concept, c.profession].filter(Boolean).join(" / "); }],
+      ["Humanity type", function (c) { return c.humanityType; }],
+      ["Social status", function (c) { return c.socialStatus; }],
+      ["Health", function (c) { return c.health; }, true],
+      ["Resolve", function (c) { return c.resolve; }, true],
+      ["Firewall", function (c) { return c.firewall; }, true],
+      ["Rep", function (c) { return c.rep; }, true],
+      ["Cred", function (c) { return c.cred; }],
+      ["Last saved", function (c) { return new Date(c.updatedAt).toLocaleString(); }]
+    ];
+
+    function renderRoster(characters) {
+      tableHost.textContent = "";
+      if (!characters.length) {
+        tableHost.appendChild(el("p", "No characters yet. Add one, or share the Join link.", { class: "empty" }));
+        return;
+      }
+      var table = el("table");
+      var head = el("tr");
+      COLUMNS.forEach(function (c) { head.appendChild(el("th", c[0], c[2] ? { class: "num" } : {})); });
+      head.appendChild(el("th", ""));
+      table.appendChild(head);
+      characters.forEach(function (c) {
+        var row = el("tr");
+        COLUMNS.forEach(function (col) {
+          var value = col[1](c);
+          row.appendChild(el("td", value == null ? "" : String(value), col[2] ? { class: "num" } : {}));
+        });
+        var open = el("button", "Open", { type: "button", "aria-label": "Open " + (c.name || "unnamed character") });
+        open.addEventListener("click", function () { openCharacter(c.id); });
+        var cell = el("td");
+        cell.appendChild(open);
+        row.appendChild(cell);
+        table.appendChild(row);
+      });
+      tableHost.appendChild(table);
+    }
+
+    function showRoster() {
+      back.style.display = "none";
+      page.style.display = "";
+      message.textContent = "";
+      setStatus("Loading Roster...", "saving");
+      api("/api/roster").then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (body) {
+        renderRoster(body.characters);
+        setStatus("Roster loaded");
+      }, function () {
+        message.textContent = "Could not load the Roster. Check the GM link and reload.";
+        setStatus("Could not load the Roster", "failed");
+      });
+    }
+
+    function openCharacter(id) {
+      characterPath = "/api/roster/characters/" + encodeURIComponent(id);
+      page.style.display = "none";
+      back.style.display = "block";
+      loadCharacter().then(function () {
+        if (status.dataset.state === "failed") { page.style.display = ""; back.style.display = "none"; }
+      });
+    }
+
+    // Leaves the opened character only once its edits are saved.
+    back.addEventListener("click", function () {
+      if (status.dataset.state === "failed") return;
+      if (stopListening) { stopListening(); stopListening = null; }
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (saving || dirty || status.dataset.state === "saving") {
+        afterSave = showRoster;
+        if (!saving) save();
+      } else showRoster();
+    });
+
+    add.addEventListener("click", function () {
+      add.disabled = true;
+      api("/api/roster/characters", { method: "POST" }).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (body) {
+        showEditLink(body.editLink, showRoster, {
+          title: "Edit link for the new character",
+          text: "This link is the only way for a player to open and edit this character. It is shown once. Copy it now and send it to the player. You can also open the character from the Roster.",
+          button: "I have copied it"
+        });
+      }, function () {
+        message.textContent = "Could not add a character.";
+      }).then(function () { add.disabled = false; });
+    });
+
+    showRoster();
+  }
+
   if (!link) setStatus("Not connected to a Campaign");
   else if (link.kind === "edit") loadCharacter();
   else if (link.kind === "join") joinCampaign();
-  else setStatus("Link: " + link.kind);
+  else startGm();
 })();
 </script>`;
