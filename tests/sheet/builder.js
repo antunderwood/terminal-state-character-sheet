@@ -62,3 +62,12 @@ ok('and forgets the old progress',!B.a&&B.s===0&&!OK[5]());
 document.getElementById('bb').click();
 ok('reopening for a fresh character starts clean',PL.classList.contains('open')&&B.a===1&&B.s===0&&!PL.querySelector('.bc .ok'),PL.querySelector('.bc').innerHTML.slice(0,200));
 document.getElementById('clr').click();ok('Clear sheet closes the panel',!PL.classList.contains('open'));
+
+// the biomorphic package lists the biomorphic augments (it listed none: they were filtered out)
+document.getElementById('bb').click();go(0);chg('ht','Human');go(5);chg('co','Hacker');chg('pr','Decoder');go(11);click('pk','bm');
+const bio=[...PL.querySelectorAll('[data-a="aug"]')].map(b=>b.dataset.p);
+ok('biomorphic package lists the 15 biomorphics',bio.length===15&&bio.includes('Backup Organs'),bio.length);
+ok('and no cybernetic is listed with it',!bio.includes('Active Sensors'));
+click('aug',bio[0]);ok('picking a biomorphic fills an Augment row with its slot',gv('au0')===bio[0]&&gv('as0')==='1'&&!!gv('ae0'),gv('au0'));
+go(11);ok('the one biomorphic allowance is then used up',PL.querySelector('[data-a="aug"][data-p="'+bio[1]+'"]').disabled);
+go(0);chg('ht','Fabricant');go(11);ok('a Fabricant is not offered the biomorphic package',!has('pk','bm'));
