@@ -43,10 +43,17 @@ JSON over HTTP. Tokens are sent in the `x-link-token` header, never in the URL.
 | `POST /api/roster/characters` with a GM token | 201 `{id, editLink}`; adds a blank character to the GM's Campaign. The Edit link is returned this once |
 | `GET /api/roster/characters/<id>` with a GM token | 200 `{sheet, rev}` for any character of the GM's Campaign |
 | `PUT /api/roster/characters/<id>` with a GM token | Same body, rules and responses as `PUT /api/character` (`baseRev` or `overwrite`, 409 on a stale save) |
+| `GET /api/scenarios` with a GM token | 200 `{scenarios: [{id, name, notes, participants: [characterId], createdAt}]}`, in creation order |
+| `POST /api/scenarios` with a GM token, body `{name, notes?, participants?}` | 201 with the Scenario. `name` is trimmed, 1 to 100 characters; `notes` at most 20,000 characters (default empty); `participants` are ids of characters of the GM's Campaign (repeats dropped). Anything else is 400 and nothing is written |
+| `GET /api/scenarios/<id>` with a GM token | 200 with the Scenario |
+| `PATCH /api/scenarios/<id>` with a GM token, body with any of `name`, `notes`, `participants` | 200 with the updated Scenario. Fields left out are unchanged; `participants`, when given, replaces the whole list. Same validation as create |
+| the Scenario endpoints for an id in another Campaign (or unknown) | 404 |
 | the two GM character endpoints for an id in another Campaign (or unknown) | 404 |
 | any of the above with a missing or unknown token | 401 |
 | any of the above with a token of the wrong kind (an Edit token only works on the two character endpoints, a GM token only on the Campaign and Roster endpoints) | 403 |
 | `GET /` | the sheet with the host script injected |
+
+Migration `0004_scenarios.sql` adds `scenario` and `scenario_participant`. Both carry `campaign_id` and use composite foreign keys, so a participant row can only join a Scenario to a character of the same Campaign. Scenarios list by `created_at`, then insertion order.
 
 A Character record (migration `0002_character.sql`) keeps the sheet JSON as TEXT, its schema version (the sheet's `_v`), `rev`, and created and updated times. `rev` is the revision: saves state which one they are based on and a stale save is rejected (see the API table).
 
@@ -57,6 +64,7 @@ In the browser the host script exposes `window.TSHost` (`link`, `api(path, init)
 - `#join=<token>`: creates a character, shows the Edit link once (with a warning and a copy button), switches the address bar to `#edit=<token>`, then starts the character builder.
 - `#edit=<token>`: loads the character into the sheet and autosaves about 800 ms after each change. The badge bottom right shows Saved, Saving or Save failed (click it to retry). A character that fails to load is never overwritten.
 - `#gm=<token>`: shows the GM dashboard over the sheet: the Roster (name, Concept / Profession, Humanity type, Social status, current Health, Resolve and Firewall, Rep, Cred, last saved), an Add character button (shows the new Edit link once) and an Open button per character. An opened character is edited and autosaved like an Edit link character, through the GM endpoint, with the same badge and conflict banner. "Back to Roster" appears top right and waits for pending saves, then reloads the Roster.
+- Scenarios (GM dashboard, under the Roster): a list in creation order with the number of participants, a name box to create one, and an editor for name, notes and one tick box per Roster character, saved with an explicit Save button.
 - Conflicts: if the character changed elsewhere since it was loaded, the save is refused (409), the badge shows Conflict and a banner offers Reload latest (discards the local edits, loads the newer version) or Overwrite with mine (resends as an overwrite). Until one is chosen, local edits stay on the sheet and autosave is paused.
 
 ## Deploying (owner, one time)

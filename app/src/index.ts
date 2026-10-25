@@ -1,6 +1,7 @@
 import sheet from "../../terminal-state-character-sheet.html";
 import { HOST_SCRIPT } from "./host-script";
 import { summarise } from "./roster";
+import { handleScenarios, isScenarioPath } from "./scenarios";
 
 const MAX_BODY_CHARS = 4096;
 const MAX_NAME_CHARS = 100;
@@ -270,6 +271,12 @@ export default {
     const gmCharacter = /^\/api\/roster\/characters\/([A-Za-z0-9-]+)$/.exec(pathname);
     if (gmCharacter && request.method === "GET") return loadGmCharacter(request, env, gmCharacter[1]);
     if (gmCharacter && request.method === "PUT") return saveGmCharacter(request, env, gmCharacter[1]);
+    if (isScenarioPath(pathname)) {
+      const caller = await authorise(request, env, "gm");
+      if (caller instanceof Response) return caller;
+      const response = await handleScenarios(request, env, caller.campaignId, pathname);
+      if (response) return response;
+    }
     return error(404, "Not found");
   },
 } satisfies ExportedHandler<Env>;

@@ -9,7 +9,7 @@
 //   states the revision it is based on; on a 409 a conflict banner offers Reload
 //   (fetch the latest) or Overwrite (resend marked as an overwrite), and autosave
 //   stays paused with local edits kept until one is chosen.
-// #gm=<token>: shows the GM dashboard (the Roster, Add character), and opens
+// #gm=<token>: shows the GM dashboard (the Roster, Add character, Scenarios), and opens
 //   any character of the Campaign into the sheet, saved through the same
 //   autosave to the GM endpoint. See the "GM dashboard" section at the end.
 //
@@ -251,6 +251,11 @@ export const HOST_SCRIPT = `<script>
       "#ts-gm h1{font-size:20px;margin:0 0 12px}#ts-gm-tools{display:flex;gap:8px;margin-bottom:12px}" +
       "#ts-gm table{border-collapse:collapse;width:100%;background:#fff}#ts-gm th,#ts-gm td{border-bottom:1px solid #CDCBD8;padding:6px 8px;text-align:left}" +
       "#ts-gm th{color:#68637A;font-weight:600}#ts-gm td.num,#ts-gm th.num{text-align:right}#ts-gm .empty{color:#68637A}" +
+      "#ts-gm-scenarios{margin-top:24px}#ts-gm-scenarios h2{font-size:18px;margin:0 0 8px}#ts-gm-scenarios ul{list-style:none;padding:0;margin:0 0 12px}" +
+      "#ts-gm-scenarios li{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #CDCBD8;background:#fff}#ts-gm-scenarios li span{flex:1}" +
+      "#ts-gm-scenarios form{background:#fff;border:1px solid #CDCBD8;padding:12px;max-width:40rem}#ts-gm-scenarios label{display:block;margin:6px 0}" +
+      "#ts-gm-scenarios input[type=text],#ts-gm-scenarios textarea{width:100%;box-sizing:border-box;font:14px sans-serif}#ts-gm-scenarios textarea{min-height:10rem}" +
+      "#ts-gm-scenarios fieldset{margin:8px 0;border:1px solid #CDCBD8}#ts-gm-scenarios fieldset label{display:inline-block;margin-right:12px}" +
       "#ts-gm-back{position:fixed;top:8px;right:8px;z-index:30;display:none}@media print{#ts-gm,#ts-gm-back{display:none!important}}");
     document.head.appendChild(gmStyle);
 
@@ -261,7 +266,8 @@ export const HOST_SCRIPT = `<script>
     tools.appendChild(add);
     var message = el("p", "", { role: "alert" });
     var tableHost = el("div");
-    page.append(heading, tools, message, tableHost);
+    var scenariosHost = el("section", null, { id: "ts-gm-scenarios" });
+    page.append(heading, tools, message, tableHost, scenariosHost);
     var back = el("button", "Back to Roster", { type: "button", id: "ts-gm-back" });
     document.body.append(page, back);
 
@@ -278,7 +284,9 @@ export const HOST_SCRIPT = `<script>
       ["Last saved", function (c) { return new Date(c.updatedAt).toLocaleString(); }]
     ];
 
+    var rosterCharacters = [];
     function renderRoster(characters) {
+      rosterCharacters = characters;
       tableHost.textContent = "";
       if (!characters.length) {
         tableHost.appendChild(el("p", "No characters yet. Add one, or share the Join link.", { class: "empty" }));
@@ -305,6 +313,108 @@ export const HOST_SCRIPT = `<script>
       tableHost.appendChild(table);
     }
 
+    // ---- Scenarios (ticket 8) ----
+    // A list in creation order under the Roster, a name box to create one, and an
+    // editor form (name, notes, one tick box per Roster character) with an
+    // explicit Save. Separate from #ts-gm-tools.
+    var scenarioMessage = el("p", "", { role: "alert" });
+    function scenarioFail(text) { scenarioMessage.textContent = text; }
+    function scenarioJson(res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }
+    function showScenarios() {
+      api("/api/scenarios").then(scenarioJson).then(function (body) {
+        renderScenarios(body.scenarios);
+      }, function () { scenarioFail("Could not load the Scenarios."); });
+    }
+    function characterLabel(c) { return c.name || "(unnamed)"; }
+    function renderScenarios(scenarios) {
+      scenariosHost.textContent = "";
+      scenarioMessage.textContent = "";
+      scenariosHost.appendChild(el("h2", "Scenarios"));
+      if (!scenarios.length) scenariosHost.appendChild(el("p", "No Scenarios yet.", { class: "empty" }));
+      var ul = el("ul");
+      scenarios.forEach(function (sc) {
+        var li = el("li");
+        var count = sc.participants.length;
+        li.append(el("span", sc.name + " (" + count + (count === 1 ? " character)" : " characters)")));
+        var open = el("button", "Open", { type: "button", "aria-label": "Open Scenario " + sc.name });
+        open.addEventListener("click", function () { renderEditor(sc); });
+        li.appendChild(open);
+        ul.appendChild(li);
+      });
+      scenariosHost.appendChild(ul);
+      var form = el("form");
+      var label = el("label", "New Scenario name ");
+      var name = el("input", null, { type: "text", maxlength: "100", required: "required" });
+      label.appendChild(name);
+      var create = el("button", "Create Scenario", { type: "submit" });
+      form.append(label, create);
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        create.disabled = true;
+        api("/api/scenarios", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: name.value })
+        }).then(scenarioJson).then(function (sc) {
+          renderEditor(sc);
+        }, function () { scenarioFail("Could not create the Scenario (a name of 1 to 100 characters is needed)."); create.disabled = false; });
+      });
+      scenariosHost.append(form, scenarioMessage);
+    }
+    function renderEditor(sc) {
+      scenariosHost.textContent = "";
+      scenariosHost.appendChild(el("h2", "Scenario"));
+      var form = el("form");
+      var nameLabel = el("label", "Name ");
+      var name = el("input", null, { type: "text", maxlength: "100", required: "required" });
+      name.value = sc.name;
+      nameLabel.appendChild(name);
+      var notesLabel = el("label", "Notes ");
+      var notes = el("textarea", null, { maxlength: "20000" });
+      notes.value = sc.notes;
+      notesLabel.appendChild(notes);
+      var who = el("fieldset");
+      who.appendChild(el("legend", "Characters taking part"));
+      var boxes = [];
+      if (!rosterCharacters.length) who.appendChild(el("span", "No characters in the Roster yet.", { class: "empty" }));
+      rosterCharacters.forEach(function (c) {
+        var l = el("label");
+        var box = el("input", null, { type: "checkbox" });
+        box.checked = sc.participants.indexOf(c.id) !== -1;
+        boxes.push([c.id, box]);
+        l.append(box, document.createTextNode(" " + characterLabel(c)));
+        who.appendChild(l);
+      });
+      var saveButton = el("button", "Save Scenario", { type: "submit" });
+      var close = el("button", "Back to Scenarios", { type: "button" });
+      close.addEventListener("click", showScenarios);
+      var msg = el("p", "", { role: "status" });
+      form.append(nameLabel, notesLabel, who, saveButton, close, msg);
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        saveButton.disabled = true;
+        msg.textContent = "Saving...";
+        api("/api/scenarios/" + encodeURIComponent(sc.id), {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            name: name.value,
+            notes: notes.value,
+            participants: boxes.filter(function (b) { return b[1].checked; }).map(function (b) { return b[0]; })
+          })
+        }).then(scenarioJson).then(function (saved) {
+          sc = saved;
+          name.value = saved.name;
+          msg.textContent = "Saved";
+        }, function () { msg.textContent = "Could not save the Scenario. Check the name (1 to 100 characters) and try again."; })
+          .then(function () { saveButton.disabled = false; });
+      });
+      scenariosHost.appendChild(form);
+    }
+
     function showRoster() {
       back.style.display = "none";
       page.style.display = "";
@@ -316,6 +426,7 @@ export const HOST_SCRIPT = `<script>
       }).then(function (body) {
         renderRoster(body.characters);
         setStatus("Roster loaded");
+        showScenarios();
       }, function () {
         message.textContent = "Could not load the Roster. Check the GM link and reload.";
         setStatus("Could not load the Roster", "failed");
