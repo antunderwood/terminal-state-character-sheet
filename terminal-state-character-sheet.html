@@ -51,10 +51,14 @@ input:focus{background:#eee;outline:0}
 .sketch img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
 .tbl{display:grid;gap:0 8px;align-items:end}
 .tbl .ln{margin-top:2px}
-@media(max-width:760px){.g{grid-template-columns:1fr!important}.page{padding:14px}}
-@media print{body{background:#fff}.bar{display:none}.page{margin:0;padding:0;max-width:none;break-after:page}@page{size:A4;margin:8mm}}
+.rb{font:600 8px Orbitron,sans-serif;background:var(--ink);color:#fff;border:0;padding:3px 6px;cursor:pointer;margin-bottom:3px}
+.ar{display:none;font:400 6px Orbitron,sans-serif;position:absolute;left:44px;bottom:0}
+.wn{font:italic 600 8px Orbitron,sans-serif;color:#a00;margin-top:2px}
+@media screen and (max-width:760px){.g{grid-template-columns:1fr!important}.page{padding:14px}}
+@media print{body{background:#fff}.bar,.rb,.wn{display:none}.page{margin:0;padding:0;width:1000px;max-width:none;zoom:.73;break-after:page}@page{size:A4;margin:8mm}
+.sk .ln{overflow:visible}.ln{position:relative}.ln::before,.ln::after{content:"";position:absolute;bottom:-5px;width:6px;height:6px;background:linear-gradient(to top right,transparent 44%,var(--ink) 44% 56%,transparent 56%)}.ln::before{left:0}.ln::after{right:0}.sk .ar{display:block}}
 </style></head><body>
-<div class="bar"><button id="exp">Save to file</button><button id="imp">Load from file</button><button onclick="print()">Print / PDF</button><button id="clr">Clear sheet</button><input type="file" id="fi" accept=".json" hidden><input type="file" id="si" accept="image/*" hidden></div>
+<div class="bar"><button id="exp">Save to file</button><button id="imp">Load from file</button><button id="ns">New session</button><button id="ra">Re-run auto-fill</button><button onclick="print()">Print / PDF</button><button id="clr">Clear sheet</button><input type="file" id="fi" accept=".json" hidden><input type="file" id="si" accept="image/*" hidden></div>
 <div class="page" id="p1"></div><div class="page" id="p2"></div>
 <script>
 const hx=(k,c='')=>`<span class="hx ${c}"><input data-k="${k}"></span>`;
@@ -67,7 +71,7 @@ const ro=(k,c)=>`<span class="hx ro ${c}"><input data-k="${k}" readonly tabindex
 const tr=(n,k,c='sm',id='')=>`<div class="tr"${id?` id="${id}"`:''}>${Array.from({length:n},(_,i)=>tg(k+i,c)).join('')}</div>`;
 const h2=(t,n='')=>`<h2>${t}<i></i>${n?`<small>${n}</small>`:''}</h2>`;
 const g=(c,h,s='')=>`<div class="g" style="grid-template-columns:${c.replace(/([\d.]*)fr/g,'minmax(0,$1fr)')};${s}">${h}</div>`;
-const attr=(n,cond,sk)=>{const k=n.toLowerCase();return `<div class="at"><div class="ah"><b>${n}</b>${dd(k,'lg','D8')}${lh(cond,tg(k+'c','sm'))}${lh('Max',dd(k+'m','mx','D8'))}<div class="eff" id="${k}e"></div></div>${sk.map(x=>`<div class="sk">${dd(x,'md','D6')}${ln(x.toUpperCase(),x+'n')}<small class="tag" id="tg_${x}"></small></div>`).join('')}</div>`};
+const attr=(n,cond,sk)=>{const k=n.toLowerCase();return `<div class="at"><div class="ah"><b>${n}</b></div><div class="ah">${lh('Max',dd(k+'m','mx','D8'))}${dd(k,'lg','D8')}${lh(cond,tg(k+'c','sm'))}<div class="eff" id="${k}e"></div></div>${sk.map(x=>`<div class="sk">${dd(x,'md','D6')}${ln(x.toUpperCase(),x+'n')}<small class="tag" id="tg_${x}"></small><small class="ar">↑ ↓</small></div>`).join('')}</div>`};
 const der=(t,f,l1,l2,k)=>`<div>${f?`<p class="note">\\\\ ${f}</p>`:''}<div class="row">${lh(t,hx(k,'xl'))}<div style="flex:1">${ln(l1,k+'x')}<div class="tl">${l2}</div>${tr(10,k+'t','sm',k+'tr')}</div></div></div>`;
 const wp=(t,k,r)=>`<div style="margin-bottom:10px"><div class="tl">${t}</div>${g('1fr auto',`<div>${ln('Name',k+'n')}${ln('Type',k+'t')}${ln('Upgrades',k+'u')}</div><div class="row" style="max-width:230px">${lh('Dmg',hx(k+'d','sm'))}${lh('Acc/Rel',hx(k+'a','sm'))}${lh('CT',hx(k+'c','sm'))}${r?lh('Ammo',hx(k+'am','sm'))+lh('Broken?',tg(k+'b','sm')):lh('Broken?',tg(k+'b','sm'))}${r?`<div style="flex-basis:100%"><div class="tl">Reloads</div>${tr(4,k+'r')}</div>`:''}</div>`)}${g('1fr 1fr 1fr 1fr',ln(r?'Projectile':'Features',k+'f').replace('<label','<label style="grid-column:span 4"')+ln('Rng',k+'rg')+ln('Size',k+'sz')+ln('Wt',k+'w')+ln('Grip',k+'gr'),'gap:2px 10px')}</div>`;
 const rows=(n,cols,hdr,fn)=>`<div class="tbl" style="grid-template-columns:${cols.replace(/([\d.]*)fr/g,'minmax(0,$1fr)')}">${hdr.map(h=>`<small class="tl">${h}</small>`).join('')}${Array.from({length:n},(_,i)=>fn(i)).join('')}</div>`;
@@ -87,14 +91,14 @@ const PR=Object.fromEntries(lines(`Assassin|Killer|stealth|agility|shoot
 Merc|Combat Senses|shoot|melee|street
 Sniper|Sharpshooter|shoot|endure|stealth
 Freebooter|Vehicle Gunner|endure|mv|fix
-Headhunter|Eagle-Eyed|observe|endure|shoot
+Headhunter|Eagle Eyed|observe|endure|shoot
 Wastelander|True Grit|endure|melee|observe
 Fixer|Connected|street|fix|persuade
 Negotiator|Interrogator|persuade|datamine|observe
 Private Eye|Cunning|observe|persuade|street
 Courier|Manual Control|mv|endure|street
 Ninja|Agile Fighter|melee|agility|stealth
-Spyder|Self-Defense|stealth|observe|shoot
+Spyder|Self Defense|stealth|observe|shoot
 Decoder|Code Slinger|datamine|observe|street
 Hijacker|Technical Driver|mv|datamine|fix
 Puppeteer|Pattern Recognition|persuade|datamine|observe
@@ -160,6 +164,8 @@ K3 Cadre|agility|Drug Injectors (addicted to your drug of choice)
 Hacktivist Enclave|datamine|Modulation Mask
 Convert Cultists||+1 Cybernetic of your choice`);
 const HREP={Fabricant:-1,Human:0,Neo:1,Ringer:0},SREP={Exile:3,Cop:4,Punk:4,Citizen:5,Corp:6,Elite:7};
+const DMZ={Exile:3,Cop:-1,Punk:1,Citizen:0,Corp:-3,Elite:-5},RC={Security:['BODY','Empathy Switch (Off)'],Labor:['TECH','Backup Organs'],Command:['COOL','Beautification'],Operations:['FLEX','Quickened Reflexes']};
+const RATE=n=>n<=0?'0':n<=4?'D6':n<=9?'D8':n<=14?'D10':'D12',CPB=n=>n===0?-1:n<=4?0:n<=9?1:n<=14?2:3;
 const HN={Fabricant:'+1 Cybernetic, attribute ↑1 Step, one skill ↓1 Step, Rep -1',Human:'no adjustments',Neo:'Level 3 Debt, +1 General Talent, Rep +1',Ringer:'attribute ↓1 Step, skill step by caste'};
 const SN={Exile:'free Homestead accommodation',Cop:'owed a Level 3 Favor',Punk:'+1 Style per session',Citizen:'↑1 TECH skill step (your choice)',Corp:'+2 Contact Pool',Elite:'↑1 Step to Lifestyle'};
 const AE={'Target Practice':['shoot'],'Tough as Nails':['endure','force'],'Make ’em Talk':['persuade','street'],'Silent as the Grave':['stealth','mv'],'A Life in the Shadows':['street'],'Command Performance':['persuade','street'],'Measure Twice':['fix','heal'],'Plan of Attack':['melee','force'],'Chain of Command':['persuade','street'],'Like a Book':['observe']};
@@ -168,22 +174,22 @@ const LIFE=['Scavenger (0)','Subsistence D6 (1)','Moderate D8 (2)','Wealthy D10 
 const SKL=['endure','force','melee','agility','shoot','stealth','datamine','fix','heal','observe','persuade','street','mv'];
 const ATT={body:['endure','force','melee'],flex:['agility','shoot','stealth'],tech:['datamine','fix','heal'],cool:['observe','persuade','street']};
 const sl=(l,k)=>`<label class="ln"><b>${l} //</b><select data-k="${k}"></select></label>`;
-const bg=sl('Humanity type','ht')+sl('Social status','ss')+sl('Origin','or')+sl('Corp authority','ca')+sl('Crew theme','ct');
+const bg=sl('Humanity type','ht')+sl('Ringer caste','rc')+sl('Social status','ss').replace('</select>','</select><button type="button" id="roll" class="rb">Roll</button>')+sl('Origin','or')+sl('Corp authority','ca')+sl('Crew theme','ct');
 document.getElementById('p1').innerHTML=
 g('1.3fr 1.3fr 80px',`<div class="logo">TERMINAL STATE</div><div>${ln('Name/Handle','name')}${ln('Pronouns','pron')}</div>${lh('Advancement points',hx('ap','md'))}`,'align-items:end')+
-g('1fr 1fr 1fr',`<div>${h2('Background')}${bg}</div><div>${h2('Concept &amp; Profession')}${sl('Concept','co')+sl('Abilities','ab')+sl('Profession','pr')+ln('Talents','ta')}</div><div>${h2('&nbsp;')}${ln('Pride','pd')+ln('Problem','pb')+ln('Purpose','pu')}</div>`)+
-`<div class="row" style="gap:18px;align-items:flex-end">${sl('Lifestyle','ls')}${sl('Dress code','ld')}${sl('Accommodation','la')}</div><div class="note" id="lsc"></div><div id="bgn"></div>`+
+g('1fr 1fr 1fr',`<div>${h2('Background')}${bg}</div><div>${h2('Concept &amp; Profession')}${sl('Concept','co')+sl('Abilities','ab')+sl('Profession','pr')+ln('Talents','ta')}</div><div>${h2('&nbsp;')}${ln('Pride','pd')+ln('Problem','pb')+ln('Purpose','pu')}<div class="tl">Stat talents, times taken</div><div class="row">${lh('Tough',hx('tgh','sm'))}${lh('Desensitized',hx('tgr','sm'))}${lh('Pack Mule',hx('tgc','sm'))}</div></div>`)+
+`<div class="row" style="gap:18px;align-items:flex-end">${sl('Lifestyle','ls')}${sl('Dress code','ld')}${sl('Accommodation','la')}${lh('On the NOR (+5)',tg('nor','sm'))}</div><div class="note" id="lsc"></div><div id="bgn"></div><div id="warn" class="wn"></div>`+
 h2('Attributes, Stats &amp; Skills')+
 `<div class="row" style="justify-content:flex-end;margin-top:-24px;position:relative;background:#fff;float:right;padding-left:10px"><b style="font:800 13px Orbitron">MANEUVERABILITY</b>${lh('Drive',dd('mv','md','D6')+'<small class="tag" id="tg_mv"></small>')}</div><div style="clear:both"></div><div id="brk" style="display:none;font:800 10px Orbitron,sans-serif;border:2px solid #111;padding:3px 10px;width:max-content;margin:4px 0">ALL FOUR CONDITIONS: BROKEN</div>`+
 g('repeat(4,1fr)',attr('Body','Wounded',['endure','force','melee'])+attr('Flex','Fatigued',['agility','shoot','stealth'])+attr('Tech','Confused',['datamine','fix','heal'])+attr('Cool','Unnerved',['observe','persuade','street']),'gap:6px 16px;margin-top:6px')+
 g('repeat(3,1fr)',der('Health','BODY MAX + FLEX MAX / 4','Crits','Damage','hp')+der('Resolve','TECH MAX + COOL MAX / 4','Trauma','Stress','rs')+der('Firewall','FLEX MAX + TECH MAX / 4','Glitches','Breach','fw'),'margin-top:14px;gap:10px 14px')+
-`<div class="row" style="gap:26px;margin:14px 0 0">${lh('Rep',hx('rep','xl'))}${lh('Rating',ro('rat','md'))}${lh('DMZ',hx('dmz','md'))}<div class="row">${lh('Cred',dd('cred','lg','D6',['0','D6','D8','D10','D12']))}<div><div class="tl">Credit checks</div>${tr(6,'cc','sm','cctr')}</div></div><div class="row"><b style="font:800 13px Orbitron">STYLE</b>${tr(10,'st','md')}</div></div>`+
-g('1fr 1fr',`<div>${h2('Augments','// AUGMENTATION LIMIT = BODY MAX + COOL MAX / 2')}<div class="row" style="justify-content:flex-end">${lh('AL',hx('al','md'))}</div>${rows(10,'1fr 1fr',['Augment','Effects'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="au${i}"></label><label class="ln"><input data-k="ae${i}"></label>`)}</div>`+
+`<div class="row" style="gap:26px;margin:14px 0 0">${lh('Rep',hx('rep','xl'))}${lh('Rating',ro('rat','md'))}${lh('DMZ Rep',hx('dmz','md'))}<div class="row">${lh('Cred',dd('cred','lg','D6',['0','D6','D8','D10','D12']))}<div><div class="tl">Credit checks</div>${tr(6,'cc','sm','cctr')}</div></div><div class="row"><b style="font:800 13px Orbitron">STYLE</b>${tr(10,'st','md')}</div></div>`+
+g('1fr 1fr',`<div>${h2('Augments','// AUGMENTATION LIMIT = BODY MAX + COOL MAX / 2')}<div class="row" style="justify-content:flex-end"><span class="note" id="alu" style="margin:0"></span>${lh('AL',hx('al','md'))}</div>${rows(10,'1fr 1fr 40px',['Augment','Effects','Slots'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="au${i}"></label><label class="ln"><input data-k="ae${i}"></label><label class="ln"><input data-k="as${i}"></label>`)}</div>`+
 `<div>${h2('Weapons &amp; Armor')}${wp('Ranged','rw',1)}${wp('Melee','mw',0)}${g('1fr auto',`<div>${ln('Armor','ar')+ln('Other','ot')+ln('Upgrades','au')}</div>${lh('Armor rating',hx('arr','lg'))}`)}</div>`,'gap:0 26px');
 
 document.getElementById('p2').innerHTML=
-g('1fr 190px',`<div>${h2('Appearance')}${g('1fr 1fr 1.3fr',`<div>${ln('Hair','hr')+ln('Face','fc')+ln('Clothes','cl')}</div><div>${ln('Age','ag')+ln('Height','ht2')+ln('Weight','wt')}</div><div>${ln('Description','ds')+ln('','ds2')+ln('','ds3')}</div>`)}${ln('Affectation','af')}${h2('Relationships')}<div class="tbl" style="grid-template-columns:1fr 1.4fr auto auto"><span></span><span></span><small class="tl">Ally</small><small class="tl">Rival</small>${[0,1,2,3,4].map(i=>ln('PC','rp'+i)+ln('Relationship','rr'+i)+tg('ra'+i,'md')+tg('rv'+i,'md')).join('')}</div></div>`,`<div class="sketch" id="sk">CHARACTER SKETCH<br>(click to add an image)</div>`)+
-g('1fr 1fr',`<div>${h2('Gear','// CARRYING CAPACITY = BODY MAX + TECH MAX / 2')}<div class="row" style="justify-content:flex-end">${lh('CC',hx('gcc','md'))}</div>${rows(10,'1fr 1fr',['Item','Effects'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="gi${i}"></label><label class="ln"><input data-k="ge${i}"></label>`)}</div>`+
+g('1fr 190px',`<div>${h2('Appearance')}${g('1fr 1fr 1.3fr',`<div>${ln('Hair','hr')+ln('Face','fc')+ln('Clothes','cl')}</div><div>${ln('Age','ag')+ln('Height','ht2')+ln('Weight','wt')}</div><div>${ln('Description','ds')+ln('','ds2')+ln('','ds3')}</div>`)}${ln('Affectation','af')}${h2('Relationships')}<div class="tbl" style="grid-template-columns:1fr 1.4fr auto auto"><span></span><span></span><small class="tl">Ally</small><small class="tl">Rival</small>${[0,1,2,3,4].map(i=>ln('PC','rp'+i)+ln('Relationship','rr'+i)+tg('ra'+i,'md')+tg('rv'+i,'md')).join('')}</div></div>`+`<div class="sketch" id="sk">CHARACTER SKETCH<br>(click to add an image)</div>`)+
+g('1fr 1fr',`<div>${h2('Gear','// CARRYING CAPACITY = BODY MAX + TECH MAX / 2')}<div class="row" style="justify-content:flex-end"><span class="note" id="gcu" style="margin:0"></span>${lh('CC',hx('gcc','md'))}</div>${rows(10,'1fr 1fr 40px',['Item','Effects','Wt'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="gi${i}"></label><label class="ln"><input data-k="ge${i}"></label><label class="ln"><input data-k="gs${i}"></label>`)}</div>`+
 `<div>${h2('Drone &amp; Vehicle')}${['Drone','Vehicle'].map((t,j)=>{const k=j?'v':'d';return `<div class="tl">${t}</div>${g('1fr 1fr',ln('Name',k+'n')+ln('Type',k+'t')+(j?'':ln('Skill',k+'s')))}<div class="row" style="margin:4px 0">${['Mnvr','Hull','AR','SSP','Speed'].concat(j?['Fuel','Size']:['Rng']).map(x=>lh(x,hx(k+x,'sm'))).join('')}${lh('Wrecked?',tg(k+'w','sm'))}</div>${ln('Upgrades',k+'u')}`}).join('')}<div class="row" style="margin-top:6px">${lh('Occ',hx('vo','sm'))}${lh('CC',hx('vc','sm'))}<div style="flex:1">${ln('Cargo','vcg')}</div></div></div>`,'gap:0 26px')+
 g('1fr 1fr',`<div>${h2('Apps')}${rows(9,'1.6fr 34px 1fr 1fr 1fr 1fr',['App','BPL','Type','Rng','RT','LT'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="pa${i}"></label>${hx('pb'+i,'sm')}`+['pt','pr','pl','pm'].map(c=>`<label class="ln"><input data-k="${c}${i}"></label>`).join(''))}</div>`+
 `<div>${h2('Contacts','// CONTACT POOL = 2 (4 IF A CORP) + CONTACT BONUS')}<div class="row" style="justify-content:flex-end">${lh('CP',hx('cp','md'))}</div>${rows(6,'1fr auto auto auto',['','Rank','Favor','Debt'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="cn${i}"></label>${tg('cr'+i,'md')}${tg('cf'+i,'md')}${tg('cd'+i,'md')}`)}</div>`,'gap:0 26px')+
@@ -191,27 +197,32 @@ g('1fr 1fr',`<div>${h2('Hazards')}<div class="row">${lh('Radiation',tr(10,'rad')
 
 // state
 let sketch='';const KEY='terminal-state-sheet';
+const ov=new Set(),AUTO=new Set([...SKL,'hp','rs','fw','al','gcc','rep','cp','dmz','cred','ta']); // hand-edited auto fields; clearing a field hands it back to auto-fill
+const setA=(k,x)=>{if(!ov.has(k))$k(k).value=x};
+const tl=()=>v('ld').startsWith('Tailor')?1:0; // Tailor-made: +1 Rep, not Cred
 const els=()=>document.querySelectorAll('[data-k]');
-function collect(){const o={};els().forEach(e=>{o[e.dataset.k]=e.classList.contains('tg')?e.classList.contains('on'):e.value});o._sketch=sketch;return o}
+function collect(){const o={};els().forEach(e=>{o[e.dataset.k]=e.classList.contains('tg')?e.classList.contains('on'):e.value});o._sketch=sketch;o._ov=[...ov];return o}
 const num=v=>{const m=String(v||'').match(/\d+/);return m?+m[0]:0};
+const fr=s=>{const m=String(s||'').trim().replace('¼','1/4').replace('½','1/2').match(/^(\d+(?:\.\d+)?)(?:\/(\d+))?$/);return m?(m[2]?m[1]/m[2]:+m[1]):0};
 const $k=k=>document.querySelector('[data-k="'+k+'"]');
 const A=['body','flex','tech','cool'];
 const stepDown=d=>{const i=DICE.indexOf(d);return i>0?DICE[i-1]:'below D6'};
 const v=k=>$k(k).value;
 function autoDerived(){const m=k=>num(v(k+'m')),b=m('body'),f=m('flex'),t=m('tech'),c=m('cool');
-$k('hp').value=Math.floor((b+f)/4);$k('rs').value=Math.floor((t+c)/4);$k('fw').value=Math.floor((f+t)/4)+(v('ab')==='Denial of Service'?2:0);$k('al').value=Math.floor((b+c)/2);$k('gcc').value=Math.floor((b+t)/2)}
+setA('hp',Math.floor((b+f)/4)+num(v('tgh')));setA('rs',Math.floor((t+c)/4)+num(v('tgr')));setA('fw',Math.floor((f+t)/4)+(v('ab')==='Denial of Service'?2:0));setA('al',Math.floor((b+c)/2));setA('gcc',Math.floor((b+t)/2)+2*num(v('tgc')))}
 function limit(id,n,on){[...document.getElementById(id).children].forEach((h,i)=>h.classList.toggle('off',on&&i>=n))}
 function fill(k,opts,cur){const e=$k(k);e.replaceChildren(new Option('',''));opts.forEach(o=>e.append(new Option(o,o)));e.value=opts.includes(cur)?cur:''}
 function fillDeps(g){const get=g||(k=>v(k)),co=get('co'),or=get('or');fill('ab',co?CONC[co].ab:[],get('ab'));fill('pr',co?CONC[co].pr:Object.keys(PR),get('pr'));fill('ca',or?OR[or]:[],get('ca'))}
-function repSync(){recalc();const r=v('rat');if(r&&[...$k('cred').options].some(x=>x.value==r))$k('cred').value=r}
+function repSync(){recalc();if(v('rep')!==''&&!ov.has('cred'))$k('cred').value=RATE(num(v('rep'))-tl())}
 function autoSkills(){const C=CONC[v('co')],P=PR[v('pr')],cs=(CRW.find(c=>c[0]===v('ct'))||[])[1],ix={};SKL.forEach(x=>ix[x]=0);
-if(C)ATT[C.key].forEach(x=>ix[x]=1);if(P){ix[P.s[0]]=2;[P.s[1],P.s[2]].forEach(x=>ix[x]=Math.min(2,ix[x]+1))}if(cs)ix[cs]=Math.min(2,ix[cs]+1);
-SKL.forEach(x=>$k(x).value=DICE[ix[x]])}
+if(C)ATT[C.key].forEach(x=>ix[x]=1);if(P)ix[P.s[0]]=2;if(cs)ix[cs]=Math.min(2,ix[cs]+1); // fixed steps only, the player's free choices are left to the player
+SKL.forEach(x=>setA(x,DICE[ix[x]]))}
 function bgAuto(sk){const C=CONC[v('co')],P=PR[v('pr')],ss=v('ss'),ab=v('ab');
-const ta=[C&&C.tal,P&&P.t].filter(Boolean).join(', ');if(ta)$k('ta').value=ta;
+const ta=[C&&C.tal,P&&P.t].filter(Boolean).join(', ');if(ta)setA('ta',ta);
 if(sk)autoSkills();
-if(ss){const r=SREP[ss]+(HREP[v('ht')]||0)+(C?C.rep:0)+(v('ct').startsWith('Rockstar')?1:0)+(ab==='Cult of Personality'?2:0);$k('rep').value=r;repSync();
-$k('cp').value=(ss==='Corp'?4:2)+(r===0?-1:r<=4?0:r<=9?1:r<=14?2:3)+(ab==='Legitimate Business'?3:0)}
+if(ab==='Thick Skinned'&&!v('arr'))$k('arr').value='D6';
+if(ss){setA('rep',SREP[ss]+(HREP[v('ht')]||0)+(C?C.rep:0)+(v('ct').startsWith('Rockstar')?1:0)+(ab==='Cult of Personality'?2:0)+tl());
+const d=v('co')==='Idol'?0:DMZ[ss];setA('dmz',(d>0?'+':'')+d);repSync()}
 autoDerived()}
 function recalc(){let all=true;const kc=(CONC[v('co')]||{}).key;
 A.forEach(k=>{const d=v(k),on=$k(k+'c').classList.contains('on');all=all&&on;
@@ -220,17 +231,28 @@ document.getElementById(k+'e').textContent=(kc===k?'KEY ATTRIBUTE  ':'')+(on?'Cu
 document.getElementById('brk').style.display=all?'block':'none';
 [['hp','hptr'],['rs','rstr'],['fw','fwtr']].forEach(([k,id])=>{const x=v(k);limit(id,num(x),x!=='')});
 const r=v('rep');limit('cctr',Math.min(6,Math.floor(num(r)/2)),r!=='');
-$k('rat').value=r===''?'':num(r)===0?'0':num(r)<=4?'D6':num(r)<=9?'D8':num(r)<=14?'D10':'D12';
+$k('rat').value=r===''?'':RATE(num(r));
+if(r!==''&&v('ss'))setA('cp',(v('ss')==='Corp'?4:2)+CPB(num(r))+(v('ab')==='Legitimate Business'?3:0));
 const ab=v('ab'),fx=AE[ab]||[];SKL.forEach(x=>{const t=document.getElementById('tg_'+x);t.textContent=fx.includes(x)?'↑1':'';t.title=fx.includes(x)?ab:''});
-const c=k=>+((v(k).match(/\((\d+)\)$/)||[])[1]||0);let t=c('ls')+c('ld')+c('la');if(v('ss')==='Exile'&&/^Homestead/.test(v('la')))t-=2;
-document.getElementById('lsc').textContent=(v('ls')||v('ld')||v('la'))?'Lifestyle cost '+t+(r!==''?' / Rep '+num(r):'')+(r!==''&&t>num(r)?' (over by '+(t-num(r))+': Cred ↓'+(t-num(r))+' Step)':''):'';
+const c=k=>+((v(k).match(/\((\d+)\)$/)||[])[1]||0);let t=c('ls')+c('ld')+c('la');if(v('ss')==='Exile'&&/^Homestead/.test(v('la')))t-=2;const nor=$k('nor').classList.contains('on');if(nor)t+=5;
+document.getElementById('lsc').textContent=(v('ls')||v('ld')||v('la')||nor)?'Lifestyle cost '+t+(r!==''?' / Rep '+num(r):'')+(r!==''&&t>num(r)?' (over by '+(t-num(r))+': Cred ↓'+(t-num(r))+' Step)':''):'';
 const C=CONC[v('co')],ct=CRW.find(x=>x[0]===v('ct')),n=[];
 if(v('ht'))n.push('Humanity: '+HN[v('ht')]);if(v('ss'))n.push('Status: '+SN[v('ss')]);
 if(ct)n.push('Crew: '+(ct[1]?'↑1 '+(ct[1]==='mv'?'DRIVE':ct[1].replace('datamine','DATA').toUpperCase())+', ':'')+ct[2]);
 if(C)n.push('Concept: key attribute '+C.key.toUpperCase()+' (only attribute that can reach D12), Rep '+(C.rep>0?'+':'')+C.rep);
 if(AN[ab])n.push('Ability: '+AN[ab]);
-document.getElementById('bgn').textContent=n.join('   //   ')}
-function apply(o){fillDeps(k=>o[k]||'');els().forEach(e=>{const v=o[e.dataset.k];if(e.classList.contains('tg'))e.classList.toggle('on',!!v);else if(e.tagName=='SELECT'){e.value=[...e.options].some(x=>x.value==v)?v:(e.dataset.d||'')}else e.value=v||''});setSketch(o._sketch||'');recalc()}
+const P=PR[v('pr')],ht=v('ht'),td=[];
+if(ht==='Ringer'&&RC[v('rc')])n.push('Ringer caste: ↑1 Step to a '+RC[v('rc')][0]+' skill, bonus biomorphic '+RC[v('rc')][1]);
+if(P)td.push('two free skill steps');if(v('ss')==='Citizen')td.push('Citizen: ↑1 TECH skill');if(ht==='Fabricant')td.push('Fabricant: one attribute ↑1, one skill ↓1');if(ht==='Ringer')td.push('Ringer: one attribute ↓1'+(RC[v('rc')]?'':', pick a caste'));
+if(td.length)n.push('To choose: '+td.join(', '));
+if(P&&P.t==='Wealth & Privilege')n.push('Talent: ↑1 Step to lifestyle');
+$k('rc').closest('.ln').classList.toggle('off',ht!=='Ringer');
+const w=[];SKL.forEach(x=>{if(v(x)==='D12'&&ht!=='Ringer')w.push(x.toUpperCase()+' D12 (creation limit D10)')});
+A.forEach(k=>{if(kc&&kc!==k&&(v(k)==='D12'||v(k+'m')==='D12'))w.push(k.toUpperCase()+' D12 (key attribute only)')});
+document.getElementById('warn').textContent=w.length?'Check: '+w.join('; ')+'. Ignore if advancing.':'';
+document.getElementById('bgn').textContent=n.join('   //   ');
+[['alu','as','al','extra augments cost permanent stress or damage'],['gcu','gs','gcc','FORCE check to move far']].forEach(([id,p,lim,msg])=>{const u=Array.from({length:10},(_,i)=>fr(v(p+i))).reduce((a,b)=>a+b,0),l=num(v(lim));document.getElementById(id).textContent=u||v(lim)?'Used '+u+' / '+l+(u>l?' OVER: '+msg:''):''})}
+function apply(o){ov.clear();(o._ov||[]).forEach(k=>ov.add(k));fillDeps(k=>o[k]||'');els().forEach(e=>{const v=o[e.dataset.k];if(e.classList.contains('tg'))e.classList.toggle('on',!!v);else if(e.tagName=='SELECT'){e.value=[...e.options].some(x=>x.value==v)?v:(e.dataset.d||'')}else e.value=v||''});setSketch(o._sketch||'');recalc()}
 function setSketch(s){sketch=s;const b=document.getElementById('sk');b.querySelector('img')?.remove();if(s){const i=new Image();i.src=s;b.append(i)}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(collect()))}catch(e){}}
 function onEdit(k){const mx=A.includes(k.slice(0,-1))&&k.endsWith('m');
@@ -238,11 +260,12 @@ if(A.includes(k)||mx){const a=mx?k.slice(0,-1):k;if(DICE.indexOf(v(a))>DICE.inde
 if(k==='or'){fillDeps();const c=OR[v('or')];if(c&&c.length===1)$k('ca').value=c[0]}
 if(k==='pr'){const p=v('pr');if(p&&!(CONC[v('co')]||{pr:[]}).pr.includes(p))$k('co').value=Object.keys(CONC).find(c=>CONC[c].pr.includes(p));fillDeps()}
 if(k==='co')fillDeps();
-if(['co','pr','ct','ht','ss','ab'].includes(k))bgAuto(['co','pr','ct'].includes(k));
+if(['tgh','tgr','tgc'].includes(k))autoDerived();
+if(['co','pr','ct','ht','ss','ab','ld'].includes(k))bgAuto(['co','pr','ct'].includes(k));
 if(k==='rep')repSync();recalc()}
-document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k){onEdit(k);save()}});
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k){if(AUTO.has(k)){if(e.target.value===''){ov.delete(k);bgAuto(true)}else ov.add(k)}onEdit(k);save()}});
 document.addEventListener('click',e=>{const t=e.target.closest('.tg');if(t){t.classList.toggle('on');recalc();save()}});
-fill('ht',Object.keys(HREP));fill('ss',Object.keys(SREP));fill('or',Object.keys(OR));fill('co',Object.keys(CONC));fill('ct',CRW.map(c=>c[0]));fill('ls',LIFE);fill('ld',DRESS);fill('la',ACC);fillDeps();
+fill('ht',Object.keys(HREP));fill('rc',Object.keys(RC));fill('ss',Object.keys(SREP));fill('or',Object.keys(OR));fill('co',Object.keys(CONC));fill('ct',CRW.map(c=>c[0]));fill('ls',LIFE);fill('ld',DRESS);fill('la',ACC);fillDeps();
 let had=false;try{const s=localStorage.getItem(KEY);if(s){apply(JSON.parse(s));had=true}}catch(e){}
 if(!had)autoDerived();recalc();
 document.getElementById('exp').onclick=()=>{const n=(document.querySelector('[data-k=name]').value||'character').replace(/[^\w-]+/g,'_');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(collect())],{type:'application/json'}));a.download=n+'.terminal-state.json';a.click()};
@@ -250,5 +273,8 @@ document.getElementById('imp').onclick=()=>fi.click();
 fi.onchange=()=>{const f=fi.files[0];if(!f)return;f.text().then(t=>{try{apply(JSON.parse(t));save()}catch(e){alert('That file could not be read as a character sheet.')}});fi.value=''};
 document.getElementById('clr').onclick=()=>{if(confirm('Clear every field on this sheet?')){apply({});autoDerived();recalc();save()}};
 document.getElementById('sk').onclick=()=>si.click();
+document.getElementById('roll').onclick=e=>{const d=1+Math.floor(Math.random()*10),m={Fabricant:0,Human:1,Neo:2,Ringer:-1}[v('ht')]||0,t=d+m;$k('ss').value=t<=2?'Exile':t==3?'Cop':t<=7?'Punk':t<=9?'Citizen':t==10?'Corp':'Elite';e.target.textContent='Roll ('+d+(m?(m>0?'+':'')+m:'')+')';onEdit('ss');save()}; // D10 as 1 to 10, status stays editable for the one-level downgrade
+document.getElementById('ns').onclick=()=>{for(let i=0;i<6;i++)$k('cc'+i).classList.remove('on');let n=Math.min(10,Array.from({length:10},(_,i)=>$k('st'+i).classList.contains('on')).filter(Boolean).length+(v('ss')==='Punk')+(v('ab')==='Mandatory Upgrade'));for(let i=0;i<10;i++)$k('st'+i).classList.toggle('on',i<n);recalc();save()};
+document.getElementById('ra').onclick=()=>{ov.clear();bgAuto(true);recalc();save()};
 si.onchange=()=>{const f=si.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const m=480,k=Math.min(1,m/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);setSketch(c.toDataURL('image/jpeg',.8));save()};i.src=r.result};r.readAsDataURL(f);si.value=''};
 </script></body></html>

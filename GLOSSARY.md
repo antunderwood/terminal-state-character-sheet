@@ -1,0 +1,105 @@
+# Terminal State Character Sheet
+
+A fillable character sheet for the Terminal State tabletop RPG (Year Zero Engine). The rulebook is the authority: where the sheet and the rulebook disagree, the rulebook wins.
+
+## Language
+
+### Character background
+
+**Humanity type**:
+What kind of person the character is: Fabricant, Human, Neo or Ringer. Changes Rep, adjusts attributes or skills, and modifies the Social status roll.
+_Avoid_: Race, species
+
+**Social status**:
+The character's standing in society: Exile, Cop, Punk, Citizen, Corp or Elite. Rolled, not chosen, with one optional downgrade of a single level.
+_Avoid_: Caste, class
+
+**Ringer caste**:
+The caste of a Ringer: Security, Labor, Command or Operations. Sets which attribute's skill gets a free step and which biomorphic augment is gained. Used only for Ringers.
+_Avoid_: Social status
+
+**Origin**:
+The terminal or arcoplex the character comes from, which determines the available Corp authority.
+
+**Corp authority**:
+The corporation with local authority over the character's Origin.
+
+**Crew theme**:
+An optional group identity that gives one skill step and a piece of gear or a Rep bonus.
+
+**Concept**:
+The character's broad archetype (such as Hacker or Tank). Sets the key attribute, a Rep change, a concept talent and three Concept abilities.
+
+**Concept ability**:
+One of the three abilities under a Concept. A character starts with one.
+_Avoid_: Ability (alone), perk
+
+**Profession**:
+A specialisation within a Concept. Names a required skill, two suggested skills and a professional talent.
+
+### Attributes and skills
+
+**Attribute**:
+One of Body, Flex, Tech or Cool, each held as a die.
+
+**Key attribute**:
+The one attribute of a Concept that can reach D12. All others stop at D10.
+
+**Max**:
+The die size of an attribute (D8 is 8). Derived values use Max, not the current die.
+
+**Skill**:
+One of thirteen trained abilities, three per attribute plus Drive. Each is held as a die.
+
+**Step**:
+One move up or down the die ladder D6, D8, D10, D12.
+
+**Condition**:
+A lasting penalty tied to one attribute (Wounded, Fatigued, Confused, Unnerved). Steps down that attribute's die, not its skills.
+
+**Broken**:
+The state of being unable to act, reached when Health or Resolve hits zero or when all four Conditions are held.
+
+### Derived values
+
+**Health**, **Resolve**, **Firewall**:
+The three damage tracks (physical, mental and digital), each worked out from two attributes' Max.
+
+**Augmentation Limit (AL)**:
+How many augment slots a character can carry before suffering permanent stress or damage. Augments cost fractional slots.
+
+**Carrying Capacity (CC)**:
+How many item rows a character can carry. Items weigh from a quarter of a row to several rows.
+
+**Contact Pool (CP)**:
+The number of Contacts a character can maintain, based on Social status and Rep.
+
+### Reputation and money
+
+**Rep**:
+Reputation, a number built from Social status, Humanity type, Concept and some abilities.
+_Avoid_: Reputation score, fame
+
+**Rating**:
+The die that a Rep falls into: none, D6, D8, D10 or D12.
+_Avoid_: Rep rating (acceptable, but use Rating on the sheet)
+
+**Cred**:
+Spending power, a die that starts equal to the Rating and can fall below it in play.
+_Avoid_: Credit (alone), money
+
+**Credit check**:
+A limited number of purchases per session, up to half of Rep, maximum six.
+
+**DMZ Rep**:
+A Rep adjustment applied inside demilitarised zones, set by Social status.
+_Avoid_: DMZ (alone)
+
+**Style**:
+A session resource, from 0 up to a maximum of 10.
+
+**Lifestyle**:
+The combined cost of the chosen lifestyle level, dress code and accommodation. If it exceeds Rep, Cred drops one step per point over.
+
+**Session**:
+One play session. Resets Credit checks and grants some Style.
