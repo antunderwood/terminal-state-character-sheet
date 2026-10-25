@@ -31,7 +31,7 @@ async function join(joinToken: string) {
 
 const load = async (token: string) => (await api("GET", "/api/character", token)).json();
 
-const sheetA = { _v: 1, nm: "Vex", _b: { step: 3 }, text: "Zoë — \u{1F680}" };
+const sheetA = { _v: 1, nm: "Vex", _b: { step: 3 }, text: "Zoë /\u{1F680}" };
 const sheetB = { _v: 1, nm: "Juno" };
 
 describe("joining a Campaign", () => {
