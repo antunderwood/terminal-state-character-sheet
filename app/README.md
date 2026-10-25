@@ -112,7 +112,17 @@ npx wrangler login
 npx wrangler d1 create terminal-state      # then put the printed database_id in wrangler.jsonc
 ```
 
-Every release (apply new migrations first, then deploy):
+Releases normally go out through GitHub Actions (`.github/workflows/deploy.yml`): pull requests and every push run the typecheck, the Worker tests, the sheet checks and the browser checks; a push to `main`, or a manual run of the workflow on `main`, then applies the D1 migrations and deploys, with no approval step. Setting it up once:
+
+1. Create a Cloudflare API token at https://dash.cloudflare.com/profile/api-tokens from the "Edit Cloudflare Workers" template, add Account, D1, Edit, and limit the zone resources to `flying-ant.uk`. If the first run reports a missing permission the error names it.
+2. Store it and the account id as repository secrets (the token is prompted for, so it never appears in a shell history or chat):
+
+```sh
+gh secret set CLOUDFLARE_API_TOKEN
+gh secret set CLOUDFLARE_ACCOUNT_ID --body "<your account id>"
+```
+
+A manual release still works, apply new migrations first, then deploy:
 
 ```sh
 npx wrangler d1 migrations apply terminal-state --remote
