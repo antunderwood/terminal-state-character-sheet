@@ -2,6 +2,7 @@ import sheet from "../../terminal-state-character-sheet.html";
 import { HOST_SCRIPT } from "./host-script";
 import { summarise } from "./roster";
 import { handleScenarios, isScenarioPath } from "./scenarios";
+import { handleTrash, purgeTrash } from "./trash";
 
 const MAX_BODY_CHARS = 4096;
 const MAX_NAME_CHARS = 100;
@@ -80,7 +81,7 @@ async function identify(request: Request, env: Env): Promise<Caller | Response> 
     .first<{ kind: "gm" | "join"; name: string; campaignId: string }>();
   if (link) return link;
   const character = await env.DB.prepare(
-    "SELECT character.id AS characterId, campaign.name AS name FROM character JOIN campaign ON campaign.id = character.campaign_id WHERE character.edit_token_hash = ?",
+    "SELECT character.id AS characterId, campaign.name AS name FROM character JOIN campaign ON campaign.id = character.campaign_id WHERE character.edit_token_hash = ? AND character.deleted_at IS NULL",
   )
     .bind(hash)
     .first<{ characterId: string; name: string }>();
@@ -189,7 +190,7 @@ async function saveSheet(request: Request, env: Env, characterId: string, campai
   if (overwrite !== true && !Number.isInteger(baseRev)) return error(400, "baseRev (integer) or overwrite: true is required");
   const version = (sheet as { _v?: unknown })._v;
   const s = summarise(sheet as Record<string, unknown>);
-  const scope = campaignId === undefined ? "" : " AND campaign_id = ?";
+  const scope = " AND deleted_at IS NULL" + (campaignId === undefined ? "" : " AND campaign_id = ?");
   const scopeBinds = campaignId === undefined ? [] : [campaignId];
   // One atomic statement: the revision check and the write cannot be split by another save.
   const row = await env.DB.prepare(
@@ -242,7 +243,7 @@ async function listRoster(request: Request, env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
     "SELECT id, name, concept, profession, humanity_type AS humanityType, social_status AS socialStatus, " +
       "health, resolve, firewall, rep, cred, updated_at AS updatedAt FROM character " +
-      "WHERE campaign_id = ? ORDER BY created_at, id",
+      "WHERE campaign_id = ? AND deleted_at IS NULL ORDER BY created_at, id",
   )
     .bind(caller.campaignId)
     .all();
@@ -263,7 +264,7 @@ async function addCharacter(request: Request, env: Env): Promise<Response> {
 async function loadGmCharacter(request: Request, env: Env, id: string): Promise<Response> {
   const caller = await authorise(request, env, "gm");
   if (caller instanceof Response) return caller;
-  const row = await env.DB.prepare("SELECT sheet, rev FROM character WHERE id = ? AND campaign_id = ?")
+  const row = await env.DB.prepare("SELECT sheet, rev FROM character WHERE id = ? AND campaign_id = ? AND deleted_at IS NULL")
     .bind(id, caller.campaignId)
     .first<{ sheet: string; rev: number }>();
   if (!row) return error(404, "Not found");
@@ -306,7 +307,7 @@ async function reissueEditLink(request: Request, env: Env, id: string): Promise<
   const caller = await authorise(request, env, "gm");
   if (caller instanceof Response) return caller;
   const token = newToken();
-  const row = await env.DB.prepare("UPDATE character SET edit_token_hash = ? WHERE id = ? AND campaign_id = ? RETURNING 1 AS ok")
+  const row = await env.DB.prepare("UPDATE character SET edit_token_hash = ? WHERE id = ? AND campaign_id = ? AND deleted_at IS NULL RETURNING 1 AS ok")
     .bind(await hashToken(token), id, caller.campaignId)
     .first();
   if (!row) return error(404, "Not found");
@@ -349,6 +350,12 @@ export default {
     const gmCharacter = /^\/api\/roster\/characters\/([A-Za-z0-9-]+)$/.exec(pathname);
     if (gmCharacter && request.method === "GET") return loadGmCharacter(request, env, gmCharacter[1]);
     if (gmCharacter && request.method === "PUT") return saveGmCharacter(request, env, gmCharacter[1]);
+    if (pathname === "/api/trash" || pathname.startsWith("/api/trash/") || request.method === "DELETE") {
+      const caller = await authorise(request, env, "gm");
+      if (caller instanceof Response) return caller;
+      const response = await handleTrash(request, env, caller.campaignId, pathname);
+      if (response) return response;
+    }
     if (isScenarioPath(pathname)) {
       const caller = await authorise(request, env, "gm");
       if (caller instanceof Response) return caller;
@@ -360,5 +367,9 @@ export default {
     const reissueEdit = /^\/api\/roster\/characters\/([A-Za-z0-9-]+)\/reissue$/.exec(pathname);
     if (reissueEdit && request.method === "POST") return reissueEditLink(request, env, reissueEdit[1]);
     return error(404, "Not found");
+  },
+  // Daily cron (wrangler.jsonc): purge items that have been in the trash too long.
+  scheduled(controller, env, ctx): void {
+    ctx.waitUntil(purgeTrash(env, controller.scheduledTime));
   },
 } satisfies ExportedHandler<Env>;

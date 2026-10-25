@@ -27,21 +27,22 @@ async function transition(env: Env, campaignId: string, id: string, kind: Kind):
         "SELECT lower(hex(randomblob(16))), sp.scenario_id, sp.campaign_id, c.id, ?, c.sheet, c.schema_version, c.rev, ? " +
         "FROM scenario_participant sp JOIN character c ON c.id = sp.character_id AND c.campaign_id = sp.campaign_id " +
         "WHERE sp.scenario_id = ? AND sp.campaign_id = ? " +
-        "AND EXISTS (SELECT 1 FROM scenario WHERE id = ? AND campaign_id = ? AND status = ?)",
+        "AND c.deleted_at IS NULL " +
+        "AND EXISTS (SELECT 1 FROM scenario WHERE id = ? AND campaign_id = ? AND status = ? AND deleted_at IS NULL)",
     ).bind(kind, now, id, campaignId, id, campaignId, from),
     env.DB.prepare(
-      `UPDATE scenario SET status = ?, ${column} = ?, updated_at = ? WHERE id = ? AND campaign_id = ? AND status = ? RETURNING id`,
+      `UPDATE scenario SET status = ?, ${column} = ?, updated_at = ? WHERE id = ? AND campaign_id = ? AND status = ? AND deleted_at IS NULL RETURNING id`,
     ).bind(to, now, now, id, campaignId, from),
   ]);
   if (update.results.length > 0) return null;
-  const exists = await env.DB.prepare("SELECT 1 AS found FROM scenario WHERE id = ? AND campaign_id = ?")
+  const exists = await env.DB.prepare("SELECT 1 AS found FROM scenario WHERE id = ? AND campaign_id = ? AND deleted_at IS NULL")
     .bind(id, campaignId)
     .first();
   return exists ? error(409, `Scenario is not ${from.replace("_", " ")}`) : error(404, "Not found");
 }
 
 async function listSnapshots(env: Env, campaignId: string, id: string): Promise<Response> {
-  const found = await env.DB.prepare("SELECT 1 AS found FROM scenario WHERE id = ? AND campaign_id = ?")
+  const found = await env.DB.prepare("SELECT 1 AS found FROM scenario WHERE id = ? AND campaign_id = ? AND deleted_at IS NULL")
     .bind(id, campaignId)
     .first();
   if (!found) return error(404, "Not found");
@@ -67,8 +68,11 @@ type SnapshotRow = {
 
 const findSnapshot = (env: Env, campaignId: string, id: string) =>
   env.DB.prepare(
-    "SELECT id, scenario_id AS scenarioId, character_id AS characterId, kind, sheet, schema_version AS schemaVersion, " +
-      "rev, taken_at AS takenAt FROM scenario_snapshot WHERE id = ? AND campaign_id = ?",
+    "SELECT s.id, s.scenario_id AS scenarioId, s.character_id AS characterId, s.kind, s.sheet, s.schema_version AS schemaVersion, " +
+      "s.rev, s.taken_at AS takenAt FROM scenario_snapshot s " +
+      "JOIN scenario sc ON sc.id = s.scenario_id AND sc.deleted_at IS NULL " +
+      "JOIN character c ON c.id = s.character_id AND c.deleted_at IS NULL " +
+      "WHERE s.id = ? AND s.campaign_id = ?",
   )
     .bind(id, campaignId)
     .first<SnapshotRow>();
@@ -80,7 +84,7 @@ async function showSnapshot(env: Env, campaignId: string, id: string): Promise<R
 }
 
 // Replaces the live sheet, schema version and Roster summary columns with the
-// Snapshot's, in one UPDATE that also bumps rev, exactly as a save does: any
+// Snapshot's (a Snapshot of a trashed character or Scenario is hidden: 404), in one UPDATE that also bumps rev, exactly as a save does: any
 // editor holding the old revision gets a 409 carrying the new one. The
 // Snapshot itself is untouched.
 async function restore(env: Env, campaignId: string, id: string): Promise<Response> {
@@ -91,7 +95,7 @@ async function restore(env: Env, campaignId: string, id: string): Promise<Respon
     "UPDATE character SET sheet = ?, schema_version = ?, rev = rev + 1, updated_at = ?, " +
       "name = ?, concept = ?, profession = ?, humanity_type = ?, social_status = ?, " +
       "health = ?, resolve = ?, firewall = ?, rep = ?, cred = ? " +
-      "WHERE id = ? AND campaign_id = ? RETURNING rev",
+      "WHERE id = ? AND campaign_id = ? AND deleted_at IS NULL RETURNING rev",
   )
     .bind(
       row.sheet,
