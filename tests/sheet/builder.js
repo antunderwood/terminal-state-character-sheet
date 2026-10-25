@@ -71,3 +71,15 @@ ok('and no cybernetic is listed with it',!bio.includes('Active Sensors'));
 click('aug',bio[0]);ok('picking a biomorphic fills an Augment row with its slot',gv('au0')===bio[0]&&gv('as0')==='1'&&!!gv('ae0'),gv('au0'));
 go(11);ok('the one biomorphic allowance is then used up',PL.querySelector('[data-a="aug"][data-p="'+bio[1]+'"]').disabled);
 go(0);chg('ht','Fabricant');go(11);ok('a Fabricant is not offered the biomorphic package',!has('pk','bm'));
+
+// suggested augments: marked, listed first, matched by base name, and named in section 2
+document.getElementById('clr').click();document.getElementById('bb').click();go(0);chg('ht','Human');go(5);chg('co','Active');chg('pr','Assassin');go(11);click('pk','cc');
+const ids=()=>[...PL.querySelectorAll('[data-a="aug"]')];
+ok('suggested augments come first in the list',ids().slice(0,2).map(b=>b.dataset.p).join()==='Artificial Muscles,Built-in Weapon',ids().slice(0,3).map(b=>b.dataset.p).join());
+ok('and are marked as suggested for the profession',ids()[0].classList.contains('sug')&&/Suggested for Assassin/.test(ids()[0].textContent)&&!ids()[2].classList.contains('sug'));
+ok('section 2 names the suggestions',/Suggested for Assassin: Artificial Muscles \(cybernetic\), Built-in Weapon \(cybernetic\)/.test(PL.querySelector('.bb').textContent));
+go(5);chg('co','Patch');chg('pr','Druggist');go(11);
+ok('a suggestion with a note matches by base name and keeps the note',ids().some(b=>b.dataset.p==='Cerebral Drug Injector'&&b.classList.contains('sug')&&/\(Stims\)/.test(b.textContent)),ids().slice(0,3).map(b=>b.textContent.slice(0,60)).join('|'));
+go(5);chg('co','Hacker');chg('pr','Decoder');go(11);
+ok('a biomorphic suggestion is named as biomorphic while a cybernetic package is chosen',/Intelligence Boost \(biomorphic\)/.test(PL.querySelector('.bb').textContent));
+click('pk','bm');ok('and is starred first under the biomorphic package',ids()[0].dataset.p==='Intelligence Boost'&&ids()[0].classList.contains('sug'),ids()[0]&&ids()[0].dataset.p);
