@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "terminal-state",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "routes": [{ "pattern": "terminal-state.flying-ant.uk", "custom_domain": true }],
+  "d1_databases": [
+    // No database_id on purpose: the owner creates the database (see README).
+    { "binding": "DB", "database_name": "terminal-state", "migrations_dir": "migrations" }
+  ],
+  "observability": { "enabled": true }
+}
