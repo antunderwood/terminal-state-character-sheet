@@ -36,3 +36,25 @@ loads('loads state with unknown fields',{name:'Odd',zzz:1,_future:{a:[1]},_v:99}
 loads('loads state with missing fields',{name:'Few'});ok('missing fields blank',gv('name')==='Few'&&gv('co')===''&&!q('st0').classList.contains('on'));
 loads('loads partial builder state',{name:'B',_b:{a:1}});ok('builder defaults filled',B.a===1&&typeof B.at==='object'&&Array.isArray(B.au)&&B.s===0);
 loads('loads null',null);loads('loads undefined',undefined);loads('loads empty object',{});
+// local save switch (the host turns it off so a character is never kept in this browser)
+ok('localSave is on by default',H.localSave===true,H.localSave);
+localStorage.clear();H.localSave=false;n=0;H.onChange(()=>n++);set('name','Hosted');q('st4').click();
+ok('localSave off: nothing is written to localStorage',localStorage.getItem('terminal-state-sheet')===null,localStorage.getItem('terminal-state-sheet'));
+ok('localSave off: listeners are still notified',n>=2&&H.collect().name==='Hosted',n);
+H.localSave=true;set('name','Local');
+ok('localSave on again: saves to localStorage',JSON.parse(localStorage.getItem('terminal-state-sheet')).name==='Local');
+// unknown values load as blank instead of throwing
+const base={name:'Imp',hp:'4'};
+const odd=(name,extra,blank)=>{loads(name,Object.assign({},base,extra));ok(name+': known fields still applied',gv('name')==='Imp'&&gv('hp')==='4');blank.forEach(k=>ok(name+': '+k+' is blank',gv(k)==='',gv(k)))};
+odd('made-up concept',{co:'Medic',pr:'Decoder'},['co','ab']);
+odd('made-up profession',{co:'Hacker',pr:'Nonsense'},['pr']);
+odd('made-up origin',{or:'Nowhere',ca:'X'},['or','ca']);
+odd('made-up crew, humanity, status, caste',{ct:'Gang',ht:'Alien',ss:'King',rc:'Boss'},['ct','ht','ss','rc']);
+odd('made-up lifestyle fields',{ls:'Lavish',ld:'Naked',la:'Moon'},['ls','ld','la']);
+odd('prototype names as values',{co:'constructor',or:'__proto__',ht:'toString'},['co','or','ht']);
+odd('non-text values',{co:{a:1},pr:['x'],ht:null,ss:5},['co','pr','ht','ss']);
+loads('loads a malformed _ov and _b',{name:'M',_ov:'hp',_b:'abc'});ok('malformed _ov and _b ignored',gv('name')==='M'&&H.collect()._ov.length===0&&B.s===0&&!('0' in B));
+loads('loads a malformed _sketch',{name:'S',_sketch:5});ok('malformed _sketch ignored',H.collect()._sketch==='');
+loads('loads numbers in text fields',{name:'N',hp:5});ok('numbers become text',gv('hp')==='5');
+loads('loads an array as the whole state',[1,2]);loads('loads a string as the whole state','x');
+H.apply({});
