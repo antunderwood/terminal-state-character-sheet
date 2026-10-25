@@ -7,11 +7,11 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 const here=dirname(fileURLToPath(import.meta.url)),root=join(here,'..','..');
 const CHROME=process.env.CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const FILES=['sheet.js','hooks.js','builder.js']; // sheet first: it expects a fresh page
+const FILES=['sheet.js','hooks.js','builder.js','files.js']; // sheet first: it expects a fresh page
 const html=readFileSync(join(root,'terminal-state-character-sheet.html'),'utf8');
 const wrap=f=>`<script>(function(){try{\n${readFileSync(join(here,f),'utf8')}\n}catch(e){RES.push('ERROR ${f} '+e.message+' '+e.stack)}})()</script>`;
 const head=`<script>const RES=[],ok=(n,c,x)=>RES.push((c?'PASS ':'FAIL ')+n+(c?'':' got '+JSON.stringify(x)));</script>`;
-const tail=`<script>document.getElementById('out').textContent=RES.join('\\n')</script>`;
+const tail=`<script>Promise.all(window.PENDING||[]).then(()=>{document.getElementById('out').textContent=RES.join('\\n')})</script>`;
 const dir=mkdtempSync(join(tmpdir(),'tssheet-'));
 try{
   writeFileSync(join(dir,'sheet.html'),html.replace('</body>',()=>head+FILES.map(wrap).join('')+'<pre id="out"></pre>'+tail+'</body>'));
