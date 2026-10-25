@@ -38,17 +38,26 @@ JSON over HTTP. Tokens are sent in the `x-link-token` header, never in the URL.
 | `GET /api/join` with a Join token | 200 `{name}` |
 | `POST /api/join` with a Join token | 201 `{editLink}`; creates a blank character in that Campaign. The link (`<origin>/#edit=<token>`) is returned this once; only its hash is stored |
 | `GET /api/character` with an Edit token | 200 `{sheet, rev}` for that token's own character |
-| `PUT /api/character` with an Edit token, body `{"sheet": {...}}` | 200 `{rev}`; replaces the sheet and increments `rev` (1 for a new character). Sheets over 1,000,000 characters get 413, a non-object sheet gets 400 |
+| `PUT /api/character` with an Edit token, body `{"sheet": {...}, "baseRev": <rev>}` or `{"sheet": {...}, "overwrite": true}` | 200 `{rev}`; replaces the sheet and increments `rev`. With `baseRev`, the save only happens if that is still the current revision, otherwise 409 `{error, rev}` with the current revision and nothing written (one atomic UPDATE). `overwrite: true` saves on top of whatever is current. One of the two is required (else 400). Sheets over 1,000,000 characters get 413, a non-object sheet gets 400 |
+| `GET /api/roster` with a GM token | 200 `{characters: [{id, name, concept, profession, humanityType, socialStatus, health, resolve, firewall, rep, cred, updatedAt}]}`, one per character of that Campaign, oldest first. Read from summary columns only; a value the sheet does not have is `null` |
+| `POST /api/roster/characters` with a GM token | 201 `{id, editLink}`; adds a blank character to the GM's Campaign. The Edit link is returned this once |
+| `GET /api/roster/characters/<id>` with a GM token | 200 `{sheet, rev}` for any character of the GM's Campaign |
+| `PUT /api/roster/characters/<id>` with a GM token | Same body, rules and responses as `PUT /api/character` (`baseRev` or `overwrite`, 409 on a stale save) |
+| the two GM character endpoints for an id in another Campaign (or unknown) | 404 |
 | any of the above with a missing or unknown token | 401 |
-| any of the above with a token of the wrong kind (an Edit token only works on the two character endpoints) | 403 |
+| any of the above with a token of the wrong kind (an Edit token only works on the two character endpoints, a GM token only on the Campaign and Roster endpoints) | 403 |
 | `GET /` | the sheet with the host script injected |
 
-A Character record (migration `0002_character.sql`) keeps the sheet JSON as TEXT, its schema version (the sheet's `_v`), `rev`, and created and updated times. `rev` only counts saves for now; conflicting saves are not rejected yet.
+A Character record (migration `0002_character.sql`) keeps the sheet JSON as TEXT, its schema version (the sheet's `_v`), `rev`, and created and updated times. `rev` is the revision: saves state which one they are based on and a stale save is rejected (see the API table).
+
+Migration `0003_roster_columns.sql` adds summary columns (name, concept, profession, humanity type, social status, health, resolve, firewall, rep, cred) that the Worker recomputes from the sheet on every save (`src/roster.ts`), in the same statement as the save, so the Roster never parses sheet JSON. Health, Resolve and Firewall are the maximum minus the ticked damage boxes within the maximum. The migration also backfills them for characters saved before it, using SQLite `json_extract`, so existing rows are not blank.
 
 In the browser the host script exposes `window.TSHost` (`link`, `api(path, init)`, `setStatus(text)`) next to the sheet's `window.TSSheet`, and drives the links:
 
 - `#join=<token>`: creates a character, shows the Edit link once (with a warning and a copy button), switches the address bar to `#edit=<token>`, then starts the character builder.
 - `#edit=<token>`: loads the character into the sheet and autosaves about 800 ms after each change. The badge bottom right shows Saved, Saving or Save failed (click it to retry). A character that fails to load is never overwritten.
+- `#gm=<token>`: shows the GM dashboard over the sheet: the Roster (name, Concept / Profession, Humanity type, Social status, current Health, Resolve and Firewall, Rep, Cred, last saved), an Add character button (shows the new Edit link once) and an Open button per character. An opened character is edited and autosaved like an Edit link character, through the GM endpoint, with the same badge and conflict banner. "Back to Roster" appears top right and waits for pending saves, then reloads the Roster.
+- Conflicts: if the character changed elsewhere since it was loaded, the save is refused (409), the badge shows Conflict and a banner offers Reload latest (discards the local edits, loads the newer version) or Overwrite with mine (resends as an overwrite). Until one is chosen, local edits stay on the sheet and autosave is paused.
 
 ## Deploying (owner, one time)
 

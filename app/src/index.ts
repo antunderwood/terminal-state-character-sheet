@@ -123,21 +123,34 @@ async function loadCharacter(request: Request, env: Env): Promise<Response> {
   return Response.json({ sheet: JSON.parse(row.sheet), rev: row.rev });
 }
 
-// Saves a sheet over the character matched by `where`, with the Roster summary
-// columns recomputed in the same statement. Returns the new rev, or null if
-// nothing matched.
-async function writeSheet(
-  env: Env,
-  where: string,
-  whereBinds: string[],
-  sheet: Record<string, unknown>,
-): Promise<{ rev: number } | null> {
-  const version = sheet._v;
-  const s = summarise(sheet);
-  return env.DB.prepare(
+// Body: {sheet, baseRev} saves only if baseRev is still the current revision
+// (409 with the current rev otherwise); {sheet, overwrite: true} saves on top
+// of whatever is current. One of the two is required. The Roster summary
+// columns are recomputed in the same atomic statement. Used for an Edit token
+// (own character) and for a GM token (any character of its Campaign: pass
+// campaignId so no other Campaign's character matches).
+async function saveSheet(request: Request, env: Env, characterId: string, campaignId?: string): Promise<Response> {
+  const text = await request.text();
+  if (text.length > MAX_SHEET_CHARS) return error(413, "Sheet too large");
+  let body: { sheet?: unknown; baseRev?: unknown; overwrite?: unknown };
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return error(400, "Body must be JSON");
+  }
+  const { sheet, baseRev, overwrite } = body;
+  if (typeof sheet !== "object" || sheet === null || Array.isArray(sheet)) return error(400, "sheet must be an object");
+  if (overwrite !== true && !Number.isInteger(baseRev)) return error(400, "baseRev (integer) or overwrite: true is required");
+  const version = (sheet as { _v?: unknown })._v;
+  const s = summarise(sheet as Record<string, unknown>);
+  const scope = campaignId === undefined ? "" : " AND campaign_id = ?";
+  const scopeBinds = campaignId === undefined ? [] : [campaignId];
+  // One atomic statement: the revision check and the write cannot be split by another save.
+  const row = await env.DB.prepare(
     "UPDATE character SET sheet = ?, schema_version = ?, rev = rev + 1, updated_at = ?, " +
       "name = ?, concept = ?, profession = ?, humanity_type = ?, social_status = ?, " +
-      `health = ?, resolve = ?, firewall = ?, rep = ?, cred = ? WHERE ${where} RETURNING rev`,
+      "health = ?, resolve = ?, firewall = ?, rep = ?, cred = ? " +
+      `WHERE id = ?${scope} AND (? = 1 OR rev = ?) RETURNING rev`,
   )
     .bind(
       JSON.stringify(sheet),
@@ -153,27 +166,24 @@ async function writeSheet(
       s.firewall,
       s.rep,
       s.cred,
-      ...whereBinds,
+      characterId,
+      ...scopeBinds,
+      overwrite === true ? 1 : 0,
+      overwrite === true ? 0 : (baseRev as number),
     )
     .first<{ rev: number }>();
+  if (row) return Response.json({ rev: row.rev });
+  const current = await env.DB.prepare(`SELECT rev FROM character WHERE id = ?${scope}`)
+    .bind(characterId, ...scopeBinds)
+    .first<{ rev: number }>();
+  if (!current) return error(404, "Not found");
+  return Response.json({ error: "Character changed since it was loaded", rev: current.rev }, { status: 409 });
 }
 
 async function saveCharacter(request: Request, env: Env): Promise<Response> {
   const caller = await authorise(request, env, "edit");
   if (caller instanceof Response) return caller;
-  const text = await request.text();
-  if (text.length > MAX_SHEET_CHARS) return error(413, "Sheet too large");
-  let sheet: unknown;
-  try {
-    sheet = (JSON.parse(text) as { sheet?: unknown }).sheet;
-  } catch {
-    return error(400, "Body must be JSON");
-  }
-  if (typeof sheet !== "object" || sheet === null || Array.isArray(sheet)) return error(400, "sheet must be an object");
-  // Revision conflicts are not rejected yet; rev only counts saves.
-  const row = await writeSheet(env, "id = ?", [caller.characterId], sheet as Record<string, unknown>);
-  if (!row) return error(404, "Not found");
-  return Response.json({ rev: row.rev });
+  return saveSheet(request, env, caller.characterId);
 }
 
 // ---- GM: Roster and editing any character of the GM's own Campaign ----
@@ -221,18 +231,7 @@ async function loadGmCharacter(request: Request, env: Env, id: string): Promise<
 async function saveGmCharacter(request: Request, env: Env, id: string): Promise<Response> {
   const caller = await authorise(request, env, "gm");
   if (caller instanceof Response) return caller;
-  const text = await request.text();
-  if (text.length > MAX_SHEET_CHARS) return error(413, "Sheet too large");
-  let sheet: unknown;
-  try {
-    sheet = (JSON.parse(text) as { sheet?: unknown }).sheet;
-  } catch {
-    return error(400, "Body must be JSON");
-  }
-  if (typeof sheet !== "object" || sheet === null || Array.isArray(sheet)) return error(400, "sheet must be an object");
-  const row = await writeSheet(env, "id = ? AND campaign_id = ?", [id, caller.campaignId], sheet as Record<string, unknown>);
-  if (!row) return error(404, "Not found");
-  return Response.json({ rev: row.rev });
+  return saveSheet(request, env, id, caller.campaignId);
 }
 
 function servePage(): Response {

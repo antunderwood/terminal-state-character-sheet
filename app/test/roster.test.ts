@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 const ORIGIN = "https://terminal-state.test";
 const tokenOf = (link: string) => new URL(link).hash.replace(/^#[a-z]+=/, "");
 
-async function api(method: string, path: string, token?: string, body?: unknown) {
+// A save body that states neither baseRev nor overwrite is sent as an overwrite,
+// so tests that are not about conflicts stay short.
+async function api(method: string, path: string, token?: string, body?: object) {
+  if (method === "PUT" && body && !("baseRev" in body) && !("overwrite" in body)) body = { ...body, overwrite: true };
   return exports.default.fetch(`${ORIGIN}${path}`, {
     method,
     headers: { ...(token ? { "x-link-token": token } : {}), "content-type": "application/json" },
@@ -167,6 +170,23 @@ describe("GM editing", () => {
     expect((await api("GET", `/api/roster/characters/${id}`)).status).toBe(401);
     expect(await (await api("GET", "/api/character", player)).json()).toEqual({ sheet: vex, rev: 2 });
     expect(await roster(two.gm)).toHaveLength(0);
+  });
+
+  it("honours the revision contract: a stale GM save is a 409 and writes nothing, overwrite wins", async () => {
+    const { gm, join: j } = await newCampaign();
+    const player = await join(j);
+    const [{ id }] = await roster(gm);
+    const path = `/api/roster/characters/${id}`;
+    await api("PUT", "/api/character", player, { sheet: { name: "Player edit" }, baseRev: 1 });
+    const stale = await api("PUT", path, gm, { sheet: { name: "GM edit" }, baseRev: 1 });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ rev: 2 });
+    expect((await roster(gm))[0].name).toBe("Player edit");
+    expect((await api("PUT", path, gm, { sheet: { name: "GM edit" } , baseRev: 2 })).status).toBe(200);
+    expect((await roster(gm))[0].name).toBe("GM edit");
+    expect((await api("PUT", path, gm, { sheet: { name: "Forced" }, baseRev: 1 })).status).toBe(409);
+    expect((await api("PUT", path, gm, { sheet: { name: "Forced" }, overwrite: true })).status).toBe(200);
+    expect((await roster(gm))[0].name).toBe("Forced");
   });
 
   it("rejects a body that is not a sheet object", async () => {
