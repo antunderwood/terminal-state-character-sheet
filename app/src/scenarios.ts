@@ -12,11 +12,12 @@ type Scenario = { id: string; name: string; notes: string; participants: string[
 const error = (status: number, message: string) => Response.json({ error: message }, { status });
 
 const SELECT = "SELECT id, name, notes, created_at AS createdAt FROM scenario";
+const LIVE = "deleted_at IS NULL";
 
 async function withParticipants(env: Env, campaignId: string, rows: Omit<Scenario, "participants">[]): Promise<Scenario[]> {
   const { results } = await env.DB.prepare(
     "SELECT scenario_id AS scenarioId, character_id AS characterId FROM scenario_participant " +
-      "WHERE campaign_id = ? ORDER BY rowid",
+      "WHERE campaign_id = ? AND character_id IN (SELECT id FROM character WHERE deleted_at IS NULL) ORDER BY rowid",
   )
     .bind(campaignId)
     .all<{ scenarioId: string; characterId: string }>();
@@ -57,7 +58,7 @@ function parseFields(body: Record<string, unknown>): { name?: string; notes?: st
 }
 
 async function list(env: Env, campaignId: string): Promise<Response> {
-  const { results } = await env.DB.prepare(`${SELECT} WHERE campaign_id = ? ORDER BY created_at, rowid`)
+  const { results } = await env.DB.prepare(`${SELECT} WHERE campaign_id = ? AND ${LIVE} ORDER BY created_at, rowid`)
     .bind(campaignId)
     .all<Omit<Scenario, "participants">>();
   return Response.json({ scenarios: await withParticipants(env, campaignId, results) });
@@ -70,7 +71,7 @@ async function parseParticipants(env: Env, campaignId: string, value: unknown): 
   if (!Array.isArray(value) || value.length > MAX_PARTICIPANTS || value.some((v) => typeof v !== "string")) {
     return error(400, "participants must be a list of character ids");
   }
-  const { results } = await env.DB.prepare("SELECT id FROM character WHERE campaign_id = ?")
+  const { results } = await env.DB.prepare("SELECT id FROM character WHERE campaign_id = ? AND deleted_at IS NULL")
     .bind(campaignId)
     .all<{ id: string }>();
   const known = new Set(results.map((r) => r.id));
@@ -99,7 +100,7 @@ async function parseWrite(request: Request, env: Env, campaignId: string) {
 }
 
 async function read(env: Env, campaignId: string, id: string): Promise<Scenario | null> {
-  const row = await env.DB.prepare(`${SELECT} WHERE id = ? AND campaign_id = ?`)
+  const row = await env.DB.prepare(`${SELECT} WHERE id = ? AND campaign_id = ? AND ${LIVE}`)
     .bind(id, campaignId)
     .first<Omit<Scenario, "participants">>();
   return row ? (await withParticipants(env, campaignId, [row]))[0] : null;
@@ -131,7 +132,7 @@ async function show(env: Env, campaignId: string, id: string): Promise<Response>
 async function update(request: Request, env: Env, campaignId: string, id: string): Promise<Response> {
   const write = await parseWrite(request, env, campaignId);
   if (write instanceof Response) return write;
-  const found = await env.DB.prepare("SELECT 1 AS found FROM scenario WHERE id = ? AND campaign_id = ?")
+  const found = await env.DB.prepare("SELECT 1 AS found FROM scenario WHERE id = ? AND campaign_id = ? AND deleted_at IS NULL")
     .bind(id, campaignId)
     .first();
   if (!found) return error(404, "Not found");
@@ -142,7 +143,11 @@ async function update(request: Request, env: Env, campaignId: string, id: string
     ...(write.participants === undefined
       ? []
       : [
-          env.DB.prepare("DELETE FROM scenario_participant WHERE scenario_id = ? AND campaign_id = ?").bind(id, campaignId),
+          // Characters in the trash keep their place, so a restore brings them back into the Scenario.
+          env.DB.prepare(
+            "DELETE FROM scenario_participant WHERE scenario_id = ? AND campaign_id = ? " +
+              "AND character_id IN (SELECT id FROM character WHERE deleted_at IS NULL)",
+          ).bind(id, campaignId),
           ...insertParticipants(env, campaignId, id, write.participants),
         ]),
   ]);

@@ -314,6 +314,8 @@ export const HOST_SCRIPT = `<script>
       "#ts-gm-scenarios form{background:#fff;border:1px solid #CDCBD8;padding:12px;max-width:40rem}#ts-gm-scenarios label{display:block;margin:6px 0}" +
       "#ts-gm-scenarios input[type=text],#ts-gm-scenarios textarea{width:100%;box-sizing:border-box;font:14px sans-serif}#ts-gm-scenarios textarea{min-height:10rem}" +
       "#ts-gm-scenarios fieldset{margin:8px 0;border:1px solid #CDCBD8}#ts-gm-scenarios fieldset label{display:inline-block;margin-right:12px}" +
+      "#ts-gm-trash{margin-top:24px}#ts-gm-trash h2{font-size:18px;margin:0 0 8px}#ts-gm-trash ul{list-style:none;padding:0;margin:0 0 12px}" +
+      "#ts-gm-trash li{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #CDCBD8;background:#fff}#ts-gm-trash li span{flex:1}" +
       "#ts-gm-back{position:fixed;top:8px;right:8px;z-index:30;display:none}@media print{#ts-gm,#ts-gm-back{display:none!important}}");
     document.head.appendChild(gmStyle);
 
@@ -330,7 +332,8 @@ export const HOST_SCRIPT = `<script>
     var message = el("p", "", { role: "alert" });
     var tableHost = el("div");
     var scenariosHost = el("section", null, { id: "ts-gm-scenarios" });
-    page.append(heading, tools, message, tableHost, scenariosHost);
+    var trashHost = el("section", null, { id: "ts-gm-trash" });
+    page.append(heading, tools, message, tableHost, scenariosHost, trashHost);
     var back = el("button", "Back to Roster", { type: "button", id: "ts-gm-back" });
     document.body.append(page, back);
 
@@ -376,8 +379,14 @@ export const HOST_SCRIPT = `<script>
             "Replace the Edit link for " + (c.name || "this character") + "? The old link stops working immediately, so the player cannot open the character until you send them the new one.",
             { title: "New Edit link", text: "This is the new Edit link. It is shown once. The old link no longer works. Copy it now and send it to the player.", button: "I have copied it" });
         });
+        var del = el("button", "Delete", { type: "button", "aria-label": "Delete " + (c.name || "unnamed character") });
+        del.addEventListener("click", function () {
+          moveToTrash(del, "/api/roster/characters/" + encodeURIComponent(c.id),
+            "Delete " + (c.name || "this character") + "? It goes to the trash for " + TRASH_DAYS + " days and can be restored from there. Its Edit link stops working until then.",
+            showRoster);
+        });
         var cell = el("td");
-        cell.append(open, " ", exp, " ", reissue);
+        cell.append(open, " ", exp, " ", reissue, " ", del);
         row.appendChild(cell);
         table.appendChild(row);
       });
@@ -463,7 +472,13 @@ export const HOST_SCRIPT = `<script>
       var close = el("button", "Back to Scenarios", { type: "button" });
       close.addEventListener("click", showScenarios);
       var msg = el("p", "", { role: "status" });
-      form.append(nameLabel, notesLabel, who, saveButton, close, msg);
+      var delScenario = el("button", "Delete Scenario", { type: "button" });
+      delScenario.addEventListener("click", function () {
+        moveToTrash(delScenario, "/api/scenarios/" + encodeURIComponent(sc.id),
+          "Delete the Scenario " + sc.name + "? It goes to the trash for " + TRASH_DAYS + " days and can be restored from there.",
+          function () { showScenarios(); showTrash(); });
+      });
+      form.append(nameLabel, notesLabel, who, saveButton, close, delScenario, msg);
       form.addEventListener("submit", function (e) {
         e.preventDefault();
         saveButton.disabled = true;
@@ -484,6 +499,48 @@ export const HOST_SCRIPT = `<script>
           .then(function () { saveButton.disabled = false; });
       });
       scenariosHost.appendChild(form);
+    }
+
+    // ---- Trash (ticket 11) ----
+    // Delete asks first, then moves the item to the trash. The Trash section lists
+    // deleted characters and Scenarios with the days left, each with a Restore button.
+    var TRASH_DAYS = 30;
+    function moveToTrash(button, path, question, done) {
+      if (!window.confirm(question)) return;
+      button.disabled = true;
+      api(path, { method: "DELETE" }).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        done();
+      }, function () { message.textContent = "Could not delete that item."; })
+        .then(function () { button.disabled = false; });
+    }
+    function showTrash() {
+      api("/api/trash").then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (body) {
+        trashHost.textContent = "";
+        trashHost.appendChild(el("h2", "Trash"));
+        if (!body.items.length) trashHost.appendChild(el("p", "The trash is empty.", { class: "empty" }));
+        var ul = el("ul");
+        body.items.forEach(function (item) {
+          var isCharacter = item.kind === "character";
+          var label = (isCharacter ? "Character: " : "Scenario: ") + (item.name || "(unnamed)");
+          var li = el("li");
+          li.appendChild(el("span", label + " (" + item.daysLeft + (item.daysLeft === 1 ? " day left)" : " days left)")));
+          var restore = el("button", "Restore", { type: "button", "aria-label": "Restore " + label });
+          restore.addEventListener("click", function () {
+            restore.disabled = true;
+            api("/api/trash/" + (isCharacter ? "characters/" : "scenarios/") + encodeURIComponent(item.id) + "/restore", { method: "POST" }).then(function (res) {
+              if (!res.ok) throw new Error("HTTP " + res.status);
+              showRoster();
+            }, function () { message.textContent = "Could not restore that item."; restore.disabled = false; });
+          });
+          li.appendChild(restore);
+          ul.appendChild(li);
+        });
+        trashHost.appendChild(ul);
+      }, function () { message.textContent = "Could not load the trash."; });
     }
 
     // Downloads the stored sheet, nothing else: the file the standalone "Load from file" accepts.
@@ -512,6 +569,7 @@ export const HOST_SCRIPT = `<script>
         renderRoster(body.characters);
         setStatus("Roster loaded");
         showScenarios();
+        showTrash();
       }, function () {
         message.textContent = "Could not load the Roster. Check the GM link and reload.";
         setStatus("Could not load the Roster", "failed");

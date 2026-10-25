@@ -9,5 +9,6 @@
     // No database_id on purpose: the owner creates the database (see README).
     { "binding": "DB", "database_name": "terminal-state", "migrations_dir": "migrations" }
   ],
+  "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": true }
 }
