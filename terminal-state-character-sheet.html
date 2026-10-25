@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terminal State Character Sheet</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#111;--bg:#e8e8e8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:Orbitron,Eurostile,"Segoe UI",Arial,sans-serif;font-size:11px;color:var(--ink);letter-spacing:.03em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.bar{position:sticky;top:0;z-index:5;background:var(--ink);padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.bar button{font:600 11px Orbitron,sans-serif;background:#fff;color:var(--ink);border:0;padding:7px 12px;cursor:pointer;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.bar button:hover,.bar button:focus-visible{background:#ccc;outline:0}
+.page{background:#fff;max-width:1000px;margin:12px auto;padding:22px 26px}
+.g{display:grid;gap:2px 22px}
+h2{font:italic 800 14px Orbitron,sans-serif;text-transform:uppercase;margin:16px 0 6px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+h2 i{flex:1;height:2px;background:var(--ink);transform:skewX(-35deg)}
+h2 small{font:italic 400 8px Orbitron,sans-serif}
+.logo{font:italic 800 30px Orbitron,sans-serif;letter-spacing:.02em}
+.ln{display:flex;align-items:flex-end;gap:5px;border-bottom:1px solid var(--ink);margin:5px 0 0;min-height:22px}
+.ln b{font-weight:600;font-size:9px;white-space:nowrap;text-transform:uppercase;padding-bottom:3px}
+input,textarea{font:400 11px Orbitron,sans-serif;color:var(--ink);letter-spacing:.02em}
+.ln input{flex:1;min-width:0;border:0;background:transparent;padding:3px 2px;outline:0}
+input:focus{background:#eee;outline:0}
+.hx{--s:40px;width:var(--s);height:calc(var(--s)*1.16);background:var(--ink);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:inline-grid;place-items:center;flex:none;position:relative}
+.hx input{width:calc(100% - 7px);height:calc(100% - 7px);clip-path:inherit;border:0;background:#fff;text-align:center;padding:0;outline:0;font-size:calc(var(--s)*.33)}
+.hx input:focus,.hx select:focus{background:#e4e4e4}
+.hx select{width:calc(100% - 7px);height:calc(100% - 7px);clip-path:inherit;border:0;background:#fff;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center;padding:0;outline:0;font-family:Orbitron,sans-serif;font-weight:600;font-size:calc(var(--s)*.3);color:var(--ink);cursor:pointer}
+.hx.ro input{pointer-events:none}
+.off{opacity:.22;pointer-events:none}
+.ln select{flex:1;min-width:0;border:0;background:transparent;font:400 11px Orbitron,sans-serif;color:var(--ink);padding:3px 0;outline:0;cursor:pointer;text-overflow:ellipsis}
+.mx{--s:30px}.tag{font:800 8px Orbitron,sans-serif;min-width:15px}
+#bgn{font:italic 400 8px/1.5 Orbitron,sans-serif;margin-top:6px}
+.eff{flex-basis:100%;font:600 7px Orbitron,sans-serif;min-height:9px}
+.tg{cursor:pointer}
+.tg::after{content:"";position:absolute;inset:3px;background:#fff;clip-path:inherit}
+.tg.on::after{inset:7px;background:var(--ink)}
+.tg.sm.on::after{inset:5px}
+.sm{--s:24px}.md{--s:36px}.lg{--s:58px}.xl{--s:92px}
+.hl{display:inline-flex;flex-direction:column;align-items:center;gap:2px;text-align:center;vertical-align:top}
+.hl small{font:800 7px Orbitron,sans-serif;text-transform:uppercase}
+.row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tr{display:flex;gap:1px;flex-wrap:wrap;align-items:center}
+.at{min-width:0}.at .ah{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-bottom:4px}
+.at .ah b{font:800 15px Orbitron,sans-serif}
+.sk{display:flex;align-items:center;gap:4px;margin:0 26px 0 14px;position:relative;min-width:0}
+.sk .tag{position:absolute;right:-24px;top:50%;transform:translateY(-50%);min-width:0}
+.sk .ln{flex:1;min-width:0;overflow:hidden}
+.note{font:italic 400 7px Orbitron,sans-serif;margin:0 0 2px}
+.tl{font:800 7px Orbitron,sans-serif;text-transform:uppercase;margin-top:6px}
+.sketch{border:2px solid var(--ink);min-height:300px;position:relative;background:repeating-linear-gradient(0deg,#f2f2f2 0 1px,transparent 1px 16px),repeating-linear-gradient(90deg,#f2f2f2 0 1px,transparent 1px 16px);cursor:pointer;display:grid;place-items:center;text-align:center;font:800 8px Orbitron,sans-serif}
+.sketch img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.tbl{display:grid;gap:0 8px;align-items:end}
+.tbl .ln{margin-top:2px}
+@media(max-width:760px){.g{grid-template-columns:1fr!important}.page{padding:14px}}
+@media print{body{background:#fff}.bar{display:none}.page{margin:0;padding:0;max-width:none;break-after:page}@page{size:A4;margin:8mm}}
+</style></head><body>
+<div class="bar"><button id="exp">Save to file</button><button id="imp">Load from file</button><button onclick="print()">Print / PDF</button><button id="clr">Clear sheet</button><input type="file" id="fi" accept=".json" hidden><input type="file" id="si" accept="image/*" hidden></div>
+<div class="page" id="p1"></div><div class="page" id="p2"></div>
+<script>
+const hx=(k,c='')=>`<span class="hx ${c}"><input data-k="${k}"></span>`;
+const tg=(k,c='')=>`<span class="hx tg ${c}" data-k="${k}"></span>`;
+const ln=(l,k)=>`<label class="ln"><b>${l} //</b><input data-k="${k}"></label>`;
+const lh=(l,i)=>`<span class="hl"><small>${l}</small>${i}</span>`;
+const DICE=['D6','D8','D10','D12'];
+const dd=(k,c,def,list=DICE)=>`<span class="hx ${c}"><select data-k="${k}" data-d="${def}">${list.map(d=>`<option${d==def?' selected':''}>${d}</option>`).join('')}</select></span>`;
+const ro=(k,c)=>`<span class="hx ro ${c}"><input data-k="${k}" readonly tabindex="-1"></span>`;
+const tr=(n,k,c='sm',id='')=>`<div class="tr"${id?` id="${id}"`:''}>${Array.from({length:n},(_,i)=>tg(k+i,c)).join('')}</div>`;
+const h2=(t,n='')=>`<h2>${t}<i></i>${n?`<small>${n}</small>`:''}</h2>`;
+const g=(c,h,s='')=>`<div class="g" style="grid-template-columns:${c.replace(/([\d.]*)fr/g,'minmax(0,$1fr)')};${s}">${h}</div>`;
+const attr=(n,cond,sk)=>{const k=n.toLowerCase();return `<div class="at"><div class="ah"><b>${n}</b>${dd(k,'lg','D8')}${lh(cond,tg(k+'c','sm'))}${lh('Max',dd(k+'m','mx','D8'))}<div class="eff" id="${k}e"></div></div>${sk.map(x=>`<div class="sk">${dd(x,'md','D6')}${ln(x.toUpperCase(),x+'n')}<small class="tag" id="tg_${x}"></small></div>`).join('')}</div>`};
+const der=(t,f,l1,l2,k)=>`<div>${f?`<p class="note">\\\\ ${f}</p>`:''}<div class="row">${lh(t,hx(k,'xl'))}<div style="flex:1">${ln(l1,k+'x')}<div class="tl">${l2}</div>${tr(10,k+'t','sm',k+'tr')}</div></div></div>`;
+const wp=(t,k,r)=>`<div style="margin-bottom:10px"><div class="tl">${t}</div>${g('1fr auto',`<div>${ln('Name',k+'n')}${ln('Type',k+'t')}${ln('Upgrades',k+'u')}</div><div class="row" style="max-width:230px">${lh('Dmg',hx(k+'d','sm'))}${lh('Acc/Rel',hx(k+'a','sm'))}${lh('CT',hx(k+'c','sm'))}${r?lh('Ammo',hx(k+'am','sm'))+lh('Broken?',tg(k+'b','sm')):lh('Broken?',tg(k+'b','sm'))}${r?`<div style="flex-basis:100%"><div class="tl">Reloads</div>${tr(4,k+'r')}</div>`:''}</div>`)}${g('1fr 1fr 1fr 1fr',ln(r?'Projectile':'Features',k+'f').replace('<label','<label style="grid-column:span 4"')+ln('Rng',k+'rg')+ln('Size',k+'sz')+ln('Wt',k+'w')+ln('Grip',k+'gr'),'gap:2px 10px')}</div>`;
+const rows=(n,cols,hdr,fn)=>`<div class="tbl" style="grid-template-columns:${cols.replace(/([\d.]*)fr/g,'minmax(0,$1fr)')}">${hdr.map(h=>`<small class="tl">${h}</small>`).join('')}${Array.from({length:n},(_,i)=>fn(i)).join('')}</div>`;
+const pad=i=>String(i+1).padStart(2,'0');
+
+const lines=t=>t.split('\n').map(l=>l.split('|'));
+const CONC=Object.fromEntries(lines(`Active|flex|0|Bullseye|Target Practice;Hit the Mark;Trick Shot|Assassin;Merc;Sniper
+Errant|body|-1|Stalwart|Thick Skinned;Tough as Nails;Pain Don’t Hurt|Freebooter;Headhunter;Wastelander
+Factor|cool|2|Network|Legitimate Business;Make ’em Talk;I Got a Guy|Fixer;Negotiator;Private Eye
+Ghost|flex|-1|Subterfuge|Silent as the Grave;A Life in the Shadows;Death-Defying Feat|Courier;Ninja;Spyder
+Hacker|tech|0|Interface|Denial of Service;Mandatory Upgrade;System Overload|Decoder;Hijacker;Puppeteer
+Idol|cool|2|Fame|Cult of Personality;Command Performance;Rabid Fanbase|Facade;Influencer;Rockstar
+Patch|tech|1|Diagnose|Measure Twice;Like a Book;Everything in its Place|Druggist;Kitbash;MedDoc
+Savant|tech|0|Focus|Mind Over Matter;Knowledge is Power;Eye of the Tiger|Gunsmith;IDentifier;Judoka
+Tank|body|1|Tactics|Plan of Attack;Chain of Command;Combat Reflexes|Bodyguard;Combathlete;Ronin`).map(r=>[r[0],{key:r[1],rep:+r[2],tal:r[3],ab:r[4].split(';'),pr:r[5].split(';')}]));
+const PR=Object.fromEntries(lines(`Assassin|Killer|stealth|agility|shoot
+Merc|Combat Senses|shoot|melee|street
+Sniper|Sharpshooter|shoot|endure|stealth
+Freebooter|Vehicle Gunner|endure|mv|fix
+Headhunter|Eagle-Eyed|observe|endure|shoot
+Wastelander|True Grit|endure|melee|observe
+Fixer|Connected|street|fix|persuade
+Negotiator|Interrogator|persuade|datamine|observe
+Private Eye|Cunning|observe|persuade|street
+Courier|Manual Control|mv|endure|street
+Ninja|Agile Fighter|melee|agility|stealth
+Spyder|Self-Defense|stealth|observe|shoot
+Decoder|Code Slinger|datamine|observe|street
+Hijacker|Technical Driver|mv|datamine|fix
+Puppeteer|Pattern Recognition|persuade|datamine|observe
+Facade|Wealth & Privilege|agility|observe|persuade
+Influencer|Unflappable|street|observe|persuade
+Rockstar|Performance|persuade|agility|street
+Druggist|Pharmatoxicology|heal|persuade|street
+Kitbash|Factory Reset|fix|force|street
+MedDoc|Educated|heal|fix|persuade
+Gunsmith|Calculated Shot|fix|datamine|shoot
+IDentifier|Deductive Reasoning|observe|datamine|street
+Judoka|Applied Force|force|agility|heal
+Bodyguard|Protect Others|agility|endure|force
+Combathlete|Lucky|force|endure|melee
+Ronin|Melee Expert|melee|agility|stealth`).map(r=>[r[0],{t:r[1],s:r.slice(2)}]));
+const OR=Object.fromEntries(lines(`SeaPort (Seattle Portland)|Meddock Healthcare
+Calplex (San Frangeles)|BrainWave Edutech [North];Commedia Costa Norte [South]
+The Hub or the Doldrumz|Kanopy
+Lone Star Megacity (El Mess)|Artemis Arms
+The Solarium (Soleri Memorial)|NextGenomics
+GLAM (Great Lakes Mallplex)|Rift Valley Energy Americas
+New NYC (New Jersey City)|Aeronyte Hospitality
+República de Nueva Florida|AAEF
+New Vatican City (Santi Arcología)|Monde di Pietà Ovest
+Big-L (Greater London)|Raptor Europe
+La Mancha (Franco-Iberian)|Virterra España
+NEU (New European Union)|Gewehre, Raketen und Panzer Herstellung
+NorKo (Norden Kooperativet)|Myer-Watts
+Mediterranean Trade Complex (MTC)|Monde di Pietà Globale
+The Backwards (Caspiarabian Basin)|Petrov Chemicals
+RAK I, II & III|None
+The Zoo (Xinjiang)|NORA
+The NOR or orbital stations|The RPR
+HKH Regional Arcoplex|Yantra Motors
+New Beijing (People’s City)|State Commission for Industry
+Unified Korea (Seoul Sky Reach)|Geodaehan
+Shin-Tokyo Megacity (SDF2)|Kodona Electronics
+Galápagos Equatorial Arcoplex|NextGenomics R&D
+The Maze (Marco Ponto Zero)|Virterra Agrosystems
+Null Island (Space Bridge)|Raptor Security
+Centraplex (Central Africa)|Geodaehan Namjjog
+Kisumu City Arcoplex|Rift Valley Energy
+KanTran (Maldives Transit)|Kanopy Fulfillment & Distribution
+Diverse City (Tiang Bulan)|Biofabrique
+The Castle (Southern Anarchist)|None
+The BB Gun / YCCP|Stalingrath
+Sepúlveda (Nova Brasilia)|Commedia Participacoes
+Free Port (Free State Transit)|LNK Cyberwerks
+Harmsburg (HRM Cityplex)|Intercontinental Logistics
+HAHA (Gateway to the Stars)|TTE Productions
+Zealandia Arcoplex|Tactical Acquisitions Group
+Antarctic Research Facilities|None (RAZ research)`).map(r=>[r[0],r[1].split(';')]));
+const CRW=lines(`Rockstar or Influencer & Entourage||+1 Rep and a capsule dwell in another terminal
+RPR Unit|melee|consumer spec melee weapon
+Corporate Extraction Team|stealth|Silenced upgrade on all weapons
+Smugglers|street|Satcomm Device
+Bosozoku or Rover Gang|mv|compact vehicle
+Con Artists|persuade|D6 FACE identichips
+Repo-squad|observe|Proximity Sensor
+Doomsday Preppers|endure|can push lifestyle credit checks
+EMT First Responders|heal|drug of choice (D6 doses)
+K3 Cadre|agility|Drug Injectors (addicted to your drug of choice)
+Hacktivist Enclave|datamine|Modulation Mask
+Convert Cultists||+1 Cybernetic of your choice`);
+const HREP={Fabricant:-1,Human:0,Neo:1,Ringer:0},SREP={Exile:3,Cop:4,Punk:4,Citizen:5,Corp:6,Elite:7};
+const HN={Fabricant:'+1 Cybernetic, attribute ↑1 Step, one skill ↓1 Step, Rep -1',Human:'no adjustments',Neo:'Level 3 Debt, +1 General Talent, Rep +1',Ringer:'attribute ↓1 Step, skill step by caste'};
+const SN={Exile:'free Homestead accommodation',Cop:'owed a Level 3 Favor',Punk:'+1 Style per session',Citizen:'↑1 TECH skill step (your choice)',Corp:'+2 Contact Pool',Elite:'↑1 Step to Lifestyle'};
+const AE={'Target Practice':['shoot'],'Tough as Nails':['endure','force'],'Make ’em Talk':['persuade','street'],'Silent as the Grave':['stealth','mv'],'A Life in the Shadows':['street'],'Command Performance':['persuade','street'],'Measure Twice':['fix','heal'],'Plan of Attack':['melee','force'],'Chain of Command':['persuade','street'],'Like a Book':['observe']};
+const AN={'Mandatory Upgrade':'+1 Style at the start of each session','Thick Skinned':'natural armor rating D6','Cult of Personality':'+2 Rep applied','Denial of Service':'+2 Firewall applied','Legitimate Business':'+3 Contact Pool applied'};
+const LIFE=['Scavenger (0)','Subsistence D6 (1)','Moderate D8 (2)','Wealthy D10 (4)','Luxe D12 (6)'],DRESS=['Secondhand/Refurb (0)','Off-the-rack/OEM (1)','Designer (2)','Tailor-made/Custom (3)'],ACC=['Homestead (2)','Squat (0)','Capsule dwell (1)','Sector dwell (2)','Corporate dwell (4)','Luxury dwell (6)'];
+const SKL=['endure','force','melee','agility','shoot','stealth','datamine','fix','heal','observe','persuade','street','mv'];
+const ATT={body:['endure','force','melee'],flex:['agility','shoot','stealth'],tech:['datamine','fix','heal'],cool:['observe','persuade','street']};
+const sl=(l,k)=>`<label class="ln"><b>${l} //</b><select data-k="${k}"></select></label>`;
+const bg=sl('Humanity type','ht')+sl('Social status','ss')+sl('Origin','or')+sl('Corp authority','ca')+sl('Crew theme','ct');
+document.getElementById('p1').innerHTML=
+g('1.3fr 1.3fr 80px',`<div class="logo">TERMINAL STATE</div><div>${ln('Name/Handle','name')}${ln('Pronouns','pron')}</div>${lh('Advancement points',hx('ap','md'))}`,'align-items:end')+
+g('1fr 1fr 1fr',`<div>${h2('Background')}${bg}</div><div>${h2('Concept &amp; Profession')}${sl('Concept','co')+sl('Abilities','ab')+sl('Profession','pr')+ln('Talents','ta')}</div><div>${h2('&nbsp;')}${ln('Pride','pd')+ln('Problem','pb')+ln('Purpose','pu')}</div>`)+
+`<div class="row" style="gap:18px;align-items:flex-end">${sl('Lifestyle','ls')}${sl('Dress code','ld')}${sl('Accommodation','la')}</div><div class="note" id="lsc"></div><div id="bgn"></div>`+
+h2('Attributes, Stats &amp; Skills')+
+`<div class="row" style="justify-content:flex-end;margin-top:-24px;position:relative;background:#fff;float:right;padding-left:10px"><b style="font:800 13px Orbitron">MANEUVERABILITY</b>${lh('Drive',dd('mv','md','D6')+'<small class="tag" id="tg_mv"></small>')}</div><div style="clear:both"></div><div id="brk" style="display:none;font:800 10px Orbitron,sans-serif;border:2px solid #111;padding:3px 10px;width:max-content;margin:4px 0">ALL FOUR CONDITIONS: BROKEN</div>`+
+g('repeat(4,1fr)',attr('Body','Wounded',['endure','force','melee'])+attr('Flex','Fatigued',['agility','shoot','stealth'])+attr('Tech','Confused',['datamine','fix','heal'])+attr('Cool','Unnerved',['observe','persuade','street']),'gap:6px 16px;margin-top:6px')+
+g('repeat(3,1fr)',der('Health','BODY MAX + FLEX MAX / 4','Crits','Damage','hp')+der('Resolve','TECH MAX + COOL MAX / 4','Trauma','Stress','rs')+der('Firewall','FLEX MAX + TECH MAX / 4','Glitches','Breach','fw'),'margin-top:14px;gap:10px 14px')+
+`<div class="row" style="gap:26px;margin:14px 0 0">${lh('Rep',hx('rep','xl'))}${lh('Rating',ro('rat','md'))}${lh('DMZ',hx('dmz','md'))}<div class="row">${lh('Cred',dd('cred','lg','D6',['0','D6','D8','D10','D12']))}<div><div class="tl">Credit checks</div>${tr(6,'cc','sm','cctr')}</div></div><div class="row"><b style="font:800 13px Orbitron">STYLE</b>${tr(10,'st','md')}</div></div>`+
+g('1fr 1fr',`<div>${h2('Augments','// AUGMENTATION LIMIT = BODY MAX + COOL MAX / 2')}<div class="row" style="justify-content:flex-end">${lh('AL',hx('al','md'))}</div>${rows(10,'1fr 1fr',['Augment','Effects'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="au${i}"></label><label class="ln"><input data-k="ae${i}"></label>`)}</div>`+
+`<div>${h2('Weapons &amp; Armor')}${wp('Ranged','rw',1)}${wp('Melee','mw',0)}${g('1fr auto',`<div>${ln('Armor','ar')+ln('Other','ot')+ln('Upgrades','au')}</div>${lh('Armor rating',hx('arr','lg'))}`)}</div>`,'gap:0 26px');
+
+document.getElementById('p2').innerHTML=
+g('1fr 190px',`<div>${h2('Appearance')}${g('1fr 1fr 1.3fr',`<div>${ln('Hair','hr')+ln('Face','fc')+ln('Clothes','cl')}</div><div>${ln('Age','ag')+ln('Height','ht2')+ln('Weight','wt')}</div><div>${ln('Description','ds')+ln('','ds2')+ln('','ds3')}</div>`)}${ln('Affectation','af')}${h2('Relationships')}<div class="tbl" style="grid-template-columns:1fr 1.4fr auto auto"><span></span><span></span><small class="tl">Ally</small><small class="tl">Rival</small>${[0,1,2,3,4].map(i=>ln('PC','rp'+i)+ln('Relationship','rr'+i)+tg('ra'+i,'md')+tg('rv'+i,'md')).join('')}</div></div>`,`<div class="sketch" id="sk">CHARACTER SKETCH<br>(click to add an image)</div>`)+
+g('1fr 1fr',`<div>${h2('Gear','// CARRYING CAPACITY = BODY MAX + TECH MAX / 2')}<div class="row" style="justify-content:flex-end">${lh('CC',hx('gcc','md'))}</div>${rows(10,'1fr 1fr',['Item','Effects'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="gi${i}"></label><label class="ln"><input data-k="ge${i}"></label>`)}</div>`+
+`<div>${h2('Drone &amp; Vehicle')}${['Drone','Vehicle'].map((t,j)=>{const k=j?'v':'d';return `<div class="tl">${t}</div>${g('1fr 1fr',ln('Name',k+'n')+ln('Type',k+'t')+(j?'':ln('Skill',k+'s')))}<div class="row" style="margin:4px 0">${['Mnvr','Hull','AR','SSP','Speed'].concat(j?['Fuel','Size']:['Rng']).map(x=>lh(x,hx(k+x,'sm'))).join('')}${lh('Wrecked?',tg(k+'w','sm'))}</div>${ln('Upgrades',k+'u')}`}).join('')}<div class="row" style="margin-top:6px">${lh('Occ',hx('vo','sm'))}${lh('CC',hx('vc','sm'))}<div style="flex:1">${ln('Cargo','vcg')}</div></div></div>`,'gap:0 26px')+
+g('1fr 1fr',`<div>${h2('Apps')}${rows(9,'1.6fr 34px 1fr 1fr 1fr 1fr',['App','BPL','Type','Rng','RT','LT'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="pa${i}"></label>${hx('pb'+i,'sm')}`+['pt','pr','pl','pm'].map(c=>`<label class="ln"><input data-k="${c}${i}"></label>`).join(''))}</div>`+
+`<div>${h2('Contacts','// CONTACT POOL = 2 (4 IF A CORP) + CONTACT BONUS')}<div class="row" style="justify-content:flex-end">${lh('CP',hx('cp','md'))}</div>${rows(6,'1fr auto auto auto',['','Rank','Favor','Debt'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="cn${i}"></label>${tg('cr'+i,'md')}${tg('cf'+i,'md')}${tg('cd'+i,'md')}`)}</div>`,'gap:0 26px')+
+g('1fr 1fr',`<div>${h2('Hazards')}<div class="row">${lh('Radiation',tr(10,'rad'))}${['Sick','Hungry','Thirsty','Cold','Blinded','Exhausted'].map(x=>lh(x,tg('hz'+x,'md'))).join('')}</div></div><div>${h2('Addiction')}<div class="row">${ln('Drug','dr').replace('<label','<label style="flex:1"')}${lh('Dependency / tolerance',tr(8,'dep'))}${lh('Overdose?',tg('od','sm'))}</div></div>`,'gap:0 26px');
+
+// state
+let sketch='';const KEY='terminal-state-sheet';
+const els=()=>document.querySelectorAll('[data-k]');
+function collect(){const o={};els().forEach(e=>{o[e.dataset.k]=e.classList.contains('tg')?e.classList.contains('on'):e.value});o._sketch=sketch;return o}
+const num=v=>{const m=String(v||'').match(/\d+/);return m?+m[0]:0};
+const $k=k=>document.querySelector('[data-k="'+k+'"]');
+const A=['body','flex','tech','cool'];
+const stepDown=d=>{const i=DICE.indexOf(d);return i>0?DICE[i-1]:'below D6'};
+const v=k=>$k(k).value;
+function autoDerived(){const m=k=>num(v(k+'m')),b=m('body'),f=m('flex'),t=m('tech'),c=m('cool');
+$k('hp').value=Math.floor((b+f)/4);$k('rs').value=Math.floor((t+c)/4);$k('fw').value=Math.floor((f+t)/4)+(v('ab')==='Denial of Service'?2:0);$k('al').value=Math.floor((b+c)/2);$k('gcc').value=Math.floor((b+t)/2)}
+function limit(id,n,on){[...document.getElementById(id).children].forEach((h,i)=>h.classList.toggle('off',on&&i>=n))}
+function fill(k,opts,cur){const e=$k(k);e.replaceChildren(new Option('',''));opts.forEach(o=>e.append(new Option(o,o)));e.value=opts.includes(cur)?cur:''}
+function fillDeps(g){const get=g||(k=>v(k)),co=get('co'),or=get('or');fill('ab',co?CONC[co].ab:[],get('ab'));fill('pr',co?CONC[co].pr:Object.keys(PR),get('pr'));fill('ca',or?OR[or]:[],get('ca'))}
+function repSync(){recalc();const r=v('rat');if(r&&[...$k('cred').options].some(x=>x.value==r))$k('cred').value=r}
+function autoSkills(){const C=CONC[v('co')],P=PR[v('pr')],cs=(CRW.find(c=>c[0]===v('ct'))||[])[1],ix={};SKL.forEach(x=>ix[x]=0);
+if(C)ATT[C.key].forEach(x=>ix[x]=1);if(P){ix[P.s[0]]=2;[P.s[1],P.s[2]].forEach(x=>ix[x]=Math.min(2,ix[x]+1))}if(cs)ix[cs]=Math.min(2,ix[cs]+1);
+SKL.forEach(x=>$k(x).value=DICE[ix[x]])}
+function bgAuto(sk){const C=CONC[v('co')],P=PR[v('pr')],ss=v('ss'),ab=v('ab');
+const ta=[C&&C.tal,P&&P.t].filter(Boolean).join(', ');if(ta)$k('ta').value=ta;
+if(sk)autoSkills();
+if(ss){const r=SREP[ss]+(HREP[v('ht')]||0)+(C?C.rep:0)+(v('ct').startsWith('Rockstar')?1:0)+(ab==='Cult of Personality'?2:0);$k('rep').value=r;repSync();
+$k('cp').value=(ss==='Corp'?4:2)+(r===0?-1:r<=4?0:r<=9?1:r<=14?2:3)+(ab==='Legitimate Business'?3:0)}
+autoDerived()}
+function recalc(){let all=true;const kc=(CONC[v('co')]||{}).key;
+A.forEach(k=>{const d=v(k),on=$k(k+'c').classList.contains('on');all=all&&on;
+document.getElementById(k+'e').textContent=(kc===k?'KEY ATTRIBUTE  ':'')+(on?'Current die: '+stepDown(d)+' (condition)':'');
+[k,k+'m'].forEach(x=>[...$k(x).options].forEach(o=>{if(o.value==='D12')o.disabled=!!kc&&kc!==k}))});
+document.getElementById('brk').style.display=all?'block':'none';
+[['hp','hptr'],['rs','rstr'],['fw','fwtr']].forEach(([k,id])=>{const x=v(k);limit(id,num(x),x!=='')});
+const r=v('rep');limit('cctr',Math.min(6,Math.floor(num(r)/2)),r!=='');
+$k('rat').value=r===''?'':num(r)===0?'0':num(r)<=4?'D6':num(r)<=9?'D8':num(r)<=14?'D10':'D12';
+const ab=v('ab'),fx=AE[ab]||[];SKL.forEach(x=>{const t=document.getElementById('tg_'+x);t.textContent=fx.includes(x)?'↑1':'';t.title=fx.includes(x)?ab:''});
+const c=k=>+((v(k).match(/\((\d+)\)$/)||[])[1]||0);let t=c('ls')+c('ld')+c('la');if(v('ss')==='Exile'&&/^Homestead/.test(v('la')))t-=2;
+document.getElementById('lsc').textContent=(v('ls')||v('ld')||v('la'))?'Lifestyle cost '+t+(r!==''?' / Rep '+num(r):'')+(r!==''&&t>num(r)?' (over by '+(t-num(r))+': Cred ↓'+(t-num(r))+' Step)':''):'';
+const C=CONC[v('co')],ct=CRW.find(x=>x[0]===v('ct')),n=[];
+if(v('ht'))n.push('Humanity: '+HN[v('ht')]);if(v('ss'))n.push('Status: '+SN[v('ss')]);
+if(ct)n.push('Crew: '+(ct[1]?'↑1 '+(ct[1]==='mv'?'DRIVE':ct[1].replace('datamine','DATA').toUpperCase())+', ':'')+ct[2]);
+if(C)n.push('Concept: key attribute '+C.key.toUpperCase()+' (only attribute that can reach D12), Rep '+(C.rep>0?'+':'')+C.rep);
+if(AN[ab])n.push('Ability: '+AN[ab]);
+document.getElementById('bgn').textContent=n.join('   //   ')}
+function apply(o){fillDeps(k=>o[k]||'');els().forEach(e=>{const v=o[e.dataset.k];if(e.classList.contains('tg'))e.classList.toggle('on',!!v);else if(e.tagName=='SELECT'){e.value=[...e.options].some(x=>x.value==v)?v:(e.dataset.d||'')}else e.value=v||''});setSketch(o._sketch||'');recalc()}
+function setSketch(s){sketch=s;const b=document.getElementById('sk');b.querySelector('img')?.remove();if(s){const i=new Image();i.src=s;b.append(i)}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(collect()))}catch(e){}}
+function onEdit(k){const mx=A.includes(k.slice(0,-1))&&k.endsWith('m');
+if(A.includes(k)||mx){const a=mx?k.slice(0,-1):k;if(DICE.indexOf(v(a))>DICE.indexOf(v(a+'m'))){if(mx)$k(a).value=v(k);else $k(a+'m').value=v(a)}autoDerived()}
+if(k==='or'){fillDeps();const c=OR[v('or')];if(c&&c.length===1)$k('ca').value=c[0]}
+if(k==='pr'){const p=v('pr');if(p&&!(CONC[v('co')]||{pr:[]}).pr.includes(p))$k('co').value=Object.keys(CONC).find(c=>CONC[c].pr.includes(p));fillDeps()}
+if(k==='co')fillDeps();
+if(['co','pr','ct','ht','ss','ab'].includes(k))bgAuto(['co','pr','ct'].includes(k));
+if(k==='rep')repSync();recalc()}
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k){onEdit(k);save()}});
+document.addEventListener('click',e=>{const t=e.target.closest('.tg');if(t){t.classList.toggle('on');recalc();save()}});
+fill('ht',Object.keys(HREP));fill('ss',Object.keys(SREP));fill('or',Object.keys(OR));fill('co',Object.keys(CONC));fill('ct',CRW.map(c=>c[0]));fill('ls',LIFE);fill('ld',DRESS);fill('la',ACC);fillDeps();
+let had=false;try{const s=localStorage.getItem(KEY);if(s){apply(JSON.parse(s));had=true}}catch(e){}
+if(!had)autoDerived();recalc();
+document.getElementById('exp').onclick=()=>{const n=(document.querySelector('[data-k=name]').value||'character').replace(/[^\w-]+/g,'_');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(collect())],{type:'application/json'}));a.download=n+'.terminal-state.json';a.click()};
+document.getElementById('imp').onclick=()=>fi.click();
+fi.onchange=()=>{const f=fi.files[0];if(!f)return;f.text().then(t=>{try{apply(JSON.parse(t));save()}catch(e){alert('That file could not be read as a character sheet.')}});fi.value=''};
+document.getElementById('clr').onclick=()=>{if(confirm('Clear every field on this sheet?')){apply({});autoDerived();recalc();save()}};
+document.getElementById('sk').onclick=()=>si.click();
+si.onchange=()=>{const f=si.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const m=480,k=Math.min(1,m/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);setSketch(c.toDataURL('image/jpeg',.8));save()};i.src=r.result};r.readAsDataURL(f);si.value=''};
+</script></body></html>
