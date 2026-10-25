@@ -4,6 +4,42 @@ A fillable character sheet for the Terminal State tabletop RPG (Year Zero Engine
 
 ## Language
 
+### Campaign app
+
+**Campaign**:
+A named group of characters and Scenarios run by one GM.
+_Avoid_: Game, party, table
+
+**Scenario**:
+One adventure within a Campaign. Holds a name, notes, the characters who took part, and their start and end Snapshots.
+_Avoid_: Session (one night of play, not stored), mission
+
+**GM**:
+The person running a Campaign. Can see and edit every character in it.
+_Avoid_: Referee, admin
+
+**Player**:
+Someone who owns one or more characters in a Campaign.
+
+**Character record**:
+The live, stored copy of one character's sheet. Distinct from the Character sheet, which is the form.
+
+**Snapshot**:
+A read-only copy of a Character record frozen at the start or end of a Scenario.
+_Avoid_: Backup, version
+
+**Edit link**:
+The secret link that lets its holder edit one character. Replaces an account.
+
+**GM link**:
+The secret link that lets its holder run a Campaign and edit all its characters.
+
+**Join link**:
+The campaign link that lets a Player create their own character and receive its Edit link.
+
+**Roster**:
+The GM's list of a Campaign's characters with a summary row each.
+
 ### Character creation
 
 **Character builder**:
