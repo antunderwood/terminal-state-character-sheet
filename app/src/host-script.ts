@@ -186,7 +186,7 @@ export const HOST_SCRIPT = `<script>
     var input = document.createElement("input");
     input.readOnly = true;
     input.setAttribute("value", editLink);
-    input.setAttribute("aria-label", "Edit link");
+    input.setAttribute("aria-label", words.title || "Edit link");
     input.addEventListener("focus", function () { input.select(); });
     var copy = document.createElement("button");
     copy.type = "button";
@@ -259,6 +259,9 @@ export const HOST_SCRIPT = `<script>
     var tools = el("div", null, { id: "ts-gm-tools" });
     var add = el("button", "Add character", { type: "button" });
     tools.appendChild(add);
+    var newGm = el("button", "New GM link", { type: "button" });
+    var newJoin = el("button", "New Join link", { type: "button" });
+    tools.append(newGm, newJoin);
     var message = el("p", "", { role: "alert" });
     var tableHost = el("div");
     page.append(heading, tools, message, tableHost);
@@ -297,8 +300,14 @@ export const HOST_SCRIPT = `<script>
         });
         var open = el("button", "Open", { type: "button", "aria-label": "Open " + (c.name || "unnamed character") });
         open.addEventListener("click", function () { openCharacter(c.id); });
+        var reissue = el("button", "New Edit link", { type: "button", "aria-label": "New Edit link for " + (c.name || "unnamed character") });
+        reissue.addEventListener("click", function () {
+          reissueLink(reissue, "/api/roster/characters/" + encodeURIComponent(c.id) + "/reissue", "editLink",
+            "Replace the Edit link for " + (c.name || "this character") + "? The old link stops working immediately, so the player cannot open the character until you send them the new one.",
+            { title: "New Edit link", text: "This is the new Edit link. It is shown once. The old link no longer works. Copy it now and send it to the player.", button: "I have copied it" });
+        });
         var cell = el("td");
-        cell.appendChild(open);
+        cell.append(open, reissue);
         row.appendChild(cell);
         table.appendChild(row);
       });
@@ -358,6 +367,38 @@ export const HOST_SCRIPT = `<script>
       }, function () {
         message.textContent = "Could not add a character.";
       }).then(function () { add.disabled = false; });
+    });
+
+    // Re-issue a link: confirm (the old link dies at once), call the API, show the new link once.
+    // field is the response field: gmLink, joinLink or editLink. onNew gets the new link first.
+    function reissueLink(button, path, field, question, words, onNew) {
+      if (!window.confirm(question)) return;
+      button.disabled = true;
+      api(path, { method: "POST" }).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (body) {
+        if (onNew) onNew(body[field]);
+        showEditLink(body[field], function () { /* nothing to do, the dialog closes itself */ }, words);
+      }, function () {
+        message.textContent = "Could not replace the link.";
+      }).then(function () { button.disabled = false; });
+    }
+    newGm.addEventListener("click", function () {
+      reissueLink(newGm, "/api/reissue/gm", "gmLink",
+        "Replace the GM link? The old GM link, including the one in this page, stops working immediately. You will be shown the new one once and must save it.",
+        { title: "New GM link", text: "This is the new GM link. It is shown once. The old GM link no longer works. Save it now (bookmark it); anyone who has it can run this Campaign.", button: "I have saved it" },
+        function (newLink) {
+          // The token this page holds is dead now: switch to the new one.
+          var token = /#gm=([A-Za-z0-9_-]+)$/.exec(newLink)[1];
+          history.replaceState(null, "", location.pathname + location.search + "#gm=" + token);
+          link = readLink();
+        });
+    });
+    newJoin.addEventListener("click", function () {
+      reissueLink(newJoin, "/api/reissue/join", "joinLink",
+        "Replace the Join link? The old Join link stops working immediately, so nobody can join with it. Existing characters are not affected.",
+        { title: "New Join link", text: "This is the new Join link. It is shown once. Send it to the players who should join. The old Join link no longer works.", button: "I have copied it" });
     });
 
     showRoster();

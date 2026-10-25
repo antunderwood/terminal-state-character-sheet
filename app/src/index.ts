@@ -234,6 +234,43 @@ async function saveGmCharacter(request: Request, env: Env, id: string): Promise<
   return saveSheet(request, env, id, caller.campaignId);
 }
 
+// ---- Re-issue links (GM only) ----
+// Each swaps the stored hash in one UPDATE, so the old token stops working at once
+// and never coexists with the new one. The new link is returned this once.
+
+async function reissueGmLink(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "gm");
+  if (caller instanceof Response) return caller;
+  const token = newToken();
+  const row = await env.DB.prepare("UPDATE link SET token_hash = ? WHERE token_hash = ? AND kind = 'gm' RETURNING 1 AS ok")
+    .bind(await hashToken(token), await hashToken(request.headers.get("x-link-token") ?? ""))
+    .first();
+  // Lost a race with another re-issue: the token we were given is already dead.
+  if (!row) return error(401, "Unknown link token");
+  return Response.json({ gmLink: `${new URL(request.url).origin}/#gm=${token}` });
+}
+
+async function reissueJoinLink(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "gm");
+  if (caller instanceof Response) return caller;
+  const token = newToken();
+  await env.DB.prepare("UPDATE link SET token_hash = ? WHERE campaign_id = ? AND kind = 'join'")
+    .bind(await hashToken(token), caller.campaignId)
+    .run();
+  return Response.json({ joinLink: `${new URL(request.url).origin}/#join=${token}` });
+}
+
+async function reissueEditLink(request: Request, env: Env, id: string): Promise<Response> {
+  const caller = await authorise(request, env, "gm");
+  if (caller instanceof Response) return caller;
+  const token = newToken();
+  const row = await env.DB.prepare("UPDATE character SET edit_token_hash = ? WHERE id = ? AND campaign_id = ? RETURNING 1 AS ok")
+    .bind(await hashToken(token), id, caller.campaignId)
+    .first();
+  if (!row) return error(404, "Not found");
+  return Response.json({ editLink: `${new URL(request.url).origin}/#edit=${token}` });
+}
+
 function servePage(): Response {
   return new HTMLRewriter()
     .on("body", {
@@ -270,6 +307,10 @@ export default {
     const gmCharacter = /^\/api\/roster\/characters\/([A-Za-z0-9-]+)$/.exec(pathname);
     if (gmCharacter && request.method === "GET") return loadGmCharacter(request, env, gmCharacter[1]);
     if (gmCharacter && request.method === "PUT") return saveGmCharacter(request, env, gmCharacter[1]);
+    if (pathname === "/api/reissue/gm" && request.method === "POST") return reissueGmLink(request, env);
+    if (pathname === "/api/reissue/join" && request.method === "POST") return reissueJoinLink(request, env);
+    const reissueEdit = /^\/api\/roster\/characters\/([A-Za-z0-9-]+)\/reissue$/.exec(pathname);
+    if (reissueEdit && request.method === "POST") return reissueEditLink(request, env, reissueEdit[1]);
     return error(404, "Not found");
   },
 } satisfies ExportedHandler<Env>;

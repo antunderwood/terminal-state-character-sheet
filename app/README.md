@@ -43,6 +43,9 @@ JSON over HTTP. Tokens are sent in the `x-link-token` header, never in the URL.
 | `POST /api/roster/characters` with a GM token | 201 `{id, editLink}`; adds a blank character to the GM's Campaign. The Edit link is returned this once |
 | `GET /api/roster/characters/<id>` with a GM token | 200 `{sheet, rev}` for any character of the GM's Campaign |
 | `PUT /api/roster/characters/<id>` with a GM token | Same body, rules and responses as `PUT /api/character` (`baseRev` or `overwrite`, 409 on a stale save) |
+| `POST /api/reissue/gm` with a GM token | 200 `{gmLink}`; the new GM link, returned this once. The old GM token stops working immediately (the stored hash is replaced in one UPDATE, never both) |
+| `POST /api/reissue/join` with a GM token | 200 `{joinLink}`; same, for the Campaign's Join link. Existing characters are unaffected |
+| `POST /api/roster/characters/<id>/reissue` with a GM token | 200 `{editLink}`; same, for that one character's Edit link. No other character or link changes. An id in another Campaign (or unknown) gets 404 |
 | the two GM character endpoints for an id in another Campaign (or unknown) | 404 |
 | any of the above with a missing or unknown token | 401 |
 | any of the above with a token of the wrong kind (an Edit token only works on the two character endpoints, a GM token only on the Campaign and Roster endpoints) | 403 |
@@ -57,6 +60,7 @@ In the browser the host script exposes `window.TSHost` (`link`, `api(path, init)
 - `#join=<token>`: creates a character, shows the Edit link once (with a warning and a copy button), switches the address bar to `#edit=<token>`, then starts the character builder.
 - `#edit=<token>`: loads the character into the sheet and autosaves about 800 ms after each change. The badge bottom right shows Saved, Saving or Save failed (click it to retry). A character that fails to load is never overwritten.
 - `#gm=<token>`: shows the GM dashboard over the sheet: the Roster (name, Concept / Profession, Humanity type, Social status, current Health, Resolve and Firewall, Rep, Cred, last saved), an Add character button (shows the new Edit link once) and an Open button per character. An opened character is edited and autosaved like an Edit link character, through the GM endpoint, with the same badge and conflict banner. "Back to Roster" appears top right and waits for pending saves, then reloads the Roster.
+- Re-issuing links: the dashboard has "New GM link" and "New Join link" buttons and each Roster row has "New Edit link". Each asks for confirmation (the old link stops working at once) and shows the new link once in the same dialog. After a new GM link the page switches its address bar and token to it.
 - Conflicts: if the character changed elsewhere since it was loaded, the save is refused (409), the badge shows Conflict and a banner offers Reload latest (discards the local edits, loads the newer version) or Overwrite with mine (resends as an overwrite). Until one is chosen, local edits stay on the sheet and autosave is paused.
 
 ## Deploying (owner, one time)
