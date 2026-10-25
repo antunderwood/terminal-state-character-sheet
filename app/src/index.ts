@@ -119,27 +119,43 @@ async function loadCharacter(request: Request, env: Env): Promise<Response> {
   return Response.json({ sheet: JSON.parse(row.sheet), rev: row.rev });
 }
 
+// Body: {sheet, baseRev} saves only if baseRev is still the current revision
+// (409 with the current rev otherwise); {sheet, overwrite: true} saves on top
+// of whatever is current. One of the two is required.
 async function saveCharacter(request: Request, env: Env): Promise<Response> {
   const caller = await authorise(request, env, "edit");
   if (caller instanceof Response) return caller;
   const text = await request.text();
   if (text.length > MAX_SHEET_CHARS) return error(413, "Sheet too large");
-  let sheet: unknown;
+  let body: { sheet?: unknown; baseRev?: unknown; overwrite?: unknown };
   try {
-    sheet = (JSON.parse(text) as { sheet?: unknown }).sheet;
+    body = JSON.parse(text);
   } catch {
     return error(400, "Body must be JSON");
   }
+  const { sheet, baseRev, overwrite } = body;
   if (typeof sheet !== "object" || sheet === null || Array.isArray(sheet)) return error(400, "sheet must be an object");
+  if (overwrite !== true && !Number.isInteger(baseRev)) return error(400, "baseRev (integer) or overwrite: true is required");
   const version = (sheet as { _v?: unknown })._v;
-  // Revision conflicts are not rejected yet; rev only counts saves.
+  // One atomic statement: the revision check and the write cannot be split by another save.
   const row = await env.DB.prepare(
-    "UPDATE character SET sheet = ?, schema_version = ?, rev = rev + 1, updated_at = ? WHERE id = ? RETURNING rev",
+    "UPDATE character SET sheet = ?, schema_version = ?, rev = rev + 1, updated_at = ? WHERE id = ? AND (? = 1 OR rev = ?) RETURNING rev",
   )
-    .bind(JSON.stringify(sheet), Number.isInteger(version) ? version : null, Date.now(), caller.characterId)
+    .bind(
+      JSON.stringify(sheet),
+      Number.isInteger(version) ? version : null,
+      Date.now(),
+      caller.characterId,
+      overwrite === true ? 1 : 0,
+      overwrite === true ? 0 : baseRev,
+    )
     .first<{ rev: number }>();
-  if (!row) return error(404, "Not found");
-  return Response.json({ rev: row.rev });
+  if (row) return Response.json({ rev: row.rev });
+  const current = await env.DB.prepare("SELECT rev FROM character WHERE id = ?")
+    .bind(caller.characterId)
+    .first<{ rev: number }>();
+  if (!current) return error(404, "Not found");
+  return Response.json({ error: "Character changed since it was loaded", rev: current.rev }, { status: 409 });
 }
 
 function servePage(): Response {
