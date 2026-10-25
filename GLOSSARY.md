@@ -4,6 +4,25 @@ A fillable character sheet for the Terminal State tabletop RPG (Year Zero Engine
 
 ## Language
 
+### Character creation
+
+**Character builder**:
+The guided walk through the rulebook's 13 creation steps. It fills in the sheet and never holds character data of its own.
+_Avoid_: Wizard, generator
+
+**Creation step**:
+One of the rulebook's 13 ordered stages of making a character, from Humanity type to Contacts. Steps can be revisited in any order.
+
+**Starting kit**:
+The free set of gear and apps a Concept grants at creation, picked one from each row of that Concept's table.
+_Avoid_: Loadout, starting gear (alone)
+
+**Starting augment allowance**:
+The one choice of augments every character begins with (two consumer cybernetics, one military cybernetic or one biomorphic), adjusted by Humanity type and Crew theme.
+
+**Creation budget**:
+The fixed number of Steps a character may spend raising attributes and skills at creation.
+
 ### Character background
 
 **Humanity type**:
