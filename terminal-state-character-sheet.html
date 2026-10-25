@@ -358,7 +358,7 @@ rollct(){const n=rd(12);setv('ct',BD.CREW.find(x=>x.d===n).name);B.nc=0;B.msg='D
 rollname(){const t=rd(10)+rd(10);setv('name',BD.NAMES.find(x=>x.t===t)[v('ht')||'General']);B.msg='2D10 rolled '+t},
 rollgen(){const t=rd(10)+rd(10);setv('name',BD.NAMES.find(x=>x.t===t).General);B.msg='2D10 rolled '+t},
 rollage(){const h=v('ht'),a=BD.AGE[h];if(!a){B.msg='Choose a humanity type first';return}
-if(h==='Neo'){const r=rd(100);setv('ag',(17+r)+' (looks '+(17+(r===100?0:Math.floor(r/10)+r%10))+')');B.msg='D100 rolled '+r+'. Apparent age reading (tens plus units digit) is an assumption.'}else{const r=roll(a.dice);setv('ag',a.base+r);B.msg=a.dice+' rolled '+r}},
+if(h==='Neo'){const r=rd(100);setv('ag',(17+r)+' (looks '+(17+(r===100?0:Math.floor(r/10)+r%10))+')');B.msg='D100 rolled '+r}else{const r=roll(a.dice);setv('ag',a.base+r);B.msg=a.dice+' rolled '+r}},
 rollapp(){setv('hr',one('hair'));setv('fc',one('face'));setv('cl',one('clothes'));setv('af',one('affectation'))},
 rollchas(){const n=rd(12),r=BD.APPEAR.fabricant[n-1];setv('ds',r.look);B.look='Chassis: '+r.chassis+' (feeds dress code)';B.msg='D12 rolled '+n},
 rollco(){const t=rd(10)+rd(10);setv('co',band(BD.CONCEPT,t).concept);B.msg='2D10 rolled '+t},
