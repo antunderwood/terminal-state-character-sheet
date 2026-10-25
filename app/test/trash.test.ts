@@ -278,14 +278,14 @@ describe("Trash and Snapshots", () => {
     expect((await api("POST", `/api/snapshots/${snap}/restore`, gm)).status).toBe(200);
   });
 
-  it("does not snapshot a participant that is in the trash when the Scenario starts", async () => {
+  it("refuses to start while a participant is in the trash, writing no Snapshots", async () => {
     const { gm } = await newCampaign();
     const a = await addCharacter(gm, "A");
     const b = await addCharacter(gm, "B");
     const sc = await newScenario(gm, { name: "S", participants: [a.id, b.id] });
     await api("DELETE", `/api/roster/characters/${b.id}`, gm);
-    await api("POST", `/api/scenarios/${sc.id}/start`, gm);
-    expect(await snapCount(`scenario_id = '${sc.id}'`)).toBe(1);
+    expect((await api("POST", `/api/scenarios/${sc.id}/start`, gm)).status).toBe(409);
+    expect(await snapCount(`scenario_id = '${sc.id}'`)).toBe(0);
   });
 });
 

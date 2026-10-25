@@ -16,7 +16,11 @@ export type Summary = {
   cred: string | null;
 };
 
-const text = (value: unknown): string | null => (typeof value === "string" && value !== "" ? value : null);
+// Numbers count as their text (a hand-made file may hold 5 rather than "5"); blank is null.
+const text = (value: unknown): string | null => {
+  const s = typeof value === "number" ? String(value) : value;
+  return typeof s === "string" && s !== "" ? s : null;
+};
 
 // The first run of digits, like the sheet's own num(); null for a blank field.
 function digits(value: unknown): number | null {

@@ -42,6 +42,15 @@ async function list(env: Env, campaignId: string, now: number, retentionMs: numb
   return Response.json({ items });
 }
 
+const RESTORE = /^\/api\/trash\/(characters|scenarios)\/([A-Za-z0-9-]+)\/restore$/;
+const DELETE = /^\/api\/(?:roster\/(characters)|(scenarios))\/([A-Za-z0-9-]+)$/;
+
+// True for the requests handleTrash answers, so index.ts sends only those through GM authorisation.
+export const isTrashRoute = (method: string, pathname: string) =>
+  (method === "GET" && pathname === "/api/trash") ||
+  (method === "POST" && RESTORE.test(pathname)) ||
+  (method === "DELETE" && DELETE.test(pathname));
+
 // Returns the response for a trash-related request, or null if the path is not one of ours.
 export async function handleTrash(
   request: Request,
@@ -50,9 +59,9 @@ export async function handleTrash(
   pathname: string,
 ): Promise<Response | null> {
   if (pathname === "/api/trash" && request.method === "GET") return list(env, campaignId, Date.now(), RETENTION_DAYS * DAY_MS);
-  const restore = /^\/api\/trash\/(characters|scenarios)\/([A-Za-z0-9-]+)\/restore$/.exec(pathname);
+  const restore = RESTORE.exec(pathname);
   if (restore && request.method === "POST") return mark(env, campaignId, restore[1] as Plural, restore[2], null);
-  const del = /^\/api\/(?:roster\/(characters)|(scenarios))\/([A-Za-z0-9-]+)$/.exec(pathname);
+  const del = DELETE.exec(pathname);
   if (del && request.method === "DELETE") return mark(env, campaignId, (del[1] ?? del[2]) as Plural, del[3], Date.now());
   return null;
 }

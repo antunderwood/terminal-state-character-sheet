@@ -16,6 +16,13 @@ const error = (status: number, message: string) => Response.json({ error: messag
 // the Scenario from `from` to `to`, as one atomic batch. The inserts are guarded
 // by the status, so a request that lost a race (the status already moved on)
 // writes nothing and the UPDATE returns no row: 409. Null means it worked.
+// A participant in the trash also refuses the transition (409): it cannot be frozen, and every
+// participant must end up with both Snapshots. NONE_TRASHED is used in both statements of the
+// batch, so one trashed participant stops the whole transition.
+const NONE_TRASHED =
+  "NOT EXISTS (SELECT 1 FROM scenario_participant tp JOIN character tc ON tc.id = tp.character_id AND tc.campaign_id = tp.campaign_id " +
+  "WHERE tp.scenario_id = ?1 AND tp.campaign_id = ?2 AND tc.deleted_at IS NOT NULL)";
+
 async function transition(env: Env, campaignId: string, id: string, kind: Kind): Promise<Response | null> {
   const from = kind === "start" ? "not_started" : "running";
   const to = kind === "start" ? "running" : "ended";
@@ -24,17 +31,26 @@ async function transition(env: Env, campaignId: string, id: string, kind: Kind):
   const [, update] = await env.DB.batch([
     env.DB.prepare(
       "INSERT INTO scenario_snapshot (id, scenario_id, campaign_id, character_id, kind, sheet, schema_version, rev, taken_at) " +
-        "SELECT lower(hex(randomblob(16))), sp.scenario_id, sp.campaign_id, c.id, ?, c.sheet, c.schema_version, c.rev, ? " +
+        "SELECT lower(hex(randomblob(16))), sp.scenario_id, sp.campaign_id, c.id, ?3, c.sheet, c.schema_version, c.rev, ?4 " +
         "FROM scenario_participant sp JOIN character c ON c.id = sp.character_id AND c.campaign_id = sp.campaign_id " +
-        "WHERE sp.scenario_id = ? AND sp.campaign_id = ? " +
+        "WHERE sp.scenario_id = ?1 AND sp.campaign_id = ?2 " +
         "AND c.deleted_at IS NULL " +
-        "AND EXISTS (SELECT 1 FROM scenario WHERE id = ? AND campaign_id = ? AND status = ? AND deleted_at IS NULL)",
-    ).bind(kind, now, id, campaignId, id, campaignId, from),
+        `AND ${NONE_TRASHED} ` +
+        "AND EXISTS (SELECT 1 FROM scenario WHERE id = ?1 AND campaign_id = ?2 AND status = ?5 AND deleted_at IS NULL)",
+    ).bind(id, campaignId, kind, now, from),
     env.DB.prepare(
-      `UPDATE scenario SET status = ?, ${column} = ?, updated_at = ? WHERE id = ? AND campaign_id = ? AND status = ? AND deleted_at IS NULL RETURNING id`,
-    ).bind(to, now, now, id, campaignId, from),
+      `UPDATE scenario SET status = ?3, ${column} = ?4, updated_at = ?4 WHERE id = ?1 AND campaign_id = ?2 AND status = ?5 AND deleted_at IS NULL AND ${NONE_TRASHED} RETURNING id`,
+    ).bind(id, campaignId, to, now, from),
   ]);
   if (update.results.length > 0) return null;
+  const trashed = await env.DB.prepare(
+    "SELECT 1 AS found FROM scenario sc WHERE sc.id = ?1 AND sc.campaign_id = ?2 AND sc.deleted_at IS NULL AND sc.status = ?3 AND NOT " + NONE_TRASHED.replace("?1", "sc.id").replace("?2", "sc.campaign_id"),
+  )
+    .bind(id, campaignId, from)
+    .first();
+  if (trashed) {
+    return error(409, `A participant is in the trash. Restore them from the Trash before you ${kind} the Scenario.`);
+  }
   const exists = await env.DB.prepare("SELECT 1 AS found FROM scenario WHERE id = ? AND campaign_id = ? AND deleted_at IS NULL")
     .bind(id, campaignId)
     .first();

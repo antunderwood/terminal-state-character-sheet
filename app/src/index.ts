@@ -1,8 +1,9 @@
 import sheet from "../../terminal-state-character-sheet.html";
 import { HOST_SCRIPT } from "./host-script";
 import { summarise } from "./roster";
+import { sheetProblem } from "./sheet-validation";
 import { handleScenarios, isScenarioPath } from "./scenarios";
-import { handleTrash, purgeTrash } from "./trash";
+import { handleTrash, isTrashRoute, purgeTrash } from "./trash";
 
 const MAX_BODY_CHARS = 4096;
 const MAX_NAME_CHARS = 100;
@@ -102,7 +103,7 @@ async function authorise<K extends Caller["kind"]>(
 }
 
 // Optional import: an empty body means a blank character; otherwise the body is
-// {sheet} and the sheet is validated like a save (a JSON object, size capped).
+// {sheet} and the sheet is validated like a save (shape checked, size capped).
 async function readImport(request: Request): Promise<Record<string, unknown> | Response> {
   const text = await request.text();
   if (text.trim() === "") return {};
@@ -114,8 +115,9 @@ async function readImport(request: Request): Promise<Record<string, unknown> | R
     return error(400, "Body must be JSON");
   }
   if (sheet === undefined) return {};
-  if (typeof sheet !== "object" || sheet === null || Array.isArray(sheet)) return error(400, "sheet must be an object");
   if (JSON.stringify(sheet).length > MAX_SHEET_CHARS) return error(413, "Sheet too large");
+  const problem = sheetProblem(sheet);
+  if (problem) return error(400, problem);
   return sheet as Record<string, unknown>;
 }
 
@@ -186,7 +188,8 @@ async function saveSheet(request: Request, env: Env, characterId: string, campai
     return error(400, "Body must be JSON");
   }
   const { sheet, baseRev, overwrite } = body;
-  if (typeof sheet !== "object" || sheet === null || Array.isArray(sheet)) return error(400, "sheet must be an object");
+  const problem = sheetProblem(sheet);
+  if (problem) return error(400, problem);
   if (overwrite !== true && !Number.isInteger(baseRev)) return error(400, "baseRev (integer) or overwrite: true is required");
   const version = (sheet as { _v?: unknown })._v;
   const s = summarise(sheet as Record<string, unknown>);
@@ -350,7 +353,7 @@ export default {
     const gmCharacter = /^\/api\/roster\/characters\/([A-Za-z0-9-]+)$/.exec(pathname);
     if (gmCharacter && request.method === "GET") return loadGmCharacter(request, env, gmCharacter[1]);
     if (gmCharacter && request.method === "PUT") return saveGmCharacter(request, env, gmCharacter[1]);
-    if (pathname === "/api/trash" || pathname.startsWith("/api/trash/") || request.method === "DELETE") {
+    if (isTrashRoute(request.method, pathname)) {
       const caller = await authorise(request, env, "gm");
       if (caller instanceof Response) return caller;
       const response = await handleTrash(request, env, caller.campaignId, pathname);

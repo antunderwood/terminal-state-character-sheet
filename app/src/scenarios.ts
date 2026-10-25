@@ -88,7 +88,7 @@ const insertParticipants = (env: Env, campaignId: string, scenarioId: string, id
     // Guarded by the status, so a start that lands between update()'s check and this batch wins.
     env.DB.prepare(
       "INSERT INTO scenario_participant (scenario_id, campaign_id, character_id) SELECT ?, ?, ? " +
-        "WHERE EXISTS (SELECT 1 FROM scenario WHERE id = ? AND campaign_id = ? AND status = 'not_started')",
+        "WHERE EXISTS (SELECT 1 FROM scenario WHERE id = ? AND campaign_id = ? AND status = 'not_started' AND deleted_at IS NULL)",
     ).bind(scenarioId, campaignId, characterId, scenarioId, campaignId),
   );
 
@@ -150,9 +150,11 @@ async function update(request: Request, env: Env, campaignId: string, id: string
   if (write.participants !== undefined && found.status !== "not_started") {
     return error(400, "participants cannot change once the Scenario has started");
   }
-  await env.DB.batch([
+  // The UPDATE and the participant statements are all guarded by deleted_at IS NULL, so a delete
+  // that lands after the check above leaves the trashed Scenario untouched and this answers 404.
+  const [updated] = await env.DB.batch([
     env.DB.prepare(
-      "UPDATE scenario SET name = COALESCE(?, name), notes = COALESCE(?, notes), updated_at = ? WHERE id = ? AND campaign_id = ?",
+      "UPDATE scenario SET name = COALESCE(?, name), notes = COALESCE(?, notes), updated_at = ? WHERE id = ? AND campaign_id = ? AND deleted_at IS NULL RETURNING id",
     ).bind(write.name ?? null, write.notes ?? null, Date.now(), id, campaignId),
     ...(write.participants === undefined
       ? []
@@ -161,11 +163,12 @@ async function update(request: Request, env: Env, campaignId: string, id: string
           env.DB.prepare(
             "DELETE FROM scenario_participant WHERE scenario_id = ? AND campaign_id = ? " +
               "AND character_id IN (SELECT id FROM character WHERE deleted_at IS NULL) " +
-              "AND EXISTS (SELECT 1 FROM scenario WHERE id = ? AND campaign_id = ? AND status = 'not_started')",
+              "AND EXISTS (SELECT 1 FROM scenario WHERE id = ? AND campaign_id = ? AND status = 'not_started' AND deleted_at IS NULL)",
           ).bind(id, campaignId, id, campaignId),
           ...insertParticipants(env, campaignId, id, write.participants),
         ]),
   ]);
+  if (updated.results.length === 0) return error(404, "Not found");
   return show(env, campaignId, id);
 }
 
