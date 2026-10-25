@@ -314,7 +314,9 @@ export const HOST_SCRIPT = `<script>
       "#ts-gm-scenarios form{background:#fff;border:1px solid #CDCBD8;padding:12px;max-width:40rem}#ts-gm-scenarios label{display:block;margin:6px 0}" +
       "#ts-gm-scenarios input[type=text],#ts-gm-scenarios textarea{width:100%;box-sizing:border-box;font:14px sans-serif}#ts-gm-scenarios textarea{min-height:10rem}" +
       "#ts-gm-scenarios fieldset{margin:8px 0;border:1px solid #CDCBD8}#ts-gm-scenarios fieldset label{display:inline-block;margin-right:12px}" +
-      "#ts-gm-back{position:fixed;top:8px;right:8px;z-index:30;display:none}@media print{#ts-gm,#ts-gm-back{display:none!important}}");
+      "#ts-gm-scenarios h3{font-size:16px;margin:16px 0 4px}#ts-gm-scenarios h4{font-size:14px;margin:8px 0 4px}#ts-gm-scenarios button[hidden]{display:none}" +
+      "#ts-snap-banner{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;gap:12px;align-items:center;background:#BA335C;color:#fff;font:14px sans-serif;padding:8px 16px}#ts-snap-banner span{flex:1}body.ts-viewing{padding-top:56px}" +
+      "#ts-gm-back{position:fixed;top:8px;right:8px;z-index:30;display:none}@media print{#ts-gm,#ts-gm-back,#ts-snap-banner{display:none!important}}");
     document.head.appendChild(gmStyle);
 
     var page = el("div", null, { id: "ts-gm" });
@@ -435,9 +437,11 @@ export const HOST_SCRIPT = `<script>
       });
       scenariosHost.append(form, scenarioMessage);
     }
+    var STATUS_WORDS = { not_started: "Not started", running: "Running", ended: "Ended" };
     function renderEditor(sc) {
       scenariosHost.textContent = "";
       scenariosHost.appendChild(el("h2", "Scenario"));
+      scenariosHost.appendChild(el("p", "Status: " + STATUS_WORDS[sc.status], { class: "scenario-status" }));
       var form = el("form");
       var nameLabel = el("label", "Name ");
       var name = el("input", null, { type: "text", maxlength: "100", required: "required" });
@@ -455,6 +459,7 @@ export const HOST_SCRIPT = `<script>
         var l = el("label");
         var box = el("input", null, { type: "checkbox" });
         box.checked = sc.participants.indexOf(c.id) !== -1;
+        box.disabled = sc.status !== "not_started"; // fixed once started: every participant has both Snapshots
         boxes.push([c.id, box]);
         l.append(box, document.createTextNode(" " + characterLabel(c)));
         who.appendChild(l);
@@ -463,27 +468,149 @@ export const HOST_SCRIPT = `<script>
       var close = el("button", "Back to Scenarios", { type: "button" });
       close.addEventListener("click", showScenarios);
       var msg = el("p", "", { role: "status" });
-      form.append(nameLabel, notesLabel, who, saveButton, close, msg);
+      var startButton = el("button", "Start Scenario", { type: "button", id: "ts-scn-start" });
+      var endButton = el("button", "End Scenario", { type: "button", id: "ts-scn-end" });
+      startButton.hidden = sc.status !== "not_started";
+      endButton.hidden = sc.status !== "running";
+      form.append(nameLabel, notesLabel, who, saveButton, close, startButton, endButton, msg);
+      // Participants are only sent while the Scenario has not started (the server refuses them after).
+      function patchForm() {
+        var body = { name: name.value, notes: notes.value };
+        if (sc.status === "not_started") {
+          body.participants = boxes.filter(function (b) { return b[1].checked; }).map(function (b) { return b[0]; });
+        }
+        return api("/api/scenarios/" + encodeURIComponent(sc.id), {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body)
+        }).then(scenarioJson);
+      }
       form.addEventListener("submit", function (e) {
         e.preventDefault();
         saveButton.disabled = true;
         msg.textContent = "Saving...";
-        api("/api/scenarios/" + encodeURIComponent(sc.id), {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            name: name.value,
-            notes: notes.value,
-            participants: boxes.filter(function (b) { return b[1].checked; }).map(function (b) { return b[0]; })
-          })
-        }).then(scenarioJson).then(function (saved) {
+        patchForm().then(function (saved) {
           sc = saved;
           name.value = saved.name;
           msg.textContent = "Saved";
         }, function () { msg.textContent = "Could not save the Scenario. Check the name (1 to 100 characters) and try again."; })
           .then(function () { saveButton.disabled = false; });
       });
+
+      // Start and End save the form first, then freeze the Snapshots on the server in one step.
+      function lifecycle(action, question) {
+        if (!window.confirm(question)) return;
+        saveButton.disabled = startButton.disabled = endButton.disabled = true;
+        msg.textContent = action === "start" ? "Starting..." : "Ending...";
+        patchForm().then(function () {
+          return api("/api/scenarios/" + encodeURIComponent(sc.id) + "/" + action, { method: "POST" });
+        }).then(scenarioJson).then(renderEditor, function () {
+          msg.textContent = "Could not " + action + " the Scenario. It may have changed; go back to the list and open it again.";
+          saveButton.disabled = startButton.disabled = endButton.disabled = false;
+        });
+      }
+      startButton.addEventListener("click", function () {
+        lifecycle("start", "Start " + name.value + "? A start Snapshot of each ticked character is frozen now, and the characters taking part cannot be changed afterwards.");
+      });
+      endButton.addEventListener("click", function () {
+        lifecycle("end", "End " + name.value + "? An end Snapshot of each participant is frozen now. This cannot be undone.");
+      });
       scenariosHost.appendChild(form);
+
+      var snapHost = el("section", null, { id: "ts-gm-snapshots" });
+      scenariosHost.appendChild(snapHost);
+      if (sc.status === "not_started") snapHost.appendChild(el("p", "Snapshots are frozen when the Scenario starts and ends.", { class: "empty" }));
+      else showSnapshots(sc, snapHost);
+    }
+
+    // ---- Snapshots (ticket 10) ----
+    // Per participant, their start and end Snapshots with View (a read-only sheet) and
+    // Restore (replaces the live character, after a confirmation).
+    function whenText(ms) { return new Date(ms).toLocaleString(); }
+    function showSnapshots(sc, host) {
+      host.appendChild(el("h3", "Snapshots"));
+      var msg = el("p", "", { role: "status" });
+      api("/api/scenarios/" + encodeURIComponent(sc.id) + "/snapshots").then(scenarioJson).then(function (body) {
+        if (!body.snapshots.length) host.appendChild(el("p", "No participants, so no Snapshots.", { class: "empty" }));
+        sc.participants.forEach(function (characterId) {
+          var found = rosterCharacters.filter(function (c) { return c.id === characterId; })[0];
+          var label = found ? characterLabel(found) : "(unknown character)";
+          host.appendChild(el("h4", label));
+          var ul = el("ul");
+          ["start", "end"].forEach(function (kind) {
+            var snap = body.snapshots.filter(function (s) { return s.characterId === characterId && s.kind === kind; })[0];
+            if (!snap) return;
+            var li = el("li");
+            var word = kind === "start" ? "Start" : "End";
+            li.append(el("span", word + " Snapshot, taken " + whenText(snap.takenAt) + " (revision " + snap.rev + ")"));
+            var view = el("button", "View", { type: "button", "aria-label": "View " + word + " Snapshot of " + label });
+            view.addEventListener("click", function () { viewSnapshot(sc, snap, label, msg); });
+            var restore = el("button", "Restore", { type: "button", "aria-label": "Restore " + label + " from " + word + " Snapshot" });
+            restore.addEventListener("click", function () { restoreSnapshot(snap, label, word, restore, msg); });
+            li.append(view, restore);
+            ul.appendChild(li);
+          });
+          host.appendChild(ul);
+        });
+        host.appendChild(msg);
+      }, function () { host.appendChild(el("p", "Could not load the Snapshots.", { role: "alert" })); });
+    }
+
+    function restoreSnapshot(snap, label, word, button, msg) {
+      if (!window.confirm("Restore " + label + " from the " + word.toLowerCase() + " Snapshot taken " + whenText(snap.takenAt) +
+        "? This replaces the live sheet with the Snapshot. Changes made since are lost from the live sheet (the Snapshot is kept), and anyone with the character open will be asked to reload.")) return;
+      button.disabled = true;
+      msg.textContent = "Restoring...";
+      api("/api/snapshots/" + encodeURIComponent(snap.id) + "/restore", { method: "POST" }).then(scenarioJson).then(function (body) {
+        msg.textContent = "Restored " + label + " from the " + word.toLowerCase() + " Snapshot (now revision " + body.rev + ").";
+        return api("/api/roster").then(scenarioJson).then(function (r) { renderRoster(r.characters); });
+      }).catch(function () { msg.textContent = "Could not restore " + label + "."; })
+        .then(function () { button.disabled = false; });
+    }
+
+    // Read-only view: the Snapshot is loaded into the sheet with every input disabled,
+    // clicks and edits swallowed, and no change listener, so nothing is ever saved.
+    var viewing = null;
+    function blockEdits(e) {
+      if (viewing && !e.target.closest('[id^="ts-"]')) { e.stopImmediatePropagation(); e.preventDefault(); }
+    }
+    ["click", "input", "change"].forEach(function (t) { window.addEventListener(t, blockEdits, true); });
+
+    function viewSnapshot(sc, snap, label, msg) {
+      msg.textContent = "Loading Snapshot...";
+      api("/api/snapshots/" + encodeURIComponent(snap.id)).then(scenarioJson).then(function (body) {
+        msg.textContent = "";
+        page.style.display = "none";
+        back.style.display = "none";
+        TSSheet.apply(body.sheet);
+        var disabled = [];
+        document.querySelectorAll("input,select,textarea,button").forEach(function (c) {
+          if (c.closest('[id^="ts-"]') || c.disabled) return;
+          c.disabled = true; disabled.push(c);
+        });
+        var builder = document.getElementById("bld");
+        var builderDisplay = builder ? builder.style.display : "";
+        if (builder) builder.style.display = "none";
+        var banner = el("div", null, { id: "ts-snap-banner", role: "alert" });
+        var word = snap.kind === "start" ? "start" : "end";
+        banner.append(el("span", "Read-only Snapshot: " + label + ", " + word + " of " + sc.name + ", taken " + whenText(snap.takenAt) + ". This is not the live character and cannot be edited."));
+        var done = el("button", "Back to Scenario", { type: "button" });
+        banner.appendChild(done);
+        document.body.classList.add("ts-viewing");
+        document.body.appendChild(banner);
+        setStatus("Viewing a Snapshot (read-only)");
+        viewing = true;
+        done.addEventListener("click", function () {
+          viewing = null;
+          banner.remove();
+          document.body.classList.remove("ts-viewing");
+          disabled.forEach(function (c) { c.disabled = false; });
+          if (builder) builder.style.display = builderDisplay;
+          page.style.display = "";
+          setStatus("Roster loaded");
+          api("/api/scenarios/" + encodeURIComponent(sc.id)).then(scenarioJson).then(renderEditor, showScenarios);
+        });
+      }, function () { msg.textContent = "Could not load that Snapshot."; });
     }
 
     // Downloads the stored sheet, nothing else: the file the standalone "Load from file" accepts.
