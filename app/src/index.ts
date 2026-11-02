@@ -4,7 +4,7 @@ import { summarise } from "./roster";
 import { sheetProblem } from "./sheet-validation";
 import { handlePush, handleRolls, purgeRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
-import { RETENTION_DAYS, handleTrash, isTrashRoute, purgeTrash } from "./trash";
+import { DAY_MS, RETENTION_DAYS, handleTrash, isTrashRoute, purgeTrash } from "./trash";
 
 const MAX_BODY_CHARS = 4096;
 const MAX_NAME_CHARS = 100;
@@ -435,9 +435,9 @@ export default {
   // Daily cron (wrangler.jsonc): purge items that have been in the trash too long.
   scheduled(controller, env, ctx): void {
     ctx.waitUntil(
-      Promise.all([
+      Promise.allSettled([
         purgeTrash(env, controller.scheduledTime),
-        purgeRolls(env, controller.scheduledTime, RETENTION_DAYS * 86_400_000),
+        purgeRolls(env, controller.scheduledTime, RETENTION_DAYS * DAY_MS),
       ]),
     );
   },

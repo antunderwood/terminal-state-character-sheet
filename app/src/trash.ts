@@ -7,7 +7,7 @@
 // longer ago than the retention window, and everything that references them.
 
 export const RETENTION_DAYS = 30;
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
 
 const error = (status: number, message: string) => Response.json({ error: message }, { status });
 const noContent = () => new Response(null, { status: 204 });

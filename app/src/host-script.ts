@@ -22,6 +22,8 @@
 //
 // This is thin page code: the Worker tests cover the API; tests/e2e drives this script in a real browser.
 // Written with plain string concatenation because it lives in a template literal.
+import { DIE_SIZES, MAX_HELPERS, MAX_STEPS } from "./roll";
+
 export const HOST_SCRIPT = `<script>
 (function () {
   var SAVE_DELAY_MS = 800;
@@ -439,14 +441,18 @@ export const HOST_SCRIPT = `<script>
   // player input, so everything goes in with textContent.
   var ROLL_ATT = { body: ["endure", "force", "melee"], flex: ["agility", "shoot", "stealth"], tech: ["datamine", "fix", "heal"], cool: ["observe", "persuade", "street"] };
   var ROLL_DICE = ["D6", "D8", "D10", "D12"];
+  var MAX_HELPERS = ${MAX_HELPERS};
+  var MAX_STEPS = ${MAX_STEPS};
+  var DIE_SIZES = ${JSON.stringify(DIE_SIZES)};
+  // The sheet's dice always show a value, so a blank or unknown one means no die (untrained): null.
   function dieSize(value) {
     var i = ROLL_DICE.indexOf(value);
-    return i < 0 ? 6 : 6 + 2 * i;
+    return i < 0 ? null : 6 + 2 * i;
   }
   // The attribute's current die as a size, or null when its Condition steps it below D6.
   function currentAttributeDie(sheet, att) {
     var i = ROLL_DICE.indexOf(sheet[att]);
-    if (i < 0) i = 0;
+    if (i < 0) return null;
     if (sheet[att + "c"] === true) i -= 1;
     return i < 0 ? null : 6 + 2 * i;
   }
@@ -455,7 +461,8 @@ export const HOST_SCRIPT = `<script>
     var dice = [];
     var a = currentAttributeDie(sheet, att);
     if (a !== null) dice.push(a);
-    if (skill) dice.push(dieSize(sheet[skill]));
+    var k = skill ? dieSize(sheet[skill]) : null;
+    if (k !== null) dice.push(k);
     return dice;
   }
   function openedCharacterId() {
@@ -477,8 +484,12 @@ export const HOST_SCRIPT = `<script>
     return text;
   }
   function describePush(p) {
-    var parts = p.after.map(function (d) { return "D" + d.size + "=" + d.value; }).join(" ");
-    var text = "Pushed: " + parts + ", " + p.successes + (p.successes === 1 ? " success" : " successes") + (p.success ? "" : " (failed)");
+    // Each die as before -> after, with its kind unless base: D8: 3 -> 7. Kept dice show the same value twice.
+    var parts = p.after.map(function (d, i) {
+      var was = p.before && p.before[i] ? p.before[i].value : d.value;
+      return "D" + d.size + (d.kind && d.kind !== "base" ? " (" + d.kind + ")" : "") + ": " + was + " -> " + d.value;
+    }).join(", ");
+    var text = "Pushed: " + parts + "; " + p.successes + (p.successes === 1 ? " success" : " successes") + (p.success ? "" : " (failed)");
     if (p.noIllEffect) text += ", no ill effect";
     if (p.success && p.surplusSuccesses > 0) text += ", " + p.surplusSuccesses + " surplus " + (p.surplusSuccesses === 1 ? "success" : "successes") + " can buy Style";
     if (!p.success) text += ", " + (p.condition ? p.condition + " Condition" : "a Condition") + ", Style +" + p.styleGained;
@@ -506,6 +517,14 @@ export const HOST_SCRIPT = `<script>
     });
     return b;
   }
+  // The stored state of one roll, from the log; null when it cannot be loaded.
+  function fetchEntry(id) {
+    return api("/api/rolls").then(function (res) {
+      return res.ok ? res.json() : null;
+    }).then(function (data) {
+      return data ? data.rolls.filter(function (r) { return r.id === id; })[0] || null : null;
+    }, function () { return null; });
+  }
   function rollDialog(id, title) {
     var old = document.getElementById(id);
     if (old) old.remove();
@@ -515,11 +534,10 @@ export const HOST_SCRIPT = `<script>
     d.addEventListener("close", function () { d.remove(); });
     return d;
   }
-  var MAX_HELPERS = 3;
   function dieSelect(id, none) {
     var s = el("select", null, id ? { id: id } : {});
     s.appendChild(el("option", none, { value: "" }));
-    [6, 8, 10, 12].forEach(function (n) { s.appendChild(el("option", "D" + n, { value: String(n) })); });
+    DIE_SIZES.forEach(function (n) { s.appendChild(el("option", "D" + n, { value: String(n) })); });
     return s;
   }
   // free: the GM's roll with no character, so the pool is entered by hand and the label is typed.
@@ -537,7 +555,7 @@ export const HOST_SCRIPT = `<script>
     } else {
       pool = el("p", "Dice: " + (dice.length ? dice.map(function (s) { return "D" + s; }).join(" + ") : "none (rolls 2D6, both must succeed)"));
     }
-    var mod = el("input", null, { id: "ts-roll-mod", type: "number", min: "-6", max: "6", step: "1", value: "0" });
+    var mod = el("input", null, { id: "ts-roll-mod", type: "number", min: "-" + MAX_STEPS, max: String(MAX_STEPS), step: "1", value: "0" });
     mod.style.width = "4rem";
     var modLabel = el("label", "Step modifier, base dice only (up is positive, down is negative) ");
     modLabel.appendChild(mod);
@@ -562,6 +580,12 @@ export const HOST_SCRIPT = `<script>
       row.append("Helper ", pick, " ", drop);
       helpers.appendChild(row);
     });
+    var gear = el("input", null, { id: "ts-roll-gear", type: "checkbox" });
+    var gearLabel = el("label", " Using gear");
+    gearLabel.prepend(gear);
+    var reliability = dieSelect("ts-roll-reliability", "reliability die");
+    reliability.style.display = "none";
+    gear.addEventListener("change", function () { reliability.style.display = gear.checked ? "" : "none"; });
     var passive = el("input", null, { id: "ts-roll-passive", type: "checkbox" });
     var passiveLabel = el("label", " Passive (cannot be pushed)");
     passiveLabel.prepend(passive);
@@ -571,9 +595,20 @@ export const HOST_SCRIPT = `<script>
     var out = el("div", null, { id: "ts-roll-result", role: "status" });
     out.style.cssText = "margin:12px 0;font-weight:600";
     var pushSlot = el("div", null, { id: "ts-roll-push-slot" });
+    // One text element shows the entry; a failed push reloads the stored entry so the Push
+    // button matches the real state (already pushed, refused) instead of stacking messages.
+    function showEntry(entry, note) {
+      out.textContent = describeRoll(entry) + (note ? " (" + note + ")" : "");
+      pushSlot.textContent = "";
+      if (!canPush(entry)) return;
+      pushSlot.appendChild(pushButton(entry, function (pushed, message) {
+        if (pushed) { showEntry(pushed, ""); return; }
+        fetchEntry(entry.id).then(function (fresh) { showEntry(fresh || entry, message); });
+      }));
+    }
     go.addEventListener("click", function () {
       var steps = Number(mod.value);
-      if (!Number.isInteger(steps) || steps < -6 || steps > 6) { out.textContent = "The step modifier must be a whole number from -6 to 6."; return; }
+      if (!Number.isInteger(steps) || steps < -MAX_STEPS || steps > MAX_STEPS) { out.textContent = "The step modifier must be a whole number from -" + MAX_STEPS + " to " + MAX_STEPS + "."; return; }
       var rolledLabel = label;
       var rolledDice = dice;
       if (free) {
@@ -589,34 +624,30 @@ export const HOST_SCRIPT = `<script>
       var picks = Array.prototype.map.call(helpers.querySelectorAll("select"), function (s) { return Number(s.value); }).filter(function (n) { return n > 0; });
       if (picks.length) body.helpers = picks;
       if (passive.checked) body.passive = true;
+      if (gear.checked) {
+        body.gear = true;
+        if (reliability.value) body.reliabilityDie = Number(reliability.value);
+      }
       var as = free ? null : openedCharacterId();
       if (as) body.characterId = as;
       api("/api/rolls", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(function (res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json();
       }).then(function (entry) {
-        out.textContent = describeRoll(entry);
-        pushSlot.textContent = "";
-        if (canPush(entry)) {
-          pushSlot.appendChild(pushButton(entry, function (pushed, message) {
-            if (!pushed) { out.textContent = describeRoll(entry) + " (" + message + ")"; return; }
-            entry = pushed;
-            out.textContent = describeRoll(pushed);
-            pushSlot.textContent = "";
-          }));
-        }
+        showEntry(entry, "");
         go.disabled = false;
       }, function () {
         out.textContent = "The roll could not be made. Try again.";
         go.disabled = false;
       });
     });
-    d.append(pool, modLabel, el("br"), accuracyLabel, " ", datalinkLabel, el("br"), helpers, addHelper, " ", helperNote, el("br"), passiveLabel, el("br"), el("br"), go, close, out, pushSlot);
+    d.append(pool, modLabel, el("br"), accuracyLabel, " ", datalinkLabel, el("br"), helpers, addHelper, " ", helperNote, el("br"), gearLabel, " ", reliability, el("br"), passiveLabel, el("br"), el("br"), go, close, out, pushSlot);
     document.body.appendChild(d);
     d.showModal();
   }
   function showRollLog() {
     var d = rollDialog("ts-roll-log", "Roll log");
+    var note = el("div", null, { id: "ts-roll-log-note", role: "status" });
     var body = el("div", "Loading...", { id: "ts-roll-log-body" });
     var refresh = el("button", "Refresh", { type: "button", id: "ts-roll-log-refresh" });
     var close = el("button", "Close", { type: "button" });
@@ -636,7 +667,7 @@ export const HOST_SCRIPT = `<script>
           if (canPush(entry)) {
             li.appendChild(document.createTextNode(" "));
             li.appendChild(pushButton(entry, function (pushed, message) {
-              if (!pushed) { li.appendChild(document.createTextNode(" (" + message + ")")); return; }
+              note.textContent = pushed ? "" : message;
               load();
             }));
           }
@@ -646,7 +677,7 @@ export const HOST_SCRIPT = `<script>
       }, function () { body.textContent = "Could not load the roll log. Try again."; });
     }
     refresh.addEventListener("click", load);
-    d.append(body, refresh, close);
+    d.append(note, body, refresh, close);
     document.body.appendChild(d);
     d.showModal();
     load();

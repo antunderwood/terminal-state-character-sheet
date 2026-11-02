@@ -1,11 +1,10 @@
 // Rolls and the Campaign roll log (spec #20, ticket #25). index.ts has identified the caller;
 // every query is scoped to that caller's Campaign. Responses never carry sheet data: only the
 // roller's name, the label, the request and the result.
-import { DIE_SIZES, MAX_HELPERS, cryptoRandom, push, pushRefusal, roll, type Attribute, type DieSize, type Random, type RollRequest, type RollResult } from "./roll";
+import { DIE_SIZES, MAX_HELPERS, MAX_STEPS, cryptoRandom, push, pushRefusal, roll, type Attribute, type DieSize, type Random, type RollRequest, type RollResult } from "./roll";
 
 const MAX_BODY_CHARS = 4096;
 const MAX_LABEL_CHARS = 100;
-const MAX_STEPS = 6;
 const LOG_LIMIT = 50;
 const ATTRIBUTES: readonly Attribute[] = ["body", "flex", "tech", "cool"];
 
@@ -96,9 +95,16 @@ async function listRolls(env: Env, caller: RollCaller): Promise<Response> {
   )
     .bind(caller.campaignId, LOG_LIMIT)
     .all<{ id: string; roller: string; label: string; request: string; result: string; createdAt: number }>();
-  return Response.json({
-    rolls: results.map((r) => ({ ...r, request: JSON.parse(r.request), result: JSON.parse(r.result) })),
-  });
+  // A row that does not parse is skipped, so one bad row cannot break the log.
+  const rolls = [];
+  for (const r of results) {
+    try {
+      rolls.push({ ...r, request: JSON.parse(r.request), result: JSON.parse(r.result) });
+    } catch {
+      continue;
+    }
+  }
+  return Response.json({ rolls });
 }
 
 // POST /api/rolls/:id/push: the roll's own Edit link or a GM link of the Campaign. The outcome is
@@ -114,8 +120,20 @@ export async function handlePush(request: Request, env: Env, caller: RollCaller,
     .first<{ id: string; characterId: string | null; roller: string; label: string; request: string; result: string; createdAt: number }>();
   if (!row) return error(404, "Not found");
   if (caller.kind === "edit" && row.characterId !== caller.characterId) return error(403, "This link can only push its own character's rolls");
-  const rollRequest = JSON.parse(row.request) as RollRequest;
-  const result = JSON.parse(row.result) as RollResult;
+  if (row.characterId !== null) {
+    const alive = await env.DB.prepare("SELECT 1 AS ok FROM character WHERE id = ? AND campaign_id = ? AND deleted_at IS NULL")
+      .bind(row.characterId, caller.campaignId)
+      .first();
+    if (!alive) return error(404, "Not found");
+  }
+  let rollRequest: RollRequest;
+  let result: RollResult;
+  try {
+    rollRequest = JSON.parse(row.request) as RollRequest;
+    result = JSON.parse(row.result) as RollResult;
+  } catch {
+    return error(409, "This roll cannot be pushed");
+  }
   const refusal = pushRefusal(rollRequest, result);
   if (refusal) return error(409, refusal);
   const pushed: RollResult = { ...result, push: push(rollRequest, result, source) };

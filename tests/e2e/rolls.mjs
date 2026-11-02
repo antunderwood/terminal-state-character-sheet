@@ -32,12 +32,27 @@ o.logText=dlg('ts-roll-log').textContent;o.logHtml=dlg('ts-roll-log').innerHTML;
   check("the panel names the skill", page.title === "Roll MELEE", page);
   check("the dice are the Wounded attribute (D8) and the skill (D10)", page.pool === "Dice: D8 + D10", page);
   check("the roll shows each die and the successes", /Vex/.test(page.result) && /D10=\d+ D8=\d+/.test(page.result) && /success/.test(page.result), page);
-  check("a Push button is offered and the outcome is shown as text", page.pushOffered && /Pushed: D10=\d+ D8=\d+/.test(page.pushed) && /ill effect|Condition|fumble|surplus/.test(page.pushed), page);
+  check("a Push button is offered and the outcome is shown as text", page.pushOffered && /Pushed: D10: \d+ -> \d+, D8: \d+ -> \d+/.test(page.pushed) && /ill effect|Condition|fumble|surplus/.test(page.pushed), page);
   check("the Push button goes once the roll is pushed", page.pushGone, page);
   check("the log lists the roll as text", /MELEE/.test(page.logText) && /<b>Vex<\/b>/.test(page.logText) && !/<b>Vex/.test(page.logHtml), page);
 
   const logged = await api("GET", "/api/rolls", gm);
   check("the roll is in the Campaign log with the dice the sheet sent", logged.body.rolls.length >= 1 && JSON.stringify(logged.body.rolls[0].request.dice) === "[8,10]" && logged.body.rolls.some((r) => r.result.push) && logged.body.rolls[0].request.attribute === "body", logged.body);
+
+  // An empty skill value is untrained: no skill die, never an invented D6. Gear and reliability are sent.
+  const untrained = await dump("#edit=" + vex.edit, PRE + `
+await w(1500);
+const sel=document.querySelector('select[data-k="melee"]');sel.selectedIndex=-1;
+document.querySelector('[data-roll="melee"]').click();await w(300);
+o.pool=dlg('ts-roll-dialog').querySelector('p').textContent;
+dlg('ts-roll-gear').click();dlg('ts-roll-reliability').value='8';
+dlg('ts-roll-go').click();await w(1000);
+o.result=dlg('ts-roll-result').textContent;
+`);
+  check("an empty skill sends no skill die", untrained.pool === "Dice: D8", untrained);
+  const untrainedLog = (await api("GET", "/api/rolls", gm)).body.rolls[0];
+  check("the dice sent are the attribute only", JSON.stringify(untrainedLog.request.dice) === "[8]", untrainedLog);
+  check("gear and the reliability die reach the Worker", untrainedLog.request.gear === true && untrainedLog.request.reliabilityDie === 8, untrainedLog);
 
   const helped = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);

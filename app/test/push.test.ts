@@ -135,6 +135,41 @@ describe("pushing a roll", () => {
     expect(body.result.push).toMatchObject({ fumble: false, jam: true, reliability: null }); // success: no reliability roll
   });
 
+  it("a 1 on a kept accuracy die is not a fumble, a jam or an ill effect for the roller", async () => {
+    const { gm } = await newCampaign();
+    fixed([3, 8], [1, 8]); // base fails; accuracy shows 1
+    const r = await rollAs(gm, { label: "x", dice: [8], modifier: 0, attribute: "body", accuracyDie: 8, gear: true });
+    expect(r.result.dice.map((d) => d.value)).toEqual([3, 1]);
+    fixed([7, 8]);
+    const { status, body } = await pushAs(gm, r.id);
+    expect(status).toBe(200);
+    expect(body.result.push).toMatchObject({ success: true, anyOne: false, noIllEffect: true, fumble: false, jam: false });
+  });
+
+  it("a deleted character's roll cannot be pushed", async () => {
+    const { gm } = await newCampaign();
+    const c = await newCharacter(gm, "Vex");
+    fixed([3, 8]);
+    const r = await rollAs(c.edit, { label: "x", dice: [8], modifier: 0 });
+    await api("DELETE", `/api/roster/characters/${c.id}`, gm);
+    expect((await pushAs(gm, r.id)).status).toBe(404);
+  });
+
+  it("a malformed stored row cannot break the log or the push", async () => {
+    const { gm } = await newCampaign();
+    fixed([3, 8]);
+    const good = await rollAs(gm, { label: "ok", dice: [8], modifier: 0 });
+    const campaign = (await env.DB.prepare("SELECT campaign_id AS c FROM roll WHERE id = ?").bind(good.id).first<{ c: string }>())!.c;
+    await env.DB.prepare("INSERT INTO roll (id, campaign_id, character_id, roller, label, request, result, created_at) VALUES ('bad', ?, NULL, 'GM', 'bad', '{oops', 'nope', ?)")
+      .bind(campaign, Date.now() + 1000)
+      .run();
+    const listed = await api("GET", "/api/rolls", gm);
+    expect(listed.status).toBe(200);
+    const rolls = ((await listed.json()) as { rolls: { id: string }[] }).rolls;
+    expect(rolls.map((r) => r.id)).toEqual([good.id]);
+    expect((await pushAs(gm, "bad")).status).toBe(409);
+  });
+
   it("a failed push with gear rolls the reliability die and a 1 drops it one step", async () => {
     const { gm } = await newCampaign();
     fixed([3, 8], [4, 8]);

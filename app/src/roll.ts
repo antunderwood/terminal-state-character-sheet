@@ -9,6 +9,7 @@
 export type DieSize = 6 | 8 | 10 | 12;
 export type DieKind = "base" | "accuracy" | "datalink" | "helper";
 export const MAX_HELPERS = 3;
+export const MAX_STEPS = 6; // the largest step modifier either way
 export type Random = () => number; // a float in [0, 1)
 
 export const DIE_SIZES: readonly DieSize[] = [6, 8, 10, 12];
@@ -143,7 +144,8 @@ export function push(request: RollRequest, result: RollResult, random: Random): 
   const after = before.map((d) => (d.kind === "base" ? { ...d, value: 1 + Math.floor(random() * d.size) } : d));
   const successes = countSuccesses(after, result.zeroDice);
   const success = successes > 0;
-  const anyOne = after.some((d) => d.value === 1);
+  // Only base dice count: a 1 on an accuracy, datalink or helper die is not a mishap for the roller.
+  const anyOne = after.some((d) => d.kind === "base" && d.value === 1);
   const gear = request.gear === true;
   let reliability: PushRecord["reliability"] = null;
   if (!success && gear && request.reliabilityDie) {
