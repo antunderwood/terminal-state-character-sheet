@@ -46,7 +46,7 @@ export const HOST_SCRIPT = `<script>
   status.setAttribute("role", "status");
   status.style.cssText = "position:fixed;right:8px;bottom:8px;z-index:30;border:0;font:12px sans-serif;padding:2px 8px;background:#161026;color:#F0F0F7;border-radius:10px;opacity:.85;cursor:default";
   var noPrint = document.createElement("style");
-  noPrint.textContent = "@media print{#ts-host-status,#ts-party-btn,#ts-party-dialog,#ts-host-dialog,#ts-host-conflict,#ts-host-problem{display:none!important}}#ts-host-conflict,#ts-host-problem{position:fixed;left:8px;right:8px;bottom:36px;z-index:40;max-width:40rem;margin:0 auto;font:14px sans-serif;background:#F0F0F7;color:#161026;border:2px solid #BA335C;border-radius:8px;padding:12px 16px}#ts-host-conflict p,#ts-host-problem p{margin:0 0 8px}#ts-host-conflict button,#ts-host-problem button{margin-right:8px}#ts-host-dialog{max-width:32rem;font:14px sans-serif;border:2px solid #161026;border-radius:8px;padding:16px}#ts-host-dialog input{width:100%;box-sizing:border-box;font:12px monospace;margin:8px 0}#ts-host-dialog button{margin-right:8px}";
+  noPrint.textContent = "@media print{#ts-host-status,#ts-mode,#ts-party-btn,#ts-party-dialog,#ts-host-dialog,#ts-host-conflict,#ts-host-problem{display:none!important}}#ts-host-conflict,#ts-host-problem{position:fixed;left:8px;right:8px;bottom:36px;z-index:40;max-width:40rem;margin:0 auto;font:14px sans-serif;background:#F0F0F7;color:#161026;border:2px solid #BA335C;border-radius:8px;padding:12px 16px}#ts-host-conflict p,#ts-host-problem p{margin:0 0 8px}#ts-host-conflict button,#ts-host-problem button{margin-right:8px}#ts-host-dialog{max-width:32rem;font:14px sans-serif;border:2px solid #161026;border-radius:8px;padding:16px}#ts-host-dialog input{width:100%;box-sizing:border-box;font:12px monospace;margin:8px 0}#ts-host-dialog button{margin-right:8px}";
   document.head.appendChild(noPrint);
   document.body.appendChild(status);
 
@@ -207,12 +207,14 @@ export const HOST_SCRIPT = `<script>
     loadedPath = characterPath;
     stopListening = TSSheet.onChange(scheduleSave);
     setStatus("Saved", "saved");
+    enterMode("play"); // an existing character opens locked, unless this browser remembers a choice
   }
   // Leaves the character on the sheet: no more autosave, nothing marked loaded, sheet cleared.
   function stopEditing() {
     if (stopListening) { stopListening(); stopListening = null; }
     clearTimeout(timer); timer = null;
     loadedPath = null;
+    leaveMode();
     TSSheet.apply({});
   }
   // A message that stays on screen until dismissed, for problems the badge is too small for.
@@ -373,6 +375,7 @@ export const HOST_SCRIPT = `<script>
         loadedPath = characterPath;
         stopListening = TSSheet.onChange(scheduleSave);
         setStatus("Saved", "saved");
+        enterMode("edit"); // a new character opens unlocked
         if (sheet) return; // imported: the sheet is already built
         // The builder asks to confirm clearing the sheet; this sheet is brand new, so accept.
         var realConfirm = window.confirm;
@@ -431,6 +434,81 @@ export const HOST_SCRIPT = `<script>
     b.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:30;border:0;font:12px sans-serif;padding:2px 8px;background:#161026;color:#F0F0F7;border-radius:10px;opacity:.85;cursor:pointer";
     b.addEventListener("click", showParty);
     document.body.appendChild(b);
+  }
+
+  // ---- Edit and Play modes (Edit links and the GM's opened character) ----
+  // In Play mode the sheet's text, number, select and dice fields (everything with data-k that is
+  // not a tick box or toggle, which carries the class tg) are locked from here; the standalone sheet
+  // knows nothing of this. Inputs become read-only (aria-readonly), selects disabled. Tick boxes stay
+  // clickable and still autosave. The lock marks what it touched (data-ts-lock) so Edit mode undoes
+  // exactly that, and a MutationObserver re-applies it when the sheet re-renders fields.
+  var MODE_KEY = "ts-host-mode";
+  var mode = "edit";
+  var modeOn = false;
+  var modeBox = null;
+  var lockQueued = false;
+  function rememberedMode() {
+    try {
+      var v = localStorage.getItem(MODE_KEY);
+      return v === "edit" || v === "play" ? v : null;
+    } catch (e) { return null; }
+  }
+  function applyLock() {
+    var play = modeOn && mode === "play";
+    document.querySelectorAll("[data-k]:not(.tg)").forEach(function (f) {
+      var locked = f.hasAttribute("data-ts-lock");
+      if (play && !locked) {
+        if (f.tagName === "SELECT") { f.disabled = true; f.setAttribute("aria-disabled", "true"); }
+        else if (f.readOnly) return; // already read-only (derived values): leave it as the sheet has it
+        else { f.readOnly = true; f.setAttribute("aria-readonly", "true"); }
+        f.setAttribute("data-ts-lock", "1");
+      } else if (!play && locked) {
+        if (f.tagName === "SELECT") { f.disabled = false; f.removeAttribute("aria-disabled"); }
+        else { f.readOnly = false; f.removeAttribute("aria-readonly"); }
+        f.removeAttribute("data-ts-lock");
+      }
+    });
+  }
+  function setMode(next, remember) {
+    mode = next;
+    if (remember) { try { localStorage.setItem(MODE_KEY, next); } catch (e) { /* storage unavailable: the choice just is not remembered */ } }
+    if (modeBox) modeBox.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === next)); b.style.background = b.dataset.mode === next ? "#E2643A" : "#161026"; });
+    applyLock();
+  }
+  function ensureToggle() {
+    if (modeBox) { modeBox.style.display = ""; return; }
+    modeBox = el("div", null, { id: "ts-mode", role: "group", "aria-label": "Sheet mode" });
+    modeBox.style.cssText = "position:fixed;right:8px;bottom:32px;z-index:30;display:flex;border-radius:10px;overflow:hidden;font:12px sans-serif;opacity:.9";
+    ["edit", "play"].forEach(function (m) {
+      var b = el("button", m === "edit" ? "Edit" : "Play", { type: "button", id: "ts-mode-" + m, "data-mode": m });
+      b.style.cssText = "border:0;padding:2px 10px;color:#F0F0F7;cursor:pointer;font:inherit";
+      b.addEventListener("click", function () { setMode(m, true); });
+      modeBox.appendChild(b);
+    });
+    document.body.appendChild(modeBox);
+    // Fields appear again when the sheet re-renders: lock them too. Only the tree is watched,
+    // never attributes, so locking does not trigger itself.
+    new MutationObserver(function () {
+      if (lockQueued || !modeOn || mode !== "play") return;
+      lockQueued = true;
+      Promise.resolve().then(function () { lockQueued = false; applyLock(); });
+    }).observe(document.body, { childList: true, subtree: true });
+    // The builder and loading a file write into the sheet, so they open Edit mode first (not remembered).
+    ["bb", "imp"].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b) b.addEventListener("click", function () { if (modeOn) setMode("edit", false); }, true);
+    });
+  }
+  // defaultMode is used unless this browser remembers a choice.
+  function enterMode(defaultMode) {
+    modeOn = true;
+    ensureToggle();
+    setMode(rememberedMode() || defaultMode, false);
+  }
+  function leaveMode() {
+    modeOn = false;
+    if (modeBox) modeBox.style.display = "none";
+    applyLock();
   }
 
   // ---- Dice roller (Edit and GM links) ----

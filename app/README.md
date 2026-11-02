@@ -4,6 +4,10 @@ A Cloudflare Worker with a D1 database. It serves `../terminal-state-character-s
 
 Served at https://terminal-state.flying-ant.uk (custom domain route in `wrangler.jsonc`).
 
+## Edit and Play modes
+
+The host script adds an Edit | Play toggle to the sheet for Edit links and the GM's opened character. Play locks every `data-k` field that is not a tick box or toggle (the `tg` class): inputs become read-only with `aria-readonly`, selects disabled with `aria-disabled`. A MutationObserver re-applies the lock if the sheet re-renders fields, and values the sheet sets by script (builder, auto-fill, `TSSheet.apply`) still go through. The choice is kept in local storage under `ts-host-mode` only. The standalone sheet is unchanged.
+
 ## Local development
 
 Requires Node.js 20 or later. No Cloudflare login is needed for any of this.
@@ -106,6 +110,8 @@ In the browser the host script exposes `window.TSHost` (`link`, `api(path, init)
 Export: the sheet's own Save to file button works unchanged in the app (it downloads the sheet state, which is exactly what the app stores, with no revision, id or link), for Edit link and GM-opened characters alike. Its Load from file also works and autosaves. The Roster Export button downloads the same file for any character. `tests/sheet/files.js` checks in headless Chrome that exported files, with or without `_v`, load in the sheet.
 
 ## Browser checks
+
+`node tests/e2e/modes.mjs` checks the Edit and Play modes: the toggle (absent without a character, hidden in print), locked and announced fields in Play, tick boxes still saving, Edit unlocking, new characters and the builder in Edit, existing ones and the GM's opened character in Play, the remembered choice (local storage only, safe if storage fails), and the builder and Load from file switching to Edit.
 
 `node tests/e2e/rolls.mjs` checks the dice roller: a Roll button on each attribute and skill, the panel's dice (attribute stepped down for a Condition), a roll, a push with its outcome as text, the Roll log as text, adding helpers (a fourth is refused), a passive roll, the GM's free roll, no roller on a Join link, and the GM dashboard's Clear roll log button.
 

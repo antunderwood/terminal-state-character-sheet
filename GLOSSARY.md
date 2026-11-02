@@ -37,6 +37,12 @@ The secret link that lets its holder run a Campaign and edit all its characters.
 **Join link**:
 The campaign link that lets a Player create their own character and receive its Edit link.
 
+**Edit mode**:
+The app's sheet mode in which every field is editable, as the standalone sheet always is. A new character and the builder open in it. The mode is shown and switched by an Edit | Play toggle that the app adds, never printed and absent from the standalone sheet. Saved character data does not record it.
+
+**Play mode**:
+The app's sheet mode in which the text, number, select and dice fields are locked (read-only, or disabled for selects, and announced as such) so a stray click cannot change the character. Tick boxes and toggles stay clickable and still autosave: the Health, Resolve and Firewall tracks (Crits/Damage, Trauma/Stress, Glitches/Breach), Style, the four Conditions (Wounded, Fatigued, Confused, Unnerved), Credit checks, Radiation, Dependency / tolerance and Overdose, the Hazards, Wrecked? (drone and vehicle), Broken? and the reliability track (weapons), On the NOR, and the Contacts and Rivals tick boxes. An existing character opens in it (from an Edit link or the GM dashboard). The choice is remembered per browser in local storage, never on the server; opening the builder or loading a file switches to Edit mode first.
+
 **Roster**:
 The GM's list of a Campaign's characters with a summary row each.
 
