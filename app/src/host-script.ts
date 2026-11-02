@@ -375,7 +375,7 @@ export const HOST_SCRIPT = `<script>
         loadedPath = characterPath;
         stopListening = TSSheet.onChange(scheduleSave);
         setStatus("Saved", "saved");
-        enterMode("edit"); // a new character opens unlocked
+        enterMode("edit", true); // a new character opens unlocked, whatever this browser remembers
         if (sheet) return; // imported: the sheet is already built
         // The builder asks to confirm clearing the sheet; this sheet is brand new, so accept.
         var realConfirm = window.confirm;
@@ -458,8 +458,9 @@ export const HOST_SCRIPT = `<script>
     document.querySelectorAll("[data-k]:not(.tg)").forEach(function (f) {
       var locked = f.hasAttribute("data-ts-lock");
       if (play && !locked) {
-        if (f.tagName === "SELECT") { f.disabled = true; f.setAttribute("aria-disabled", "true"); }
-        else if (f.readOnly) return; // already read-only (derived values): leave it as the sheet has it
+        // Already read-only or disabled (derived values, the sheet's own choice): not ours, so never marked or undone.
+        if (f.tagName === "SELECT") { if (f.disabled) return; f.disabled = true; f.setAttribute("aria-disabled", "true"); }
+        else if (f.readOnly) return;
         else { f.readOnly = true; f.setAttribute("aria-readonly", "true"); }
         f.setAttribute("data-ts-lock", "1");
       } else if (!play && locked) {
@@ -489,13 +490,15 @@ export const HOST_SCRIPT = `<script>
   }
   function applyTargets() {
     var on = rollerOn && modeOn && mode === "play";
+    var wanted = on ? rollTargets() : [];
+    // Drop marks from rows that are no longer targets or whose key or label changed; re-mark the rest.
     document.querySelectorAll("[data-ts-roll]").forEach(function (r) {
-      if (on) return;
+      var keep = wanted.some(function (t) { return t.row === r && t.key === r.getAttribute("data-ts-roll") && ("Roll " + t.label) === r.getAttribute("aria-label"); });
+      if (keep) return;
       ["data-ts-roll", "tabindex", "role", "aria-label"].forEach(function (a) { r.removeAttribute(a); });
       r.classList.remove("ts-target");
     });
-    if (!on) return;
-    rollTargets().forEach(function (t) {
+    wanted.forEach(function (t) {
       if (t.row.hasAttribute("data-ts-roll")) return;
       t.row.setAttribute("data-ts-roll", t.key);
       t.row.setAttribute("tabindex", "0");
@@ -503,6 +506,19 @@ export const HOST_SCRIPT = `<script>
       t.row.setAttribute("aria-label", "Roll " + t.label);
       t.row.classList.add("ts-target");
     });
+    // One tab stop per target: the locked fields inside leave the tab order (restored when not a target).
+    document.querySelectorAll("[data-ts-tab]").forEach(function (f) {
+      if (f.closest("[data-ts-roll]")) return;
+      f.removeAttribute("tabindex"); f.removeAttribute("data-ts-tab");
+    });
+    document.querySelectorAll("[data-ts-roll] [data-k]:not(.tg)").forEach(function (f) {
+      if (f.hasAttribute("data-ts-tab")) return;
+      f.setAttribute("tabindex", "-1"); f.setAttribute("data-ts-tab", "1");
+    });
+  }
+  function closeRollPanel() {
+    var d = document.getElementById("ts-roll-dialog");
+    if (d) { if (d.open) d.close(); d.remove(); }
   }
   function openTarget(row) {
     var key = row.getAttribute("data-ts-roll");
@@ -518,12 +534,14 @@ export const HOST_SCRIPT = `<script>
     if (row && !e.target.closest(".tg")) openTarget(row);
   }, true);
   document.addEventListener("keydown", function (e) {
-    if ((e.key === "Enter" || e.key === " ") && e.target.hasAttribute && e.target.hasAttribute("data-ts-roll")) {
+    var row = e.target.closest && e.target.closest("[data-ts-roll]");
+    if ((e.key === "Enter" || e.key === " ") && row && !e.target.closest(".tg")) {
       e.preventDefault();
-      openTarget(e.target);
+      openTarget(row);
     }
   }, true);
   function setMode(next, remember) {
+    if (next !== mode) closeRollPanel();
     mode = next;
     if (remember) { try { localStorage.setItem(MODE_KEY, next); } catch (e) { /* storage unavailable: the choice just is not remembered */ } }
     if (modeBox) modeBox.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === next)); b.style.background = b.dataset.mode === next ? "#E2643A" : "#161026"; });
@@ -540,27 +558,54 @@ export const HOST_SCRIPT = `<script>
       modeBox.appendChild(b);
     });
     document.body.appendChild(modeBox);
-    // Fields appear again when the sheet re-renders: lock them too. Only the tree is watched,
-    // never attributes, so locking does not trigger itself.
-    new MutationObserver(function () {
+  }
+  // Fields appear again when the sheet re-renders: lock them too. Only the sheet's pages are watched
+  // (not the body), the tree and never attributes, so locking does not trigger itself.
+  var observer = null;
+  function watchSheet() {
+    var page = document.querySelector(".page");
+    if (observer || !page) return;
+    observer = new MutationObserver(function () {
       if (lockQueued || !modeOn || mode !== "play") return;
       lockQueued = true;
       Promise.resolve().then(function () { lockQueued = false; applyLock(); });
-    }).observe(document.body, { childList: true, subtree: true });
-    // The builder and loading a file write into the sheet, so they open Edit mode first (not remembered).
-    ["bb", "imp"].forEach(function (id) {
-      var b = document.getElementById(id);
-      if (b) b.addEventListener("click", function () { if (modeOn) setMode("edit", false); }, true);
     });
+    observer.observe(page.parentNode, { childList: true, subtree: true });
   }
+  // The builder and loading a file write into the sheet, so they open Edit mode first (not remembered),
+  // once the action goes ahead. One delegated capture listener each, so late or re-rendered buttons work.
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("#bb");
+    if (!b || !modeOn || mode === "edit") return;
+    // The sheet asks to confirm clearing; switch only if that is accepted (or no question is asked).
+    var realConfirm = window.confirm, asked = false;
+    window.confirm = function () {
+      asked = true;
+      var ok = realConfirm.apply(window, arguments);
+      if (ok) setMode("edit", false);
+      return ok;
+    };
+    setTimeout(function () {
+      window.confirm = realConfirm;
+      if (!asked) setMode("edit", false);
+    }, 0);
+  }, true);
+  document.addEventListener("change", function (e) {
+    if (e.target.id === "fi" && e.target.files && e.target.files.length && modeOn) setMode("edit", false);
+  }, true);
   // defaultMode is used unless this browser remembers a choice.
-  function enterMode(defaultMode) {
+  // force: a new character is always opened in defaultMode (the remembered choice is left alone).
+  function enterMode(defaultMode, force) {
+    closeRollPanel();
     modeOn = true;
     ensureToggle();
-    setMode(rememberedMode() || defaultMode, false);
+    watchSheet();
+    setMode((!force && rememberedMode()) || defaultMode, false);
   }
   function leaveMode() {
     modeOn = false;
+    closeRollPanel();
+    if (observer) { observer.disconnect(); observer = null; }
     if (modeBox) modeBox.style.display = "none";
     applyLock();
   }
@@ -816,7 +861,7 @@ export const HOST_SCRIPT = `<script>
   }
   function addRoller() {
     if (document.getElementById("ts-roll-log-btn")) return; // a Join link becomes an Edit link in place
-    document.head.appendChild(el("style", "@media print{#ts-roll-log-btn,#ts-roll-free-btn,#ts-roll-dialog,#ts-roll-log{display:none!important}}.ts-target{cursor:pointer}.ts-target:focus-visible{outline:3px solid #E2643A;outline-offset:2px;border-radius:4px}.ts-target input,.ts-target select{pointer-events:none}"));
+    document.head.appendChild(el("style", "@media print{#ts-roll-log-btn,#ts-roll-free-btn,#ts-roll-dialog,#ts-roll-log{display:none!important}}.ts-target{cursor:pointer}.ts-target:focus-visible{outline:3px solid #E2643A;outline-offset:2px;border-radius:4px}.ts-target input:not(.tg):not([type=checkbox]):not([type=button]),.ts-target select{pointer-events:none}"));
     rollerOn = true;
     applyTargets();
     var log = el("button", "Roll log", { type: "button", id: "ts-roll-log-btn" });

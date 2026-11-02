@@ -124,6 +124,34 @@ o.logBtn=!!dlg('ts-roll-log-btn');
   check("in Edit mode there are no targets, no pointer and no panel", targets.editMarks === 0 && targets.editPointer !== "pointer" && targets.editPanel === null, targets);
   check("switching back to Play restores the targets", targets.backCount === 16 && targets.logBtn, targets);
 
+  // Review fixes: Condition toggle usable in Play, one tab stop per target, Enter on a child, stale panel closed.
+  const review = await dump("#edit=" + vex.edit, PRE + `
+await w(1500);
+const t=document.querySelector('[data-k="bodyc"]');
+const dlgOpen=()=>{const d=dlg('ts-roll-dialog');return !!(d&&d.open)};
+o.toggleEvents=getComputedStyle(t).pointerEvents!=='none';
+const before=t.classList.contains('on');
+t.click();await w(1800);
+o.toggled=t.classList.contains('on')!==before;o.panelAfterToggle=dlgOpen();o.badge=document.getElementById('ts-host-status').textContent;
+o.tabs=[...document.querySelectorAll('.ts-target input,.ts-target select')].filter(f=>!f.classList.contains('tg')).every(f=>f.tabIndex===-1);
+const inp=document.querySelector('[data-k="meleen"]');
+inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));await w(300);
+o.childEnter=dlgOpen()?dlg('ts-roll-dialog').querySelector('h2').textContent:null;
+o.openBefore=dlgOpen();
+document.getElementById('ts-mode-edit').click();await w(200);
+o.closedOnEdit=o.openBefore&&!dlgOpen();
+o.tabsBack=document.querySelectorAll('[data-ts-tab]').length>0||document.querySelector('[data-k="meleen"]').getAttribute('tabindex')==='-1';
+document.getElementById('ts-mode-play').click();await w(200);
+document.querySelector('[data-k="shoot"]').closest('.sk').click();await w(300);
+o.reopened=dlgOpen();
+`);
+  check("the Condition toggle works in Play without opening the panel, and saves", review.toggleEvents && review.toggled && review.panelAfterToggle === false && review.badge === "Saved", review);
+  const toggled = await api("GET", "/api/character", vex.edit);
+  check("the Condition tick was stored", typeof toggled.body.sheet.bodyc === "boolean", toggled.body.sheet.bodyc);
+  check("locked fields inside targets leave the tab order, and it is restored in Edit", review.tabs && review.tabsBack === false, review);
+  check("Enter on a focused field inside a target rolls", review.childEnter === "Roll MELEE", review);
+  check("switching mode closes an open roll panel", review.closedOnEdit && review.reopened, review);
+
   const joinPage = await dump("#join=" + join, PRE + `
 await w(1500);
 o.buttons=document.querySelectorAll('[data-ts-roll]').length;o.log=!!dlg('ts-roll-log-btn');
