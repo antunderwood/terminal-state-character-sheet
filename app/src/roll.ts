@@ -47,8 +47,9 @@ export interface RollResult {
 }
 
 // One Step up: the higher die first until it is a D12, then the other. Surplus when both are D12
-// (or there is no die left to raise).
+// (or the pool has one D12 and nothing else). A step up from no dice at all makes a D6.
 function stepUp(dice: DieSize[]): { dice: DieSize[]; surplus: boolean } {
+  if (dice.length === 0) return { dice: [6], surplus: false };
   const next = [...dice].sort((a, b) => b - a);
   const i = next.findIndex((d) => d < 12);
   if (i === -1) return { dice: next, surplus: true };

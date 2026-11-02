@@ -156,6 +156,14 @@ describe("stepping", () => {
     expect(sizes(await stepped([10, 6], -2))).toEqual([8]);
   });
 
+  it("a step up from no dice makes a D6, then steps it up, with no free Style", async () => {
+    const one = await stepped([], 1);
+    expect(sizes(one)).toEqual([6]);
+    expect(one.result).toMatchObject({ zeroDice: false, style: 0 });
+    expect(sizes(await stepped([], 2))).toEqual([8]);
+    expect(sizes(await stepped([6], -1))).toEqual([6, 6]);
+  });
+
   it("zero dice roll 2D6 and the result says so", async () => {
     for (const r of [await stepped([6], -1), await stepped([], 0), await stepped([8, 6], -3)]) {
       expect(sizes(r)).toEqual([6, 6]);
