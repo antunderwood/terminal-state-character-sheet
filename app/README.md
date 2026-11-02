@@ -111,7 +111,7 @@ Export: the sheet's own Save to file button works unchanged in the app (it downl
 
 ## Browser checks
 
-`node tests/e2e/modes.mjs` checks the Edit and Play modes: the toggle (absent without a character, hidden in print), locked and announced fields in Play, tick boxes still saving, Edit unlocking, new characters and the builder in Edit, existing ones and the GM's opened character in Play, the remembered choice (local storage only, safe if storage fails), and the builder and Load from file switching to Edit.
+`node tests/e2e/modes.mjs` checks the Edit and Play modes: the toggle (absent without a character, hidden in print), locked and announced fields in Play, tick boxes still saving, Edit unlocking, new characters and the builder in Edit, existing ones and the GM's opened character in Play, nothing remembered between characters, the bar buttons that could wipe a sheet hidden in Play, and the builder and Load from file switching to Edit.
 
 `node tests/e2e/rolls.mjs` checks the dice roller: no Roll buttons, Play-mode click and keyboard roll targets on the 4 attributes and 12 skills (not Drive), no panel in Edit, the panel's dice (attribute stepped down for a Condition), a roll, a push with its outcome as text, the Roll log as text, adding helpers (a fourth is refused), a passive roll, the GM's free roll, no roller on a Join link, and the GM dashboard's Clear roll log button.
 

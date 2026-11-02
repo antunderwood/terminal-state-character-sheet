@@ -51,36 +51,24 @@ o.rollButtons=document.querySelectorAll('.ts-roll-btn').length;
   const edit = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
 document.getElementById('ts-mode-edit').click();await w(200);
-o.pressed=pressed();o.free=free();o.remembered=localStorage.getItem('ts-host-mode');
+o.pressed=pressed();o.free=free();o.bar=['ns','ra','clr'].map(i=>getComputedStyle(document.getElementById(i)).display);
 nm().value='Vex Edited';nm().dispatchEvent(new Event('input',{bubbles:true}));await w(2000);
 o.sent=JSON.stringify(window.__sent);
 document.getElementById('ts-mode-play').click();await w(200);
-o.back=locks();o.rememberedPlay=localStorage.getItem('ts-host-mode');
+o.back=locks();o.barPlay=['ns','ra','clr'].map(i=>getComputedStyle(document.getElementById(i)).display);o.stored=localStorage.getItem('ts-host-mode');
 `, { head: "window.__sent=[];var f=window.fetch;window.fetch=function(u,i){window.__sent.push([String(u),i&&i.body,i&&i.headers]);return f.apply(this,arguments)};" });
   check("Edit unlocks every field and Play locks them again", edit.pressed === "Edit" && edit.free.inputs && edit.free.selects && edit.back.inputs && edit.back.selects, edit);
-  check("the choice is stored in local storage", edit.remembered === "edit" && edit.rememberedPlay === "play", edit);
+  check("Clear sheet, New session and Re-run auto-fill show in Edit and are hidden in Play", edit.bar.every((d) => d !== "none") && edit.barPlay.every((d) => d === "none"), edit);
+  check("nothing is stored in local storage", edit.stored === null, edit);
   check("the mode is never sent to the server", !/ts-host-mode|"mode"/.test(edit.sent), edit.sent);
   const after = await api("GET", "/api/character", vex.edit);
   check("edits made in Edit mode autosave", after.body.sheet.name === "Vex Edited", after.body.sheet);
 
-  // Remembered choice overrides the default, survives a reload, and falls back if storage fails.
-  const remembered = await dump("#edit=" + vex.edit, PRE + "await w(1500);o.pressed=pressed();o.free=free();", { head: "localStorage.setItem('ts-host-mode','edit')" });
-  check("a remembered Edit choice overrides the Play default", remembered.pressed === "Edit" && remembered.free.inputs && remembered.free.selects, remembered);
-  const reload = await dump("#edit=" + vex.edit, PRE + `
-if(self!==top)return;
-await w(1500);
-document.getElementById('ts-mode-edit').click();
-const fr=document.createElement('iframe');fr.src=location.href;document.body.appendChild(fr);await w(3000);
-const d=fr.contentDocument;o.framePressed=d.querySelector('#ts-mode [aria-pressed="true"]').textContent;
-`);
-  check("the remembered choice survives a reload", reload.framePressed === "Edit", reload);
-  const broken = await dump("#edit=" + vex.edit, PRE + `
-await w(1500);o.start=pressed();o.lockedAtStart=locks();
-document.getElementById('ts-mode-edit').click();await w(200);o.after=pressed();o.free=free();
-`, { head: "Storage.prototype.getItem=function(){throw new Error('blocked')};Storage.prototype.setItem=function(){throw new Error('blocked')};" });
-  check("if storage fails the default applies and the toggle still works", broken.start === "Play" && broken.lockedAtStart.inputs && broken.after === "Edit" && broken.free.inputs && broken.free.selects, broken);
+  // Nothing is remembered: an existing character always opens in Play, whatever an earlier visit chose.
+  const again = await dump("#edit=" + vex.edit, PRE + "await w(1500);o.pressed=pressed();o.locked=locks();o.bar=['ns','ra','clr'].map(i=>getComputedStyle(document.getElementById(i)).display);", { head: "localStorage.setItem('ts-host-mode','edit')" });
+  check("an existing character always opens in Play", again.pressed === "Play" && again.locked.inputs && again.locked.selects && again.bar.every((d) => d === "none"), again);
 
-  // Builder and Load from file switch to Edit first, without changing the remembered choice.
+  // Builder and Load from file switch to Edit first.
   const builder = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);o.start=pressed();
 window.confirm=()=>true;
@@ -105,14 +93,7 @@ o.pressed=pressed();o.free=free();
   check("the Join dialog has no toggle", joined.dialogToggle === false, joined);
   check("a new character opens in Edit mode, unlocked", joined.pressed === "Edit" && joined.free.inputs && joined.free.selects, joined);
 
-  // Review fixes: a remembered Play choice must not lock a new character; the builder only switches if it proceeds.
-  const joinedRemembered = await dump("#join=" + join, PRE + `
-await w(1200);
-document.getElementById('ts-join-build').click();await w(1500);
-document.getElementById('ts-host-dialog').querySelectorAll('button')[1].click();await w(1000);
-o.pressed=pressed();o.free=free();o.remembered=localStorage.getItem('ts-host-mode');
-`, { head: "localStorage.setItem('ts-host-mode','play')" });
-  check("a remembered Play choice does not lock a new character, and stays remembered", joinedRemembered.pressed === "Edit" && joinedRemembered.free.inputs && joinedRemembered.free.selects && joinedRemembered.remembered === "play", joinedRemembered);
+  // Review fixes: the builder only switches to Edit if it proceeds.
   const declined = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
 window.confirm=()=>false;

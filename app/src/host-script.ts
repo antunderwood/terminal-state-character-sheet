@@ -207,7 +207,7 @@ export const HOST_SCRIPT = `<script>
     loadedPath = characterPath;
     stopListening = TSSheet.onChange(scheduleSave);
     setStatus("Saved", "saved");
-    enterMode("play"); // an existing character opens locked, unless this browser remembers a choice
+    enterMode("play"); // an existing character always opens locked
   }
   // Leaves the character on the sheet: no more autosave, nothing marked loaded, sheet cleared.
   function stopEditing() {
@@ -375,7 +375,7 @@ export const HOST_SCRIPT = `<script>
         loadedPath = characterPath;
         stopListening = TSSheet.onChange(scheduleSave);
         setStatus("Saved", "saved");
-        enterMode("edit", true); // a new character opens unlocked, whatever this browser remembers
+        enterMode("edit"); // a new character opens unlocked
         if (sheet) return; // imported: the sheet is already built
         // The builder asks to confirm clearing the sheet; this sheet is brand new, so accept.
         var realConfirm = window.confirm;
@@ -442,19 +442,14 @@ export const HOST_SCRIPT = `<script>
   // knows nothing of this. Inputs become read-only (aria-readonly), selects disabled. Tick boxes stay
   // clickable and still autosave. The lock marks what it touched (data-ts-lock) so Edit mode undoes
   // exactly that, and a MutationObserver re-applies it when the sheet re-renders fields.
-  var MODE_KEY = "ts-host-mode";
   var mode = "edit";
   var modeOn = false;
   var modeBox = null;
   var lockQueued = false;
-  function rememberedMode() {
-    try {
-      var v = localStorage.getItem(MODE_KEY);
-      return v === "edit" || v === "play" ? v : null;
-    } catch (e) { return null; }
-  }
   function applyLock() {
     var play = modeOn && mode === "play";
+    // Clear sheet, New session and Re-run auto-fill could wipe a locked character: only in Edit mode.
+    ["ns", "ra", "clr"].forEach(function (id) { var b = document.getElementById(id); if (b) b.style.display = play ? "none" : ""; });
     document.querySelectorAll("[data-k]:not(.tg)").forEach(function (f) {
       var locked = f.hasAttribute("data-ts-lock");
       if (play && !locked) {
@@ -540,10 +535,9 @@ export const HOST_SCRIPT = `<script>
       openTarget(row);
     }
   }, true);
-  function setMode(next, remember) {
+  function setMode(next) {
     if (next !== mode) closeRollPanel();
     mode = next;
-    if (remember) { try { localStorage.setItem(MODE_KEY, next); } catch (e) { /* storage unavailable: the choice just is not remembered */ } }
     if (modeBox) modeBox.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === next)); b.style.background = b.dataset.mode === next ? "#E2643A" : "#161026"; });
     applyLock();
   }
@@ -554,7 +548,7 @@ export const HOST_SCRIPT = `<script>
     ["edit", "play"].forEach(function (m) {
       var b = el("button", m === "edit" ? "Edit" : "Play", { type: "button", id: "ts-mode-" + m, "data-mode": m });
       b.style.cssText = "border:0;padding:2px 10px;color:#F0F0F7;cursor:pointer;font:inherit";
-      b.addEventListener("click", function () { setMode(m, true); });
+      b.addEventListener("click", function () { setMode(m); });
       modeBox.appendChild(b);
     });
     document.body.appendChild(modeBox);
@@ -582,25 +576,24 @@ export const HOST_SCRIPT = `<script>
     window.confirm = function () {
       asked = true;
       var ok = realConfirm.apply(window, arguments);
-      if (ok) setMode("edit", false);
+      if (ok) setMode("edit");
       return ok;
     };
     setTimeout(function () {
       window.confirm = realConfirm;
-      if (!asked) setMode("edit", false);
+      if (!asked) setMode("edit");
     }, 0);
   }, true);
   document.addEventListener("change", function (e) {
-    if (e.target.id === "fi" && e.target.files && e.target.files.length && modeOn) setMode("edit", false);
+    if (e.target.id === "fi" && e.target.files && e.target.files.length && modeOn) setMode("edit");
   }, true);
-  // defaultMode is used unless this browser remembers a choice.
-  // force: a new character is always opened in defaultMode (the remembered choice is left alone).
-  function enterMode(defaultMode, force) {
+  // Every character opens in the given mode: Edit for a new one, Play for an existing one. Nothing is remembered.
+  function enterMode(startMode) {
     closeRollPanel();
     modeOn = true;
     ensureToggle();
     watchSheet();
-    setMode((!force && rememberedMode()) || defaultMode, false);
+    setMode(startMode);
   }
   function leaveMode() {
     modeOn = false;
