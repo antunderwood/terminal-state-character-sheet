@@ -12,8 +12,8 @@ try {
 
   const page = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
-o.buttons=document.querySelectorAll('.ts-roll-btn').length;
-document.querySelector('[data-roll="melee"]').click();await w(300);
+o.buttons=document.querySelectorAll('.ts-roll-btn').length;o.mode=document.querySelector('#ts-mode [aria-pressed="true"]').textContent;
+document.querySelector('[data-ts-roll="melee"]').click();await w(300);
 o.title=dlg('ts-roll-dialog').querySelector('h2').textContent;
 o.pool=dlg('ts-roll-dialog').querySelector('p').textContent;
 dlg('ts-roll-go').click();await w(1000);
@@ -28,7 +28,7 @@ dlg('ts-roll-dialog').close();await w(200);
 document.getElementById('ts-roll-log-btn').click();await w(1000);
 o.logText=dlg('ts-roll-log').textContent;o.logHtml=dlg('ts-roll-log').innerHTML;
 `);
-  check("skills and attributes each get a Roll button", page.buttons === 16, page);
+  check("there are no Roll buttons and an Edit link opens in Play", page.buttons === 0 && page.mode === "Play", page);
   check("the panel names the skill", page.title === "Roll MELEE", page);
   check("the dice are the Wounded attribute (D8) and the skill (D10)", page.pool === "Dice: D8 + D10", page);
   check("the roll shows each die and the successes", /Vex/.test(page.result) && /D10=\d+ D8=\d+/.test(page.result) && /success/.test(page.result), page);
@@ -43,7 +43,7 @@ o.logText=dlg('ts-roll-log').textContent;o.logHtml=dlg('ts-roll-log').innerHTML;
   const untrained = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
 const sel=document.querySelector('select[data-k="melee"]');sel.selectedIndex=-1;
-document.querySelector('[data-roll="melee"]').click();await w(300);
+document.querySelector('[data-ts-roll="melee"]').click();await w(300);
 o.pool=dlg('ts-roll-dialog').querySelector('p').textContent;
 dlg('ts-roll-gear').click();dlg('ts-roll-reliability').value='8';
 dlg('ts-roll-go').click();await w(1000);
@@ -56,7 +56,7 @@ o.result=dlg('ts-roll-result').textContent;
 
   const helped = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
-document.querySelector('[data-roll="melee"]').click();await w(300);
+document.querySelector('[data-ts-roll="melee"]').click();await w(300);
 const add=dlg('ts-roll-add-helper');
 add.click();add.click();add.click();add.click();
 o.rows=document.querySelectorAll('.ts-roll-helper').length;
@@ -84,9 +84,77 @@ o.result=dlg('ts-roll-result').textContent;
 `);
   check("a free roll needs a label, then rolls as GM", /needs a label/.test(free.needsLabel) && /^GM, Security door: D8=\d+/.test(free.result), free);
 
+  const targets = await dump("#edit=" + vex.edit, PRE + `
+await w(1500);
+const row=k=>document.querySelector('[data-ts-roll="'+k+'"]');
+const title=()=>{const d=dlg('ts-roll-dialog');return d&&d.open?d.querySelector('h2').textContent:null};
+const close=()=>{const d=dlg('ts-roll-dialog');if(d&&d.open)d.close();return w(100)};
+const press=(el,key)=>el.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+o.count=document.querySelectorAll('[data-ts-roll]').length;
+o.attrs=['body','flex','tech','cool'].every(k=>row(k));
+o.skills=['endure','force','melee','agility','shoot','stealth','datamine','fix','heal','observe','persuade','street'].every(k=>row(k));
+o.drive=!document.querySelector('[data-k="mv"]').closest('[data-ts-roll]');
+const r=row('melee');
+o.a11y=r.getAttribute('role')==='button'&&r.tabIndex===0&&getComputedStyle(r).cursor==='pointer'&&r.getAttribute('aria-label')==='Roll MELEE';
+r.focus();o.focusStyle=(r.matches(':focus-visible'),getComputedStyle(r).outlineStyle);
+// A disabled select swallows clicks, so its die is click-through (pointer-events) and the hexagon around it gets the click.
+o.dieThrough=getComputedStyle(document.querySelector('[data-k="melee"]')).pointerEvents==='none';
+document.querySelector('[data-k="melee"]').parentElement.click();await w(300);o.dieClick=title();await close();
+document.querySelector('[data-k="meleen"]').click();await w(300);o.inputClick=title();await close();
+r.querySelector('label.ln').click();await w(300);o.labelClick=title();await close();
+row('flex').click();await w(300);o.attrClick=title();await close();
+document.querySelector('[data-k="bodyc"]').click();await w(300);o.tick=title();await close();
+press(row('shoot'),'Enter');await w(300);o.enter=title();await close();
+press(row('body'),' ');await w(300);o.space=title();await close();
+document.getElementById('ts-mode-edit').click();await w(200);
+o.editMarks=document.querySelectorAll('[data-ts-roll],.ts-target,[role="button"][aria-label^="Roll "]').length;
+o.editPointer=getComputedStyle(document.querySelector('[data-k="melee"]').closest('.sk')).cursor;
+document.querySelector('[data-k="melee"]').closest('.sk').click();document.querySelector('[data-k="body"]').closest('.ah').click();
+document.querySelector('[data-k="melee"]').dispatchEvent(new Event('input',{bubbles:true}));await w(300);
+o.editPanel=title();
+document.getElementById('ts-mode-play').click();await w(200);
+o.backCount=document.querySelectorAll('[data-ts-roll]').length;
+o.logBtn=!!dlg('ts-roll-log-btn');
+`);
+  check("play mode makes the 4 attributes and 12 skills targets, not Drive", targets.count === 16 && targets.attrs && targets.skills && targets.drive, targets);
+  check("targets look clickable, are focusable buttons with a focus outline", targets.a11y && targets.focusStyle !== "none", targets);
+  check("clicking the locked die, its read-only input or the label opens the skill panel", targets.dieThrough && targets.dieClick === "Roll MELEE" && targets.inputClick === "Roll MELEE" && targets.labelClick === "Roll MELEE", targets);
+  check("clicking an attribute opens its panel, but its Condition tick box does not", targets.attrClick === "Roll FLEX" && targets.tick === null, targets);
+  check("Enter and Space open the panel", targets.enter === "Roll SHOOT" && targets.space === "Roll BODY", targets);
+  check("in Edit mode there are no targets, no pointer and no panel", targets.editMarks === 0 && targets.editPointer !== "pointer" && targets.editPanel === null, targets);
+  check("switching back to Play restores the targets", targets.backCount === 16 && targets.logBtn, targets);
+
+  // Review fixes: Condition toggle usable in Play, one tab stop per target, Enter on a child, stale panel closed.
+  const review = await dump("#edit=" + vex.edit, PRE + `
+await w(1500);
+const t=document.querySelector('[data-k="bodyc"]');
+const dlgOpen=()=>{const d=dlg('ts-roll-dialog');return !!(d&&d.open)};
+o.toggleEvents=getComputedStyle(t).pointerEvents!=='none';
+const before=t.classList.contains('on');
+t.click();await w(1800);
+o.toggled=t.classList.contains('on')!==before;o.panelAfterToggle=dlgOpen();o.badge=document.getElementById('ts-host-status').textContent;
+o.tabs=[...document.querySelectorAll('.ts-target input,.ts-target select')].filter(f=>!f.classList.contains('tg')).every(f=>f.tabIndex===-1);
+const inp=document.querySelector('[data-k="meleen"]');
+inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));await w(300);
+o.childEnter=dlgOpen()?dlg('ts-roll-dialog').querySelector('h2').textContent:null;
+o.openBefore=dlgOpen();
+document.getElementById('ts-mode-edit').click();await w(200);
+o.closedOnEdit=o.openBefore&&!dlgOpen();
+o.tabsBack=document.querySelectorAll('[data-ts-tab]').length>0||document.querySelector('[data-k="meleen"]').getAttribute('tabindex')==='-1';
+document.getElementById('ts-mode-play').click();await w(200);
+document.querySelector('[data-k="shoot"]').closest('.sk').click();await w(300);
+o.reopened=dlgOpen();
+`);
+  check("the Condition toggle works in Play without opening the panel, and saves", review.toggleEvents && review.toggled && review.panelAfterToggle === false && review.badge === "Saved", review);
+  const toggled = await api("GET", "/api/character", vex.edit);
+  check("the Condition tick was stored", typeof toggled.body.sheet.bodyc === "boolean", toggled.body.sheet.bodyc);
+  check("locked fields inside targets leave the tab order, and it is restored in Edit", review.tabs && review.tabsBack === false, review);
+  check("Enter on a focused field inside a target rolls", review.childEnter === "Roll MELEE", review);
+  check("switching mode closes an open roll panel", review.closedOnEdit && review.reopened, review);
+
   const joinPage = await dump("#join=" + join, PRE + `
 await w(1500);
-o.buttons=document.querySelectorAll('.ts-roll-btn').length;o.log=!!dlg('ts-roll-log-btn');
+o.buttons=document.querySelectorAll('[data-ts-roll]').length;o.log=!!dlg('ts-roll-log-btn');
 `);
   check("a Join link alone gets no roller", joinPage.buttons === 0 && joinPage.log === false, joinPage);
 

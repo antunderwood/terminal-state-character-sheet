@@ -14,7 +14,7 @@
 //   any character of the Campaign into the sheet, saved through the same
 //   autosave to the GM endpoint. See the "GM dashboard" section at the end.
 //
-// Edit and GM links also get a Roll button on each attribute and skill and a Roll log button
+// Edit and GM links also get a Roll log button; in Play mode each attribute and skill is a roll target
 //   (see "Dice roller"); the Worker rolls and the roller never changes the sheet.
 //
 // With a link, the host also stops the sheet writing to this browser (TSSheet.localSave = false)
@@ -46,7 +46,7 @@ export const HOST_SCRIPT = `<script>
   status.setAttribute("role", "status");
   status.style.cssText = "position:fixed;right:8px;bottom:8px;z-index:30;border:0;font:12px sans-serif;padding:2px 8px;background:#161026;color:#F0F0F7;border-radius:10px;opacity:.85;cursor:default";
   var noPrint = document.createElement("style");
-  noPrint.textContent = "@media print{#ts-host-status,#ts-party-btn,#ts-party-dialog,#ts-host-dialog,#ts-host-conflict,#ts-host-problem{display:none!important}}#ts-host-conflict,#ts-host-problem{position:fixed;left:8px;right:8px;bottom:36px;z-index:40;max-width:40rem;margin:0 auto;font:14px sans-serif;background:#F0F0F7;color:#161026;border:2px solid #BA335C;border-radius:8px;padding:12px 16px}#ts-host-conflict p,#ts-host-problem p{margin:0 0 8px}#ts-host-conflict button,#ts-host-problem button{margin-right:8px}#ts-host-dialog{max-width:32rem;font:14px sans-serif;border:2px solid #161026;border-radius:8px;padding:16px}#ts-host-dialog input{width:100%;box-sizing:border-box;font:12px monospace;margin:8px 0}#ts-host-dialog button{margin-right:8px}";
+  noPrint.textContent = "@media print{#ts-host-status,#ts-mode,#ts-party-btn,#ts-party-dialog,#ts-host-dialog,#ts-host-conflict,#ts-host-problem{display:none!important}}#ts-host-conflict,#ts-host-problem{position:fixed;left:8px;right:8px;bottom:36px;z-index:40;max-width:40rem;margin:0 auto;font:14px sans-serif;background:#F0F0F7;color:#161026;border:2px solid #BA335C;border-radius:8px;padding:12px 16px}#ts-host-conflict p,#ts-host-problem p{margin:0 0 8px}#ts-host-conflict button,#ts-host-problem button{margin-right:8px}#ts-host-dialog{max-width:32rem;font:14px sans-serif;border:2px solid #161026;border-radius:8px;padding:16px}#ts-host-dialog input{width:100%;box-sizing:border-box;font:12px monospace;margin:8px 0}#ts-host-dialog button{margin-right:8px}";
   document.head.appendChild(noPrint);
   document.body.appendChild(status);
 
@@ -207,12 +207,14 @@ export const HOST_SCRIPT = `<script>
     loadedPath = characterPath;
     stopListening = TSSheet.onChange(scheduleSave);
     setStatus("Saved", "saved");
+    enterMode("play"); // an existing character always opens locked
   }
   // Leaves the character on the sheet: no more autosave, nothing marked loaded, sheet cleared.
   function stopEditing() {
     if (stopListening) { stopListening(); stopListening = null; }
     clearTimeout(timer); timer = null;
     loadedPath = null;
+    leaveMode();
     TSSheet.apply({});
   }
   // A message that stays on screen until dismissed, for problems the badge is too small for.
@@ -373,6 +375,7 @@ export const HOST_SCRIPT = `<script>
         loadedPath = characterPath;
         stopListening = TSSheet.onChange(scheduleSave);
         setStatus("Saved", "saved");
+        enterMode("edit"); // a new character opens unlocked
         if (sheet) return; // imported: the sheet is already built
         // The builder asks to confirm clearing the sheet; this sheet is brand new, so accept.
         var realConfirm = window.confirm;
@@ -433,8 +436,175 @@ export const HOST_SCRIPT = `<script>
     document.body.appendChild(b);
   }
 
+  // ---- Edit and Play modes (Edit links and the GM's opened character) ----
+  // In Play mode the sheet's text, number, select and dice fields (everything with data-k that is
+  // not a tick box or toggle, which carries the class tg) are locked from here; the standalone sheet
+  // knows nothing of this. Inputs become read-only (aria-readonly), selects disabled. Tick boxes stay
+  // clickable and still autosave. The lock marks what it touched (data-ts-lock) so Edit mode undoes
+  // exactly that, and a MutationObserver re-applies it when the sheet re-renders fields.
+  var mode = "edit";
+  var modeOn = false;
+  var modeBox = null;
+  var lockQueued = false;
+  function applyLock() {
+    var play = modeOn && mode === "play";
+    // Clear sheet, New session and Re-run auto-fill could wipe a locked character: only in Edit mode.
+    ["ns", "ra", "clr"].forEach(function (id) { var b = document.getElementById(id); if (b) b.style.display = play ? "none" : ""; });
+    document.querySelectorAll("[data-k]:not(.tg)").forEach(function (f) {
+      var locked = f.hasAttribute("data-ts-lock");
+      if (play && !locked) {
+        // Already read-only or disabled (derived values, the sheet's own choice): not ours, so never marked or undone.
+        if (f.tagName === "SELECT") { if (f.disabled) return; f.disabled = true; f.setAttribute("aria-disabled", "true"); }
+        else if (f.readOnly) return;
+        else { f.readOnly = true; f.setAttribute("aria-readonly", "true"); }
+        f.setAttribute("data-ts-lock", "1");
+      } else if (!play && locked) {
+        if (f.tagName === "SELECT") { f.disabled = false; f.removeAttribute("aria-disabled"); }
+        else { f.readOnly = false; f.removeAttribute("aria-readonly"); }
+        f.removeAttribute("data-ts-lock");
+      }
+    });
+    applyTargets();
+  }
+  // In Play mode each attribute (its die row) and skill row is a click target for the roll panel
+  // (see "Dice roller"); Edit mode and links without a roller have none. Marked with data-ts-roll.
+  var rollerOn = false;
+  function rollTargets() {
+    var out = [];
+    Object.keys(ROLL_ATT).forEach(function (att) {
+      var f = document.querySelector('select[data-k="' + att + '"]');
+      var row = f && f.closest(".ah");
+      if (row) out.push({ row: row, key: att, label: att.toUpperCase() });
+      ROLL_ATT[att].forEach(function (skill) {
+        var sf = document.querySelector('[data-k="' + skill + '"]');
+        var sr = sf && sf.closest(".sk");
+        if (sr) out.push({ row: sr, key: skill, label: skill.toUpperCase() });
+      });
+    });
+    return out;
+  }
+  function applyTargets() {
+    var on = rollerOn && modeOn && mode === "play";
+    var wanted = on ? rollTargets() : [];
+    // Drop marks from rows that are no longer targets or whose key or label changed; re-mark the rest.
+    document.querySelectorAll("[data-ts-roll]").forEach(function (r) {
+      var keep = wanted.some(function (t) { return t.row === r && t.key === r.getAttribute("data-ts-roll") && ("Roll " + t.label) === r.getAttribute("aria-label"); });
+      if (keep) return;
+      ["data-ts-roll", "tabindex", "role", "aria-label"].forEach(function (a) { r.removeAttribute(a); });
+      r.classList.remove("ts-target");
+    });
+    wanted.forEach(function (t) {
+      if (t.row.hasAttribute("data-ts-roll")) return;
+      t.row.setAttribute("data-ts-roll", t.key);
+      t.row.setAttribute("tabindex", "0");
+      t.row.setAttribute("role", "button");
+      t.row.setAttribute("aria-label", "Roll " + t.label);
+      t.row.classList.add("ts-target");
+    });
+    // One tab stop per target: the locked fields inside leave the tab order (restored when not a target).
+    document.querySelectorAll("[data-ts-tab]").forEach(function (f) {
+      if (f.closest("[data-ts-roll]")) return;
+      f.removeAttribute("tabindex"); f.removeAttribute("data-ts-tab");
+    });
+    document.querySelectorAll("[data-ts-roll] [data-k]:not(.tg)").forEach(function (f) {
+      if (f.hasAttribute("data-ts-tab")) return;
+      f.setAttribute("tabindex", "-1"); f.setAttribute("data-ts-tab", "1");
+    });
+  }
+  function closeRollPanel() {
+    var d = document.getElementById("ts-roll-dialog");
+    if (d) { if (d.open) d.close(); d.remove(); }
+  }
+  function openTarget(row) {
+    var key = row.getAttribute("data-ts-roll");
+    if (ROLL_ATT[key]) { showRoll(key.toUpperCase(), key, null); return; }
+    Object.keys(ROLL_ATT).forEach(function (att) {
+      if (ROLL_ATT[att].indexOf(key) >= 0) showRoll(key.toUpperCase(), att, key);
+    });
+  }
+  // Capture phase, so the read-only die inside a locked skill row still reaches the row. Tick boxes
+  // (the Condition toggle in an attribute row) keep their own click.
+  document.addEventListener("click", function (e) {
+    var row = e.target.closest && e.target.closest("[data-ts-roll]");
+    if (row && !e.target.closest(".tg")) openTarget(row);
+  }, true);
+  document.addEventListener("keydown", function (e) {
+    var row = e.target.closest && e.target.closest("[data-ts-roll]");
+    if ((e.key === "Enter" || e.key === " ") && row && !e.target.closest(".tg")) {
+      e.preventDefault();
+      openTarget(row);
+    }
+  }, true);
+  function setMode(next) {
+    if (next !== mode) closeRollPanel();
+    mode = next;
+    if (modeBox) modeBox.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === next)); b.style.background = b.dataset.mode === next ? "#E2643A" : "#161026"; });
+    applyLock();
+  }
+  function ensureToggle() {
+    if (modeBox) { modeBox.style.display = ""; return; }
+    modeBox = el("div", null, { id: "ts-mode", role: "group", "aria-label": "Sheet mode" });
+    modeBox.style.cssText = "position:fixed;right:8px;bottom:32px;z-index:30;display:flex;border-radius:10px;overflow:hidden;font:12px sans-serif;opacity:.9";
+    ["edit", "play"].forEach(function (m) {
+      var b = el("button", m === "edit" ? "Edit" : "Play", { type: "button", id: "ts-mode-" + m, "data-mode": m });
+      b.style.cssText = "border:0;padding:2px 10px;color:#F0F0F7;cursor:pointer;font:inherit";
+      b.addEventListener("click", function () { setMode(m); });
+      modeBox.appendChild(b);
+    });
+    document.body.appendChild(modeBox);
+  }
+  // Fields appear again when the sheet re-renders: lock them too. Only the sheet's pages are watched
+  // (not the body), the tree and never attributes, so locking does not trigger itself.
+  var observer = null;
+  function watchSheet() {
+    var page = document.querySelector(".page");
+    if (observer || !page) return;
+    observer = new MutationObserver(function () {
+      if (lockQueued || !modeOn || mode !== "play") return;
+      lockQueued = true;
+      Promise.resolve().then(function () { lockQueued = false; applyLock(); });
+    });
+    observer.observe(page.parentNode, { childList: true, subtree: true });
+  }
+  // The builder and loading a file write into the sheet, so they open Edit mode first (not remembered),
+  // once the action goes ahead. One delegated capture listener each, so late or re-rendered buttons work.
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("#bb");
+    if (!b || !modeOn || mode === "edit") return;
+    // The sheet asks to confirm clearing; switch only if that is accepted (or no question is asked).
+    var realConfirm = window.confirm, asked = false;
+    window.confirm = function () {
+      asked = true;
+      var ok = realConfirm.apply(window, arguments);
+      if (ok) setMode("edit");
+      return ok;
+    };
+    setTimeout(function () {
+      window.confirm = realConfirm;
+      if (!asked) setMode("edit");
+    }, 0);
+  }, true);
+  document.addEventListener("change", function (e) {
+    if (e.target.id === "fi" && e.target.files && e.target.files.length && modeOn) setMode("edit");
+  }, true);
+  // Every character opens in the given mode: Edit for a new one, Play for an existing one. Nothing is remembered.
+  function enterMode(startMode) {
+    closeRollPanel();
+    modeOn = true;
+    ensureToggle();
+    watchSheet();
+    setMode(startMode);
+  }
+  function leaveMode() {
+    modeOn = false;
+    closeRollPanel();
+    if (observer) { observer.disconnect(); observer = null; }
+    if (modeBox) modeBox.style.display = "none";
+    applyLock();
+  }
+
   // ---- Dice roller (Edit and GM links) ----
-  // Each attribute and skill on the sheet gets a Roll button. It reads the current dice from
+  // In Play mode each attribute and skill on the sheet opens the roll panel when clicked. It reads the current dice from
   // TSSheet.collect() (the attribute die already stepped down for its Condition, as the sheet
   // shows it), asks for a step modifier, and POSTs to /api/rolls: the Worker rolls, so the
   // shared log can be trusted. The roller never writes to the sheet. Names and labels are
@@ -684,19 +854,9 @@ export const HOST_SCRIPT = `<script>
   }
   function addRoller() {
     if (document.getElementById("ts-roll-log-btn")) return; // a Join link becomes an Edit link in place
-    document.head.appendChild(el("style", "@media print{.ts-roll-btn,#ts-roll-log-btn,#ts-roll-free-btn,#ts-roll-dialog,#ts-roll-log{display:none!important}}.ts-roll-btn{font:10px sans-serif;margin-left:4px;padding:0 4px;cursor:pointer}"));
-    function addButton(key, label, att, skill) {
-      var field = document.querySelector('[data-k="' + key + '"]');
-      var anchor = field && (field.closest(".hx") || field);
-      if (!anchor) return;
-      var b = el("button", "Roll", { type: "button", "class": "ts-roll-btn", "data-roll": key, "aria-label": "Roll " + label });
-      b.addEventListener("click", function () { showRoll(label, att, skill); });
-      anchor.after(b);
-    }
-    Object.keys(ROLL_ATT).forEach(function (att) {
-      addButton(att, att.toUpperCase(), att, null);
-      ROLL_ATT[att].forEach(function (skill) { addButton(skill, skill.toUpperCase(), att, skill); });
-    });
+    document.head.appendChild(el("style", "@media print{#ts-roll-log-btn,#ts-roll-free-btn,#ts-roll-dialog,#ts-roll-log{display:none!important}}.ts-target{cursor:pointer}.ts-target:focus-visible{outline:3px solid #E2643A;outline-offset:2px;border-radius:4px}.ts-target input:not(.tg):not([type=checkbox]):not([type=button]),.ts-target select{pointer-events:none}"));
+    rollerOn = true;
+    applyTargets();
     var log = el("button", "Roll log", { type: "button", id: "ts-roll-log-btn" });
     log.style.cssText = "position:fixed;left:8px;bottom:32px;z-index:30;border:0;font:12px sans-serif;padding:2px 8px;background:#161026;color:#F0F0F7;border-radius:10px;opacity:.85;cursor:pointer";
     log.addEventListener("click", showRollLog);
