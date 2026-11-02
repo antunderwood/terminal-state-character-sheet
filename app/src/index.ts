@@ -2,7 +2,7 @@ import sheet from "../../terminal-state-character-sheet.html";
 import { HOST_SCRIPT } from "./host-script";
 import { summarise } from "./roster";
 import { sheetProblem } from "./sheet-validation";
-import { handleRolls } from "./rolls";
+import { handlePush, handleRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
 import { handleTrash, isTrashRoute, purgeTrash } from "./trash";
 
@@ -419,6 +419,12 @@ export default {
       const caller = await identify(request, env);
       if (caller instanceof Response) return caller;
       return handleRolls(request, env, caller);
+    }
+    const pushRoll = /^\/api\/rolls\/([A-Za-z0-9-]+)\/push$/.exec(pathname);
+    if (pushRoll) {
+      const caller = await identify(request, env);
+      if (caller instanceof Response) return caller;
+      return handlePush(request, env, caller, pushRoll[1]);
     }
     if (pathname === "/api/reissue/gm" && request.method === "POST") return reissueGmLink(request, env);
     if (pathname === "/api/reissue/join" && request.method === "POST") return reissueJoinLink(request, env);

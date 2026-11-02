@@ -117,7 +117,7 @@ Rolling the attribute die and the skill die (the base dice) for an action. A 6 o
 _Avoid_: Check, throw
 
 **Push**:
-Re-rolling every die except the accuracy and datalink dice, once, after a Roll that had no mishap on the base dice. Not allowed on a passive roll. The app's roller offers it in a later ticket; the word is the rulebook's (pushing your roll).
+Re-rolling every base die (all dice except accuracy, datalink and helper dice), once, after a Roll that had no mishap on the base dice. Not allowed on a passive roll. All dice count after the Push. Success with no 1s has no ill effect and its surplus successes can buy Style. Failure costs a Condition (physical for BODY and FLEX, mental for TECH and COOL) and gives 1 Style; with gear, a reliability die is rolled and a 1 lowers reliability one Step. Any 1 after the Push is a fumble, or a jam with gear. The app records the outcome on the same Roll log entry and never changes the sheet; the word is the rulebook's (pushing your roll).
 
 **Mishap**:
 A 1 on any die. It stops a Push. After a failed Push it costs a Condition and, with gear, may lower the gear's reliability one Step.

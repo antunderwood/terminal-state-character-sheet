@@ -18,9 +18,15 @@ export interface DieResult {
   kind: DieKind;
 }
 
+export type Attribute = "body" | "flex" | "tech" | "cool";
+
 export interface RollRequest {
   dice: DieSize[]; // the base dice as the sheet shows them (at most two; none when the attribute is below D6)
   modifier: number; // net steps, positive up, negative down
+  attribute?: Attribute; // the attribute rolled: decides a push's Condition
+  gear?: boolean; // an item is used: a push 1 is a jam, and a failed push rolls its reliability
+  reliabilityDie?: DieSize; // the item's reliability die
+  passive?: boolean; // a passive roll cannot be pushed (ticket #27 sets it)
 }
 
 export interface RollResult {
@@ -30,6 +36,7 @@ export interface RollResult {
   success: boolean;
   mishap: boolean; // any die shows a 1
   style: number; // surplus step-ups, 1 Style each
+  push?: PushRecord; // written once, by a push (ticket #26)
 }
 
 // One Step up: the higher die first until it is a D12, then the other. Surplus when both are D12
@@ -67,14 +74,18 @@ export function applySteps(dice: DieSize[], modifier: number): { dice: DieSize[]
 // 6 or higher is one success; 10 or higher on a D10 or D12 is two.
 export const successesOf = (value: number, size: DieSize): number => (value >= 10 && size >= 10 ? 2 : value >= 6 ? 1 : 0);
 
+function countSuccesses(dice: DieResult[], zeroDice: boolean): number {
+  return zeroDice
+    ? dice.every((d) => d.value >= 6) ? 1 : 0
+    : dice.reduce((sum, d) => sum + successesOf(d.value, d.size), 0);
+}
+
 export function roll(request: RollRequest, random: Random): RollResult {
   const stepped = applySteps(request.dice, request.modifier);
   const zeroDice = stepped.dice.length === 0;
   const sizes: DieSize[] = zeroDice ? [6, 6] : stepped.dice;
   const dice: DieResult[] = sizes.map((size) => ({ size, value: 1 + Math.floor(random() * size), kind: "base" }));
-  const successes = zeroDice
-    ? dice.every((d) => d.value >= 6) ? 1 : 0
-    : dice.reduce((sum, d) => sum + successesOf(d.value, d.size), 0);
+  const successes = countSuccesses(dice, zeroDice);
   return {
     dice,
     zeroDice,
@@ -82,6 +93,58 @@ export function roll(request: RollRequest, random: Random): RollResult {
     success: successes > 0,
     mishap: dice.some((d) => d.value === 1),
     style: stepped.style,
+  };
+}
+
+export interface PushRecord {
+  before: DieResult[];
+  after: DieResult[]; // every die, re-rolled base dice and kept others, which all count
+  successes: number;
+  success: boolean;
+  anyOne: boolean; // a 1 on any die after the push
+  noIllEffect: boolean; // success with no 1s
+  surplusSuccesses: number; // successes beyond the first, which can buy Style
+  condition: "physical" | "mental" | null; // failed push: BODY and FLEX physical, TECH and COOL mental
+  styleGained: number; // 1 on a failed push
+  fumble: boolean; // a 1 after the push, without gear
+  jam: boolean; // a 1 after the push, with gear
+  reliability: { die: DieSize; value: number; drops: boolean } | null; // failed push with gear and a reliability die
+}
+
+// Why a stored roll cannot be pushed, or null when it can.
+export function pushRefusal(request: RollRequest, result: RollResult): string | null {
+  if (result.push) return "This roll has already been pushed";
+  if (request.passive) return "A passive roll cannot be pushed";
+  if (result.dice.some((d) => d.kind === "base" && d.value === 1)) return "A mishap on the base dice stops a push";
+  return null;
+}
+
+// Re-rolls the base dice only (accuracy, datalink and helper dice keep their values).
+export function push(request: RollRequest, result: RollResult, random: Random): PushRecord {
+  const before = result.dice;
+  const after = before.map((d) => (d.kind === "base" ? { ...d, value: 1 + Math.floor(random() * d.size) } : d));
+  const successes = countSuccesses(after, result.zeroDice);
+  const success = successes > 0;
+  const anyOne = after.some((d) => d.value === 1);
+  const gear = request.gear === true;
+  let reliability: PushRecord["reliability"] = null;
+  if (!success && gear && request.reliabilityDie) {
+    const value = 1 + Math.floor(random() * request.reliabilityDie);
+    reliability = { die: request.reliabilityDie, value, drops: value === 1 };
+  }
+  return {
+    before,
+    after,
+    successes,
+    success,
+    anyOne,
+    noIllEffect: success && !anyOne,
+    surplusSuccesses: success ? successes - 1 : 0,
+    condition: success || !request.attribute ? null : request.attribute === "body" || request.attribute === "flex" ? "physical" : "mental",
+    styleGained: success ? 0 : 1,
+    fumble: anyOne && !gear,
+    jam: anyOne && gear,
+    reliability,
   };
 }
 

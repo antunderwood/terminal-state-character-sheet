@@ -470,7 +470,38 @@ export const HOST_SCRIPT = `<script>
     if (r.zeroDice) text += ", zero dice (2D6, both must succeed)";
     if (r.mishap) text += ", mishap";
     if (r.style > 0) text += ", Style +" + r.style;
+    if (r.push) text += ". " + describePush(r.push);
     return text;
+  }
+  function describePush(p) {
+    var parts = p.after.map(function (d) { return "D" + d.size + "=" + d.value; }).join(" ");
+    var text = "Pushed: " + parts + ", " + p.successes + (p.successes === 1 ? " success" : " successes") + (p.success ? "" : " (failed)");
+    if (p.noIllEffect) text += ", no ill effect";
+    if (p.success && p.surplusSuccesses > 0) text += ", " + p.surplusSuccesses + " surplus " + (p.surplusSuccesses === 1 ? "success" : "successes") + " can buy Style";
+    if (!p.success) text += ", " + (p.condition ? p.condition + " Condition" : "a Condition") + ", Style +" + p.styleGained;
+    if (p.fumble) text += ", fumble";
+    if (p.jam) text += ", jam";
+    if (p.reliability) text += ", reliability die D" + p.reliability.die + "=" + p.reliability.value + (p.reliability.drops ? " (reliability drops one Step)" : " (reliability holds)");
+    return text;
+  }
+  // A roll can be pushed once, unless a base die showed a 1 or it is passive; the Worker enforces it too.
+  function canPush(entry) {
+    var r = entry.result;
+    if (r.push || (entry.request && entry.request.passive)) return false;
+    return !r.dice.some(function (d) { return d.kind === "base" && d.value === 1; });
+  }
+  function pushButton(entry, onDone) {
+    var b = el("button", "Push", { type: "button", "class": "ts-roll-push" });
+    b.addEventListener("click", function () {
+      b.disabled = true;
+      api("/api/rolls/" + entry.id + "/push", { method: "POST" }).then(function (res) {
+        return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+      }).then(function (out) {
+        if (!out.ok) { b.disabled = false; onDone(null, out.data.error || "The push could not be made."); return; }
+        onDone(out.data);
+      }, function () { b.disabled = false; onDone(null, "The push could not be made. Try again."); });
+    });
+    return b;
   }
   function rollDialog(id, title) {
     var old = document.getElementById(id);
@@ -494,11 +525,12 @@ export const HOST_SCRIPT = `<script>
     close.addEventListener("click", function () { d.close(); });
     var out = el("div", null, { id: "ts-roll-result", role: "status" });
     out.style.cssText = "margin:12px 0;font-weight:600";
+    var pushSlot = el("div", null, { id: "ts-roll-push-slot" });
     go.addEventListener("click", function () {
       var steps = Number(mod.value);
       if (!Number.isInteger(steps) || steps < -6 || steps > 6) { out.textContent = "The step modifier must be a whole number from -6 to 6."; return; }
       go.disabled = true;
-      var body = { label: label, dice: dice, modifier: steps };
+      var body = { label: label, dice: dice, modifier: steps, attribute: att };
       var as = openedCharacterId();
       if (as) body.characterId = as;
       api("/api/rolls", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(function (res) {
@@ -506,13 +538,22 @@ export const HOST_SCRIPT = `<script>
         return res.json();
       }).then(function (entry) {
         out.textContent = describeRoll(entry);
+        pushSlot.textContent = "";
+        if (canPush(entry)) {
+          pushSlot.appendChild(pushButton(entry, function (pushed, message) {
+            if (!pushed) { out.textContent = describeRoll(entry) + " (" + message + ")"; return; }
+            entry = pushed;
+            out.textContent = describeRoll(pushed);
+            pushSlot.textContent = "";
+          }));
+        }
         go.disabled = false;
       }, function () {
         out.textContent = "The roll could not be made. Try again.";
         go.disabled = false;
       });
     });
-    d.append(pool, modLabel, el("br"), el("br"), go, close, out);
+    d.append(pool, modLabel, el("br"), el("br"), go, close, out, pushSlot);
     document.body.appendChild(d);
     d.showModal();
   }
@@ -534,6 +575,13 @@ export const HOST_SCRIPT = `<script>
         data.rolls.forEach(function (entry) {
           var li = el("li", describeRoll(entry) + " (" + new Date(entry.createdAt).toLocaleTimeString() + ")");
           li.style.cssText = "padding:6px 0;border-bottom:1px solid #CDCBD8";
+          if (canPush(entry)) {
+            li.appendChild(document.createTextNode(" "));
+            li.appendChild(pushButton(entry, function (pushed, message) {
+              if (!pushed) { li.appendChild(document.createTextNode(" (" + message + ")")); return; }
+              load();
+            }));
+          }
           ul.appendChild(li);
         });
         body.appendChild(ul);
