@@ -107,10 +107,25 @@ The die size of an attribute (D8 is 8). Derived values use Max, not the current 
 One of thirteen trained abilities, three per attribute plus Drive. Each is held as a die.
 
 **Step**:
-One move up or down the die ladder D6, D8, D10, D12.
+One move up or down the die ladder D6, D8, D10, D12. On a Roll, a Step up raises the higher die first until it is a D12, then the other, never above two D12s, and each surplus Step gives 1 Style. A Step down lowers the lower die first, and a D6 stepped down is removed.
 
 **Condition**:
 A lasting penalty tied to one attribute (Wounded, Fatigued, Confused, Unnerved). Steps down that attribute's die, not its skills.
+
+**Roll**:
+Rolling the attribute die and the skill die (the base dice) for an action. A 6 or higher is a success, a 10 or higher on a single die is two, and a 1 is a mishap. A Step modifier changes the dice first; with no dice left it rolls 2D6 and both must show a success. The app rolls on the Worker and writes the Roll to the Roll log. It never changes the sheet.
+_Avoid_: Check, throw
+
+**Push**:
+Re-rolling every die except the accuracy and datalink dice, once, after a Roll that had no mishap on the base dice. Not allowed on a passive roll. The app's roller offers it in a later ticket; the word is the rulebook's (pushing your roll).
+
+**Mishap**:
+A 1 on any die. It stops a Push. After a failed Push it costs a Condition and, with gear, may lower the gear's reliability one Step.
+_Avoid_: Fumble (a fumble is a 1 after a Push, or a jam when using gear)
+
+**Roll log**:
+The Campaign's record of Rolls, newest first, readable with any of its three links. It shows who rolled, what for, the dice, the successes and any mishap, as text.
+_Avoid_: History, chat
 
 **Broken**:
 The state of being unable to act, reached when Health or Resolve hits zero or when all four Conditions are held.

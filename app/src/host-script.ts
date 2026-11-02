@@ -14,6 +14,9 @@
 //   any character of the Campaign into the sheet, saved through the same
 //   autosave to the GM endpoint. See the "GM dashboard" section at the end.
 //
+// Edit and GM links also get a Roll button on each attribute and skill and a Roll log button
+//   (see "Dice roller"); the Worker rolls and the roller never changes the sheet.
+//
 // With a link, the host also stops the sheet writing to this browser (TSSheet.localSave = false)
 // and removes the standalone sheet's saved copy, so no character is kept in localStorage.
 //
@@ -350,6 +353,7 @@ export const HOST_SCRIPT = `<script>
       link = readLink();
       characterPath = "/api/character";
       retryLoad = loadCharacter;
+      addRoller();
       setStatus("Your character is created", "saved");
       // The Edit link comes first: whatever happens to the sheet after this, the Player has the link.
       showEditLink(body.editLink, function () {
@@ -425,6 +429,141 @@ export const HOST_SCRIPT = `<script>
     b.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:30;border:0;font:12px sans-serif;padding:2px 8px;background:#161026;color:#F0F0F7;border-radius:10px;opacity:.85;cursor:pointer";
     b.addEventListener("click", showParty);
     document.body.appendChild(b);
+  }
+
+  // ---- Dice roller (Edit and GM links) ----
+  // Each attribute and skill on the sheet gets a Roll button. It reads the current dice from
+  // TSSheet.collect() (the attribute die already stepped down for its Condition, as the sheet
+  // shows it), asks for a step modifier, and POSTs to /api/rolls: the Worker rolls, so the
+  // shared log can be trusted. The roller never writes to the sheet. Names and labels are
+  // player input, so everything goes in with textContent.
+  var ROLL_ATT = { body: ["endure", "force", "melee"], flex: ["agility", "shoot", "stealth"], tech: ["datamine", "fix", "heal"], cool: ["observe", "persuade", "street"] };
+  var ROLL_DICE = ["D6", "D8", "D10", "D12"];
+  function dieSize(value) {
+    var i = ROLL_DICE.indexOf(value);
+    return i < 0 ? 6 : 6 + 2 * i;
+  }
+  // The attribute's current die as a size, or null when its Condition steps it below D6.
+  function currentAttributeDie(sheet, att) {
+    var i = ROLL_DICE.indexOf(sheet[att]);
+    if (i < 0) i = 0;
+    if (sheet[att + "c"] === true) i -= 1;
+    return i < 0 ? null : 6 + 2 * i;
+  }
+  function rollDice(att, skill) {
+    var sheet = TSSheet.collect();
+    var dice = [];
+    var a = currentAttributeDie(sheet, att);
+    if (a !== null) dice.push(a);
+    if (skill) dice.push(dieSize(sheet[skill]));
+    return dice;
+  }
+  function openedCharacterId() {
+    // Written without regex escapes, which a template literal would eat.
+    var parts = characterPath.split("/");
+    return parts.length === 5 && parts[2] === "roster" ? parts[4] : null;
+  }
+  function describeRoll(entry) {
+    var r = entry.result;
+    var parts = r.dice.map(function (d) { return "D" + d.size + "=" + d.value; }).join(" ");
+    var text = entry.roller + ", " + entry.label + ": " + parts + ", " + r.successes + (r.successes === 1 ? " success" : " successes") + (r.success ? "" : " (failed)");
+    if (r.zeroDice) text += ", zero dice (2D6, both must succeed)";
+    if (r.mishap) text += ", mishap";
+    if (r.style > 0) text += ", Style +" + r.style;
+    return text;
+  }
+  function rollDialog(id, title) {
+    var old = document.getElementById(id);
+    if (old) old.remove();
+    var d = el("dialog", null, { id: id });
+    d.style.cssText = "max-width:36rem;font:14px sans-serif;border:2px solid #161026;border-radius:8px;padding:16px";
+    d.appendChild(el("h2", title));
+    d.addEventListener("close", function () { d.remove(); });
+    return d;
+  }
+  function showRoll(label, att, skill) {
+    var d = rollDialog("ts-roll-dialog", "Roll " + label);
+    var dice = rollDice(att, skill);
+    var pool = el("p", "Dice: " + (dice.length ? dice.map(function (s) { return "D" + s; }).join(" + ") : "none (rolls 2D6, both must succeed)"));
+    var mod = el("input", null, { id: "ts-roll-mod", type: "number", min: "-6", max: "6", step: "1", value: "0" });
+    mod.style.width = "4rem";
+    var modLabel = el("label", "Step modifier (up is positive, down is negative) ");
+    modLabel.appendChild(mod);
+    var go = el("button", "Roll", { type: "button", id: "ts-roll-go" });
+    var close = el("button", "Close", { type: "button" });
+    close.addEventListener("click", function () { d.close(); });
+    var out = el("div", null, { id: "ts-roll-result", role: "status" });
+    out.style.cssText = "margin:12px 0;font-weight:600";
+    go.addEventListener("click", function () {
+      var steps = Number(mod.value);
+      if (!Number.isInteger(steps) || steps < -6 || steps > 6) { out.textContent = "The step modifier must be a whole number from -6 to 6."; return; }
+      go.disabled = true;
+      var body = { label: label, dice: dice, modifier: steps };
+      var as = openedCharacterId();
+      if (as) body.characterId = as;
+      api("/api/rolls", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (entry) {
+        out.textContent = describeRoll(entry);
+        go.disabled = false;
+      }, function () {
+        out.textContent = "The roll could not be made. Try again.";
+        go.disabled = false;
+      });
+    });
+    d.append(pool, modLabel, el("br"), el("br"), go, close, out);
+    document.body.appendChild(d);
+    d.showModal();
+  }
+  function showRollLog() {
+    var d = rollDialog("ts-roll-log", "Roll log");
+    var body = el("div", "Loading...", { id: "ts-roll-log-body" });
+    var refresh = el("button", "Refresh", { type: "button" });
+    var close = el("button", "Close", { type: "button" });
+    close.addEventListener("click", function () { d.close(); });
+    function load() {
+      api("/api/rolls").then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (data) {
+        body.textContent = "";
+        if (!data.rolls.length) { body.textContent = "No rolls yet."; return; }
+        var ul = el("ul");
+        ul.style.cssText = "list-style:none;padding:0;margin:0 0 12px";
+        data.rolls.forEach(function (entry) {
+          var li = el("li", describeRoll(entry) + " (" + new Date(entry.createdAt).toLocaleTimeString() + ")");
+          li.style.cssText = "padding:6px 0;border-bottom:1px solid #CDCBD8";
+          ul.appendChild(li);
+        });
+        body.appendChild(ul);
+      }, function () { body.textContent = "Could not load the roll log. Try again."; });
+    }
+    refresh.addEventListener("click", load);
+    d.append(body, refresh, close);
+    document.body.appendChild(d);
+    d.showModal();
+    load();
+  }
+  function addRoller() {
+    if (document.getElementById("ts-roll-log-btn")) return; // a Join link becomes an Edit link in place
+    document.head.appendChild(el("style", "@media print{.ts-roll-btn,#ts-roll-log-btn,#ts-roll-dialog,#ts-roll-log{display:none!important}}.ts-roll-btn{font:10px sans-serif;margin-left:4px;padding:0 4px;cursor:pointer}"));
+    function addButton(key, label, att, skill) {
+      var field = document.querySelector('[data-k="' + key + '"]');
+      var anchor = field && (field.closest(".hx") || field);
+      if (!anchor) return;
+      var b = el("button", "Roll", { type: "button", "class": "ts-roll-btn", "data-roll": key, "aria-label": "Roll " + label });
+      b.addEventListener("click", function () { showRoll(label, att, skill); });
+      anchor.after(b);
+    }
+    Object.keys(ROLL_ATT).forEach(function (att) {
+      addButton(att, att.toUpperCase(), att, null);
+      ROLL_ATT[att].forEach(function (skill) { addButton(skill, skill.toUpperCase(), att, skill); });
+    });
+    var log = el("button", "Roll log", { type: "button", id: "ts-roll-log-btn" });
+    log.style.cssText = "position:fixed;left:8px;bottom:32px;z-index:30;border:0;font:12px sans-serif;padding:2px 8px;background:#161026;color:#F0F0F7;border-radius:10px;opacity:.85;cursor:pointer";
+    log.addEventListener("click", showRollLog);
+    document.body.appendChild(log);
   }
 
   // ---- GM dashboard ----
@@ -1043,8 +1182,8 @@ export const HOST_SCRIPT = `<script>
     status.style.cursor = "pointer";
     openCreate();
   }
-  else if (link.kind === "edit") { addPartyButton(); loadCharacter(); }
+  else if (link.kind === "edit") { addPartyButton(); addRoller(); loadCharacter(); }
   else if (link.kind === "join") { addPartyButton(); chooseJoin(); }
-  else startGm();
+  else { addRoller(); startGm(); }
 })();
 </script>`;

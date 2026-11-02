@@ -2,6 +2,7 @@ import sheet from "../../terminal-state-character-sheet.html";
 import { HOST_SCRIPT } from "./host-script";
 import { summarise } from "./roster";
 import { sheetProblem } from "./sheet-validation";
+import { handleRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
 import { handleTrash, isTrashRoute, purgeTrash } from "./trash";
 
@@ -413,6 +414,11 @@ export default {
       if (caller instanceof Response) return caller;
       const response = await handleScenarios(request, env, caller.campaignId, pathname);
       if (response) return response;
+    }
+    if (pathname === "/api/rolls") {
+      const caller = await identify(request, env);
+      if (caller instanceof Response) return caller;
+      return handleRolls(request, env, caller);
     }
     if (pathname === "/api/reissue/gm" && request.method === "POST") return reissueGmLink(request, env);
     if (pathname === "/api/reissue/join" && request.method === "POST") return reissueJoinLink(request, env);

@@ -60,6 +60,8 @@ JSON over HTTP. Tokens are sent in the `x-link-token` header, never in the URL.
 | `GET /api/trash` with a GM token | 200 `{items: [{kind: "character" or "scenario", id, name, deletedAt, daysLeft}]}`, newest deletion first. `daysLeft` counts down from 30 |
 | `POST /api/trash/characters/<id>/restore` or `POST /api/trash/scenarios/<id>/restore` with a GM token | 204; the item is back with its data, revision, Edit link and Scenario participations intact. 404 if it is not in the trash of the GM's Campaign |
 | the trash endpoints with a Join or Edit token | 403 |
+| `POST /api/rolls` with an Edit or GM token, body `{label, dice, modifier, characterId?}` | 201 `{id, roller, label, request: {dice, modifier}, result, createdAt}` and the roll is added to the Campaign's roll log. `label` is a string of up to 100 characters, `dice` is up to two sizes from 6, 8, 10, 12 (the base dice as the sheet shows them, the attribute die already stepped down for its Condition, none when it is below D6), `modifier` a whole number from -6 to 6 (Steps). The Worker rolls with a cryptographic source. `result` is `{dice: [{size, value, kind}], zeroDice, successes, success, mishap, style}`: dice after stepping, highest first; 6 or higher is one success, 10 or higher on a D10 or D12 is two; any 1 is a mishap; `style` is the surplus step-ups beyond two D12s; with no dice left 2D6 is rolled and both must succeed (`zeroDice`, one success). An Edit token rolls only as its own character (403 for another `characterId`). A GM token rolls as any live character of its Campaign via `characterId` (404 otherwise) or, without one, as `GM`. A Join token is 403. 400 for a bad body, 413 over 4096 characters. Never returns sheet data |
+| `GET /api/rolls` with a Join, Edit or GM token | 200 `{rolls: [{id, roller, label, request, result, createdAt}]}`, that Campaign only, newest first, at most 50 |
 | `POST /api/reissue/gm` with a GM token | 200 `{gmLink}`; the new GM link, returned this once. The old GM token stops working immediately (the stored hash is replaced in one UPDATE, never both) |
 | `POST /api/reissue/join` with a GM token | 200 `{joinLink}`; same, for the Campaign's Join link. Existing characters are unaffected |
 | `POST /api/roster/characters/<id>/reissue` with a GM token | 200 `{editLink}`; same, for that one character's Edit link. No other character or link changes. An id in another Campaign (or unknown) gets 404 |
@@ -98,6 +100,8 @@ In the browser the host script exposes `window.TSHost` (`link`, `api(path, init)
 Export: the sheet's own Save to file button works unchanged in the app (it downloads the sheet state, which is exactly what the app stores, with no revision, id or link), for Edit link and GM-opened characters alike. Its Load from file also works and autosaves. The Roster Export button downloads the same file for any character. `tests/sheet/files.js` checks in headless Chrome that exported files, with or without `_v`, load in the sheet.
 
 ## Browser checks
+
+`node tests/e2e/rolls.mjs` checks the dice roller: a Roll button on each attribute and skill, the panel's dice (attribute stepped down for a Condition), a roll, the Roll log as text, and no roller on a Join link.
 
 `node tests/e2e/party.mjs` checks the GM party view toggle and the Player party panel (Edit link, Join dialog, off message, names shown as text).
 
