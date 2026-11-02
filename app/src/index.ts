@@ -67,7 +67,7 @@ async function createCampaign(request: Request, env: Env): Promise<Response> {
 type Caller =
   | { kind: "gm"; name: string; campaignId: string }
   | { kind: "join"; name: string; campaignId: string }
-  | { kind: "edit"; name: string; characterId: string };
+  | { kind: "edit"; name: string; characterId: string; campaignId: string };
 
 // Looks up the token header. Returns who is calling, or the rejecting
 // response: 401 for a missing or unknown token.
@@ -82,10 +82,10 @@ async function identify(request: Request, env: Env): Promise<Caller | Response> 
     .first<{ kind: "gm" | "join"; name: string; campaignId: string }>();
   if (link) return link;
   const character = await env.DB.prepare(
-    "SELECT character.id AS characterId, campaign.name AS name FROM character JOIN campaign ON campaign.id = character.campaign_id WHERE character.edit_token_hash = ? AND character.deleted_at IS NULL",
+    "SELECT character.id AS characterId, campaign.name AS name, campaign.id AS campaignId FROM character JOIN campaign ON campaign.id = character.campaign_id WHERE character.edit_token_hash = ? AND character.deleted_at IS NULL",
   )
     .bind(hash)
-    .first<{ characterId: string; name: string }>();
+    .first<{ characterId: string; name: string; campaignId: string }>();
   if (character) return { kind: "edit", ...character };
   return error(401, "Unknown link token");
 }
@@ -280,6 +280,48 @@ async function saveGmCharacter(request: Request, env: Env, id: string): Promise<
   return saveSheet(request, env, id, caller.campaignId);
 }
 
+// ---- Party view (spec #19) ----
+// Off by default. The GM link switches it; with it on, a Join or Edit link can read a summary
+// of the Campaign's live characters: name, Concept, Profession and Humanity type, nothing else.
+
+async function partyViewOn(env: Env, campaignId: string): Promise<boolean> {
+  const row = await env.DB.prepare("SELECT party_view AS on_ FROM campaign WHERE id = ?")
+    .bind(campaignId)
+    .first<{ on_: number }>();
+  return row?.on_ === 1;
+}
+
+async function setPartyView(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "gm");
+  if (caller instanceof Response) return caller;
+  let on: unknown;
+  try {
+    on = (JSON.parse(await request.text()) as { on?: unknown }).on;
+  } catch {
+    return error(400, "Body must be JSON");
+  }
+  if (typeof on !== "boolean") return error(400, "on (true or false) is required");
+  await env.DB.prepare("UPDATE campaign SET party_view = ? WHERE id = ?").bind(on ? 1 : 0, caller.campaignId).run();
+  return Response.json({ partyView: on });
+}
+
+async function getParty(request: Request, env: Env): Promise<Response> {
+  const caller = await identify(request, env);
+  if (caller instanceof Response) return caller;
+  if (caller.kind === "gm") return error(403, "This link cannot do that");
+  if (!(await partyViewOn(env, caller.campaignId))) return error(403, "The GM has not shared the party");
+  const { results } = await env.DB.prepare(
+    "SELECT id, name, concept, profession, humanity_type AS humanityType FROM character " +
+      "WHERE campaign_id = ? AND deleted_at IS NULL ORDER BY created_at, id",
+  )
+    .bind(caller.campaignId)
+    .all<{ id: string; name: string | null; concept: string | null; profession: string | null; humanityType: string | null }>();
+  const own = caller.kind === "edit" ? caller.characterId : null;
+  return Response.json({
+    characters: results.map(({ id, ...summary }) => ({ ...summary, mine: id === own })),
+  });
+}
+
 // ---- Re-issue links (GM only) ----
 // Each swaps the stored hash in one UPDATE, so the old token stops working at once
 // and never coexists with the new one. The new link is returned this once.
@@ -341,10 +383,17 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname === "/" && request.method === "GET") return servePage();
     if (pathname === "/api/campaigns" && request.method === "POST") return createCampaign(request, env);
-    if (request.method === "GET" && (pathname === "/api/campaign" || pathname === "/api/join")) {
-      const result = await authorise(request, env, pathname === "/api/campaign" ? "gm" : "join");
+    if (request.method === "GET" && pathname === "/api/campaign") {
+      const result = await authorise(request, env, "gm");
+      if (result instanceof Response) return result;
+      return Response.json({ name: result.name, partyView: await partyViewOn(env, result.campaignId) });
+    }
+    if (request.method === "GET" && pathname === "/api/join") {
+      const result = await authorise(request, env, "join");
       return result instanceof Response ? result : Response.json({ name: result.name });
     }
+    if (pathname === "/api/campaign/party-view" && request.method === "PUT") return setPartyView(request, env);
+    if (pathname === "/api/party" && request.method === "GET") return getParty(request, env);
     if (pathname === "/api/join" && request.method === "POST") return joinCampaign(request, env);
     if (pathname === "/api/character" && request.method === "GET") return loadCharacter(request, env);
     if (pathname === "/api/character" && request.method === "PUT") return saveCharacter(request, env);

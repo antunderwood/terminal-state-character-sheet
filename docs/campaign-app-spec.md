@@ -28,7 +28,7 @@ A Cloudflare app that serves the same character sheet and adds cloud saving. A G
 18. As a Player, I want to print my sheet from the app exactly as from the standalone file, so that table play is unchanged.
 19. As a Player, I want the sheet in the app to behave exactly like the standalone sheet, so that I do not learn two tools.
 20. As a Player, I want to see which Campaign my character belongs to, so that I know where it is stored.
-21. As a Player, I want to be unable to see or edit other players' characters through my link, so that my character is private to me and the GM.
+21. As a Player, I want to be unable to see or edit other players' characters through my link, so that my character is private to me and the GM. (Amended: a Player still cannot edit other characters or see their sheets. If the GM switches on the party view, a Player can see a read-only summary of name, Concept, Profession and Humanity type. See issue 19.)
 22. As a GM, I want to see a Roster of all characters in my Campaign, so that I can check the party at a glance.
 23. As a GM, I want each Roster row to show name, Concept and Profession, Humanity type and Social status, so that I can tell characters apart.
 24. As a GM, I want each Roster row to show current Health, Resolve and Firewall, so that I can see who is hurt, stressed or compromised.

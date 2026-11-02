@@ -34,7 +34,9 @@ JSON over HTTP. Tokens are sent in the `x-link-token` header, never in the URL.
 | Request | Result |
 |---|---|
 | `POST /api/campaigns` body `{"name": "..."}` | 201 `{name, gmLink, joinLink}`; links look like `<origin>/#gm=<token>` and `<origin>/#join=<token>` |
-| `GET /api/campaign` with a GM token | 200 `{name}` |
+| `GET /api/campaign` with a GM token | 200 `{name, partyView}` (`partyView` is false until the GM switches it on) |
+| `PUT /api/campaign/party-view` with a GM token, body `{"on": true}` or `false` | 200 `{partyView}`; 403 for a Join or Edit token, 400 for a body without a boolean |
+| `GET /api/party` with a Join or Edit token | 200 `{characters: [{name, concept, profession, humanityType, mine}]}` for the live characters of that Campaign, `mine` true only for the caller's own character (Edit token); 403 `The GM has not shared the party` while the party view is off, and 403 for a GM token. Never returns sheet data, vitals, Rep, Cred or times |
 | `GET /api/join` with a Join token | 200 `{name}` |
 | `POST /api/join` with a Join token | 201 `{editLink}`; creates a character in that Campaign: blank, or the body `{"sheet": {...}}` imports a sheet JSON file (validated and size capped like a save, summary columns computed, a file without `_v` is fine; 400 for a sheet that fails the shape check below, 413 over 1,000,000 characters, nothing created on error). The link (`<origin>/#edit=<token>`) is returned this once; only its hash is stored |
 | `GET /api/character` with an Edit token | 200 `{sheet, rev}` for that token's own character |
@@ -96,6 +98,8 @@ In the browser the host script exposes `window.TSHost` (`link`, `api(path, init)
 Export: the sheet's own Save to file button works unchanged in the app (it downloads the sheet state, which is exactly what the app stores, with no revision, id or link), for Edit link and GM-opened characters alike. Its Load from file also works and autosaves. The Roster Export button downloads the same file for any character. `tests/sheet/files.js` checks in headless Chrome that exported files, with or without `_v`, load in the sheet.
 
 ## Browser checks
+
+`node tests/e2e/party.mjs` checks the GM party view toggle and the Player party panel (Edit link, Join dialog, off message, names shown as text).
 
 `node tests/e2e/create-campaign.mjs` checks the Create a Campaign dialog shown at the bare address: it opens, makes a Campaign, shows the GM and Join links once, can be dismissed to use the sheet on its own, and is skipped when the address carries a link.
 

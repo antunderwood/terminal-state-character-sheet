@@ -63,7 +63,7 @@ describe("using a link", () => {
     const { body } = await createCampaign("Neon Rain");
     const res = await get("/api/campaign", tokenOf(body.gmLink));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ name: "Neon Rain" });
+    expect(await res.json()).toEqual({ name: "Neon Rain", partyView: false });
   });
 
   it("the Join link shows the Campaign name on the join endpoint", async () => {

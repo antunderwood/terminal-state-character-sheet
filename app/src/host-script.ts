@@ -41,7 +41,7 @@ export const HOST_SCRIPT = `<script>
   status.setAttribute("role", "status");
   status.style.cssText = "position:fixed;right:8px;bottom:8px;z-index:30;border:0;font:12px sans-serif;padding:2px 8px;background:#161026;color:#F0F0F7;border-radius:10px;opacity:.85;cursor:default";
   var noPrint = document.createElement("style");
-  noPrint.textContent = "@media print{#ts-host-status,#ts-host-dialog,#ts-host-conflict,#ts-host-problem{display:none!important}}#ts-host-conflict,#ts-host-problem{position:fixed;left:8px;right:8px;bottom:36px;z-index:40;max-width:40rem;margin:0 auto;font:14px sans-serif;background:#F0F0F7;color:#161026;border:2px solid #BA335C;border-radius:8px;padding:12px 16px}#ts-host-conflict p,#ts-host-problem p{margin:0 0 8px}#ts-host-conflict button,#ts-host-problem button{margin-right:8px}#ts-host-dialog{max-width:32rem;font:14px sans-serif;border:2px solid #161026;border-radius:8px;padding:16px}#ts-host-dialog input{width:100%;box-sizing:border-box;font:12px monospace;margin:8px 0}#ts-host-dialog button{margin-right:8px}";
+  noPrint.textContent = "@media print{#ts-host-status,#ts-party-btn,#ts-party-dialog,#ts-host-dialog,#ts-host-conflict,#ts-host-problem{display:none!important}}#ts-host-conflict,#ts-host-problem{position:fixed;left:8px;right:8px;bottom:36px;z-index:40;max-width:40rem;margin:0 auto;font:14px sans-serif;background:#F0F0F7;color:#161026;border:2px solid #BA335C;border-radius:8px;padding:12px 16px}#ts-host-conflict p,#ts-host-problem p{margin:0 0 8px}#ts-host-conflict button,#ts-host-problem button{margin-right:8px}#ts-host-dialog{max-width:32rem;font:14px sans-serif;border:2px solid #161026;border-radius:8px;padding:16px}#ts-host-dialog input{width:100%;box-sizing:border-box;font:12px monospace;margin:8px 0}#ts-host-dialog button{margin-right:8px}";
   document.head.appendChild(noPrint);
   document.body.appendChild(status);
 
@@ -316,7 +316,10 @@ export const HOST_SCRIPT = `<script>
     var imp = document.createElement("button");
     imp.type = "button"; imp.id = "ts-join-import"; imp.textContent = "Import a sheet file";
     var input = fileInput("ts-join-file");
-    d.append(title, text, build, imp, msg);
+    var party = document.createElement("button");
+    party.type = "button"; party.id = "ts-join-party"; party.textContent = "See the party";
+    party.addEventListener("click", showParty);
+    d.append(title, text, build, imp, party, msg);
     d.addEventListener("cancel", function (e) { e.preventDefault(); });
     build.addEventListener("click", function () { d.close(); d.remove(); joinCampaign(null); });
     imp.addEventListener("click", function () { input.click(); });
@@ -375,6 +378,55 @@ export const HOST_SCRIPT = `<script>
     });
   }
 
+  // ---- Party view (Players) ----
+  // A read-only list of the Campaign's characters, if the GM has shared it. Names are player
+  // input, so everything goes in with textContent.
+  function showParty() {
+    var old = document.getElementById("ts-party-dialog");
+    if (old) old.remove();
+    var d = document.createElement("dialog");
+    d.id = "ts-party-dialog";
+    d.style.cssText = "max-width:36rem;font:14px sans-serif;border:2px solid #161026;border-radius:8px;padding:16px";
+    var h = document.createElement("h2");
+    h.textContent = "The party";
+    var body = document.createElement("div");
+    body.textContent = "Loading...";
+    var close = document.createElement("button");
+    close.type = "button"; close.textContent = "Close";
+    close.addEventListener("click", function () { d.close(); d.remove(); });
+    d.append(h, body, close);
+    document.body.appendChild(d);
+    d.showModal();
+    api("/api/party").then(function (res) {
+      if (res.status === 403) { body.textContent = "The GM has not shared the party view."; return null; }
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }).then(function (data) {
+      if (!data) return;
+      body.textContent = "";
+      if (!data.characters.length) { body.textContent = "No characters yet."; return; }
+      var ul = document.createElement("ul");
+      ul.style.cssText = "list-style:none;padding:0;margin:0 0 12px";
+      data.characters.forEach(function (c) {
+        var li = document.createElement("li");
+        li.style.cssText = "padding:6px 0;border-bottom:1px solid #CDCBD8";
+        var name = document.createElement("b");
+        name.textContent = (c.name || "(unnamed)") + (c.mine ? " (you)" : "");
+        var rest = [c.concept, c.profession, c.humanityType].filter(Boolean).join(" / ");
+        li.append(name, document.createTextNode(rest ? " - " + rest : ""));
+        ul.appendChild(li);
+      });
+      body.appendChild(ul);
+    }, function () { body.textContent = "Could not load the party. Try again."; });
+  }
+  function addPartyButton() {
+    var b = document.createElement("button");
+    b.type = "button"; b.id = "ts-party-btn"; b.textContent = "Party";
+    b.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:30;border:0;font:12px sans-serif;padding:2px 8px;background:#161026;color:#F0F0F7;border-radius:10px;opacity:.85;cursor:pointer";
+    b.addEventListener("click", showParty);
+    document.body.appendChild(b);
+  }
+
   // ---- GM dashboard ----
   // #ts-gm covers the sheet and holds, top to bottom: the heading, #ts-gm-tools
   // (the Add character control; tickets 7 and 8 add their controls here) and the
@@ -414,6 +466,19 @@ export const HOST_SCRIPT = `<script>
     var newGm = el("button", "New GM link", { type: "button" });
     var newJoin = el("button", "New Join link", { type: "button" });
     tools.append(newGm, newJoin);
+    var partyLabel = el("label", " Let Players see the party (name, Concept, Profession, Humanity type)");
+    var partyBox = el("input", null, { type: "checkbox", id: "ts-gm-party" });
+    partyLabel.prepend(partyBox);
+    tools.append(partyLabel);
+    api("/api/campaign").then(function (res) { return res.json(); }).then(function (c) { partyBox.checked = c.partyView === true; }, function () {});
+    partyBox.addEventListener("change", function () {
+      var want = partyBox.checked;
+      partyBox.disabled = true;
+      api("/api/campaign/party-view", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ on: want }) })
+        .then(function (res) { if (!res.ok) throw new Error("HTTP " + res.status); return res.json(); })
+        .then(function (b) { partyBox.checked = b.partyView; }, function () { partyBox.checked = !want; message.textContent = "Could not change the party view. Try again."; })
+        .then(function () { partyBox.disabled = false; });
+    });
     var message = el("p", "", { role: "alert" });
     var tableHost = el("div");
     var scenariosHost = el("section", null, { id: "ts-gm-scenarios" });
@@ -978,8 +1043,8 @@ export const HOST_SCRIPT = `<script>
     status.style.cursor = "pointer";
     openCreate();
   }
-  else if (link.kind === "edit") loadCharacter();
-  else if (link.kind === "join") chooseJoin();
+  else if (link.kind === "edit") { addPartyButton(); loadCharacter(); }
+  else if (link.kind === "join") { addPartyButton(); chooseJoin(); }
   else startGm();
 })();
 </script>`;
