@@ -519,7 +519,7 @@ export const HOST_SCRIPT = `<script>
   function showRollLog() {
     var d = rollDialog("ts-roll-log", "Roll log");
     var body = el("div", "Loading...", { id: "ts-roll-log-body" });
-    var refresh = el("button", "Refresh", { type: "button" });
+    var refresh = el("button", "Refresh", { type: "button", id: "ts-roll-log-refresh" });
     var close = el("button", "Close", { type: "button" });
     close.addEventListener("click", function () { d.close(); });
     function load() {
@@ -605,6 +605,18 @@ export const HOST_SCRIPT = `<script>
     var newGm = el("button", "New GM link", { type: "button" });
     var newJoin = el("button", "New Join link", { type: "button" });
     tools.append(newGm, newJoin);
+    var clearLog = el("button", "Clear roll log", { type: "button", id: "ts-gm-clear-rolls" });
+    clearLog.addEventListener("click", function () {
+      if (!window.confirm("Clear the roll log? Every roll in this Campaign is deleted for everyone. This cannot be undone.")) return;
+      clearLog.disabled = true;
+      api("/api/rolls", { method: "DELETE" }).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        var shown = document.getElementById("ts-roll-log-refresh");
+        if (shown) shown.click();
+      }).catch(function () { window.alert("Could not clear the roll log. Try again."); })
+        .then(function () { clearLog.disabled = false; });
+    });
+    tools.append(clearLog);
     var partyLabel = el("label", " Let Players see the party (name, Concept, Profession, Humanity type)");
     var partyBox = el("input", null, { type: "checkbox", id: "ts-gm-party" });
     partyLabel.prepend(partyBox);

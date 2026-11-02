@@ -2,9 +2,9 @@ import sheet from "../../terminal-state-character-sheet.html";
 import { HOST_SCRIPT } from "./host-script";
 import { summarise } from "./roster";
 import { sheetProblem } from "./sheet-validation";
-import { handleRolls } from "./rolls";
+import { handleRolls, purgeRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
-import { handleTrash, isTrashRoute, purgeTrash } from "./trash";
+import { RETENTION_DAYS, handleTrash, isTrashRoute, purgeTrash } from "./trash";
 
 const MAX_BODY_CHARS = 4096;
 const MAX_NAME_CHARS = 100;
@@ -428,6 +428,11 @@ export default {
   },
   // Daily cron (wrangler.jsonc): purge items that have been in the trash too long.
   scheduled(controller, env, ctx): void {
-    ctx.waitUntil(purgeTrash(env, controller.scheduledTime));
+    ctx.waitUntil(
+      Promise.all([
+        purgeTrash(env, controller.scheduledTime),
+        purgeRolls(env, controller.scheduledTime, RETENTION_DAYS * 86_400_000),
+      ]),
+    );
   },
 } satisfies ExportedHandler<Env>;
