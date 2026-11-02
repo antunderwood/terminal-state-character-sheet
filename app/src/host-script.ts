@@ -28,6 +28,12 @@ export const HOST_SCRIPT = `<script>
     return m ? { kind: m[1], token: m[2] } : null;
   }
   link = readLink();
+  // Pasting a link into a tab already on this page only changes the fragment, so the page does not
+  // reload and this script would keep the old link: reload when the link in the address changes.
+  window.addEventListener("hashchange", function () {
+    var next = readLink();
+    if ((next && next.token) !== (link && link.token)) location.reload();
+  });
 
   var status = document.createElement("button");
   status.id = "ts-host-status";
