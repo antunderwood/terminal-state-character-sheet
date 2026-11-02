@@ -117,7 +117,7 @@ Rolling the attribute die and the skill die (the base dice) for an action. A 6 o
 _Avoid_: Check, throw
 
 **Push**:
-Re-rolling every die except the accuracy and datalink dice, once, after a Roll that had no mishap on the base dice. Not allowed on a passive roll. The app's roller offers it in a later ticket; the word is the rulebook's (pushing your roll).
+Re-rolling every base die (all dice except accuracy, datalink and helper dice), once, after a Roll that had no mishap on the base dice. Not allowed on a passive roll. All dice count after the Push. Success with no 1s has no ill effect and its surplus successes can buy Style. Failure costs a Condition (physical for BODY and FLEX, mental for TECH and COOL) and gives 1 Style; with gear, a reliability die is rolled and a 1 lowers reliability one Step. Any 1 after the Push is a fumble, or a jam with gear. The app records the outcome on the same Roll log entry and never changes the sheet; the word is the rulebook's (pushing your roll).
 
 **Accuracy die** and **Datalink die**:
 An extra die added to a Roll for a weapon (accuracy) or for hacking (datalink). It is rolled and its successes count, a Step modifier never changes it, and a Push never re-rolls it. A 1 on it is not a Mishap.
@@ -136,7 +136,7 @@ A 1 on a base die. It stops a Push. After a failed Push it costs a Condition and
 _Avoid_: Fumble (a fumble is a 1 after a Push, or a jam when using gear)
 
 **Roll log**:
-The Campaign's record of Rolls, newest first, readable with any of its three links. It shows who rolled, what for, the dice, the successes and any mishap, as text.
+The Campaign's record of Rolls, newest first, readable with any of its three links. It shows who rolled, what for, the dice, the successes and any mishap, as text. The GM can clear it; entries older than 30 days are removed automatically.
 _Avoid_: History, chat
 
 **Broken**:

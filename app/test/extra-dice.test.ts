@@ -159,6 +159,44 @@ describe("passive rolls", () => {
   });
 });
 
+describe("pushing a roll with extra dice", () => {
+  it("a push re-rolls the base dice but keeps accuracy, datalink and helper dice, and counts them all", async () => {
+    const { gm } = await newCampaign();
+    const c = await newCharacter(gm, "Vex");
+    fixed([3, 8], [7, 6], [8, 8], [2, 6], [9, 8]); // roll: base, accuracy, datalink, helper; push: base
+    const first = await api("POST", "/api/rolls", c.edit, { label: "", dice: [8], modifier: 0, accuracyDie: 6, datalinkDie: 8, helpers: [6] });
+    const entry = (await first.json()) as Rolled & { id: string };
+    const pushed = await api("POST", `/api/rolls/${entry.id}/push`, c.edit);
+    expect(pushed.status).toBe(200);
+    const body = (await pushed.json()) as { result: { push: { after: Die[]; successes: number } } };
+    expect(body.result.push.after).toEqual([
+      { size: 8, value: 9, kind: "base" },
+      { size: 6, value: 7, kind: "accuracy" },
+      { size: 8, value: 8, kind: "datalink" },
+      { size: 6, value: 2, kind: "helper" },
+    ]);
+    expect(body.result.push.successes).toBe(3);
+  });
+
+  it("a passive roll cannot be pushed", async () => {
+    const { gm } = await newCampaign();
+    const c = await newCharacter(gm, "Vex");
+    fixed([8, 8]);
+    const first = await api("POST", "/api/rolls", c.edit, { label: "", dice: [8], modifier: 0, passive: true });
+    const entry = (await first.json()) as { id: string };
+    expect((await api("POST", `/api/rolls/${entry.id}/push`, c.edit)).status).toBe(409);
+  });
+
+  it("a mishap on an accuracy die does not stop a push", async () => {
+    const { gm } = await newCampaign();
+    const c = await newCharacter(gm, "Vex");
+    fixed([8, 8], [1, 6], [7, 8]);
+    const first = await api("POST", "/api/rolls", c.edit, { label: "", dice: [8], modifier: 0, accuracyDie: 6 });
+    const entry = (await first.json()) as { id: string };
+    expect((await api("POST", `/api/rolls/${entry.id}/push`, c.edit)).status).toBe(200);
+  });
+});
+
 describe("free rolls", () => {
   it("the GM link can roll with no character: roller GM, dice as entered", async () => {
     const { gm } = await newCampaign();
