@@ -31,6 +31,36 @@ o.logText=dlg('ts-roll-log').textContent;o.logHtml=dlg('ts-roll-log').innerHTML;
   const logged = await api("GET", "/api/rolls", gm);
   check("the roll is in the Campaign log with the dice the sheet sent", logged.body.rolls.length === 1 && JSON.stringify(logged.body.rolls[0].request.dice) === "[8,10]", logged.body);
 
+  const helped = await dump("#edit=" + vex.edit, PRE + `
+await w(1500);
+document.querySelector('[data-roll="melee"]').click();await w(300);
+const add=dlg('ts-roll-add-helper');
+add.click();add.click();add.click();add.click();
+o.rows=document.querySelectorAll('.ts-roll-helper').length;
+o.note=dlg('ts-roll-helper-note').textContent;
+document.querySelectorAll('.ts-roll-helper')[0].value='8';
+dlg('ts-roll-passive').checked=true;
+dlg('ts-roll-go').click();await w(1000);
+o.result=dlg('ts-roll-result').textContent;
+`);
+  check("a fourth helper is refused in the panel", helped.rows === 3 && /At most 3/.test(helped.note), helped);
+  check("the result names the helper die and that the roll is passive", /\(helper\)/.test(helped.result) && /passive/.test(helped.result), helped);
+  const helpedLog = await api("GET", "/api/rolls", gm);
+  const last = helpedLog.body.rolls[0];
+  check("the helper dice and passive flag reach the Worker", JSON.stringify(last.request.helpers) === "[8,6,6]" && last.request.passive === true && last.result.dice.filter((d) => d.kind === "helper").length === 3, last);
+
+  const free = await dump("#gm=" + gm, PRE + `
+await w(1500);
+dlg('ts-roll-free-btn').click();await w(300);
+dlg('ts-roll-free-a').value='8';
+dlg('ts-roll-go').click();await w(300);
+o.needsLabel=dlg('ts-roll-result').textContent;
+dlg('ts-roll-label').value='Security door';
+dlg('ts-roll-go').click();await w(1000);
+o.result=dlg('ts-roll-result').textContent;
+`);
+  check("a free roll needs a label, then rolls as GM", /needs a label/.test(free.needsLabel) && /^GM, Security door: D8=\d+/.test(free.result), free);
+
   const joinPage = await dump("#join=" + join, PRE + `
 await w(1500);
 o.buttons=document.querySelectorAll('.ts-roll-btn').length;o.log=!!dlg('ts-roll-log-btn');

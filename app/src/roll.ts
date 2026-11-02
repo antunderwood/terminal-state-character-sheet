@@ -7,7 +7,8 @@
 // dice (ticket #27) are added as new kinds and are never re-rolled by a push.
 
 export type DieSize = 6 | 8 | 10 | 12;
-export type DieKind = "base";
+export type DieKind = "base" | "accuracy" | "datalink" | "helper";
+export const MAX_HELPERS = 3;
 export type Random = () => number; // a float in [0, 1)
 
 export const DIE_SIZES: readonly DieSize[] = [6, 8, 10, 12];
@@ -20,7 +21,11 @@ export interface DieResult {
 
 export interface RollRequest {
   dice: DieSize[]; // the base dice as the sheet shows them (at most two; none when the attribute is below D6)
-  modifier: number; // net steps, positive up, negative down
+  modifier: number; // net steps, positive up, negative down; applies to the base dice only
+  accuracyDie?: DieSize; // a weapon's accuracy die, rolled and counted, never re-rolled
+  datalinkDie?: DieSize; // a hacking datalink die, likewise
+  helpers?: DieSize[]; // up to three helpers, each rolling only their skill die
+  passive?: boolean; // a passive roll cannot be pushed
 }
 
 export interface RollResult {
@@ -28,7 +33,9 @@ export interface RollResult {
   zeroDice: boolean; // nothing left to roll: 2D6 rolled and both must succeed
   successes: number;
   success: boolean;
-  mishap: boolean; // any die shows a 1
+  mishap: boolean; // any base die shows a 1
+  extraMishap: boolean; // an accuracy, datalink or helper die shows a 1; not a mishap for the roller
+  passive: boolean;
   style: number; // surplus step-ups, 1 Style each
 }
 
@@ -71,16 +78,24 @@ export function roll(request: RollRequest, random: Random): RollResult {
   const stepped = applySteps(request.dice, request.modifier);
   const zeroDice = stepped.dice.length === 0;
   const sizes: DieSize[] = zeroDice ? [6, 6] : stepped.dice;
-  const dice: DieResult[] = sizes.map((size) => ({ size, value: 1 + Math.floor(random() * size), kind: "base" }));
-  const successes = zeroDice
-    ? dice.every((d) => d.value >= 6) ? 1 : 0
-    : dice.reduce((sum, d) => sum + successesOf(d.value, d.size), 0);
+  const rollDie = (size: DieSize, kind: DieKind): DieResult => ({ size, value: 1 + Math.floor(random() * size), kind });
+  const base = sizes.map((size) => rollDie(size, "base"));
+  const extra: DieResult[] = [];
+  if (request.accuracyDie) extra.push(rollDie(request.accuracyDie, "accuracy"));
+  if (request.datalinkDie) extra.push(rollDie(request.datalinkDie, "datalink"));
+  for (const size of request.helpers ?? []) extra.push(rollDie(size, "helper"));
+  const baseSuccesses = zeroDice
+    ? base.every((d) => d.value >= 6) ? 1 : 0
+    : base.reduce((sum, d) => sum + successesOf(d.value, d.size), 0);
+  const successes = extra.reduce((sum, d) => sum + successesOf(d.value, d.size), baseSuccesses);
   return {
-    dice,
+    dice: [...base, ...extra],
     zeroDice,
     successes,
     success: successes > 0,
-    mishap: dice.some((d) => d.value === 1),
+    mishap: base.some((d) => d.value === 1),
+    extraMishap: extra.some((d) => d.value === 1),
+    passive: request.passive === true,
     style: stepped.style,
   };
 }

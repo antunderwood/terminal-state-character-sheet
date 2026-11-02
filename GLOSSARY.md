@@ -119,8 +119,20 @@ _Avoid_: Check, throw
 **Push**:
 Re-rolling every die except the accuracy and datalink dice, once, after a Roll that had no mishap on the base dice. Not allowed on a passive roll. The app's roller offers it in a later ticket; the word is the rulebook's (pushing your roll).
 
+**Accuracy die** and **Datalink die**:
+An extra die added to a Roll for a weapon (accuracy) or for hacking (datalink). It is rolled and its successes count, a Step modifier never changes it, and a Push never re-rolls it. A 1 on it is not a Mishap.
+
+**Helper**:
+Another character who helps a Roll. Each helper rolls only their skill die, their successes are added to the roller's, and a 1 on a helper die is not a Mishap for the roller. At most three helpers on one Roll.
+
+**Passive roll**:
+A Roll marked passive, such as one made without actively acting. It cannot be Pushed.
+
+**Free roll**:
+A Roll the GM makes with no character: the roller is shown as GM, the dice are entered by hand and a label is required. Player links cannot make one.
+
 **Mishap**:
-A 1 on any die. It stops a Push. After a failed Push it costs a Condition and, with gear, may lower the gear's reliability one Step.
+A 1 on a base die. It stops a Push. After a failed Push it costs a Condition and, with gear, may lower the gear's reliability one Step.
 _Avoid_: Fumble (a fumble is a 1 after a Push, or a jam when using gear)
 
 **Roll log**:
