@@ -14,7 +14,7 @@
 //   any character of the Campaign into the sheet, saved through the same
 //   autosave to the GM endpoint. See the "GM dashboard" section at the end.
 //
-// Edit and GM links also get a Roll button on each attribute and skill and a Roll log button
+// Edit and GM links also get a Roll log button; in Play mode each attribute and skill is a roll target
 //   (see "Dice roller"); the Worker rolls and the roller never changes the sheet.
 //
 // With a link, the host also stops the sheet writing to this browser (TSSheet.localSave = false)
@@ -468,7 +468,61 @@ export const HOST_SCRIPT = `<script>
         f.removeAttribute("data-ts-lock");
       }
     });
+    applyTargets();
   }
+  // In Play mode each attribute (its die row) and skill row is a click target for the roll panel
+  // (see "Dice roller"); Edit mode and links without a roller have none. Marked with data-ts-roll.
+  var rollerOn = false;
+  function rollTargets() {
+    var out = [];
+    Object.keys(ROLL_ATT).forEach(function (att) {
+      var f = document.querySelector('select[data-k="' + att + '"]');
+      var row = f && f.closest(".ah");
+      if (row) out.push({ row: row, key: att, label: att.toUpperCase() });
+      ROLL_ATT[att].forEach(function (skill) {
+        var sf = document.querySelector('[data-k="' + skill + '"]');
+        var sr = sf && sf.closest(".sk");
+        if (sr) out.push({ row: sr, key: skill, label: skill.toUpperCase() });
+      });
+    });
+    return out;
+  }
+  function applyTargets() {
+    var on = rollerOn && modeOn && mode === "play";
+    document.querySelectorAll("[data-ts-roll]").forEach(function (r) {
+      if (on) return;
+      ["data-ts-roll", "tabindex", "role", "aria-label"].forEach(function (a) { r.removeAttribute(a); });
+      r.classList.remove("ts-target");
+    });
+    if (!on) return;
+    rollTargets().forEach(function (t) {
+      if (t.row.hasAttribute("data-ts-roll")) return;
+      t.row.setAttribute("data-ts-roll", t.key);
+      t.row.setAttribute("tabindex", "0");
+      t.row.setAttribute("role", "button");
+      t.row.setAttribute("aria-label", "Roll " + t.label);
+      t.row.classList.add("ts-target");
+    });
+  }
+  function openTarget(row) {
+    var key = row.getAttribute("data-ts-roll");
+    if (ROLL_ATT[key]) { showRoll(key.toUpperCase(), key, null); return; }
+    Object.keys(ROLL_ATT).forEach(function (att) {
+      if (ROLL_ATT[att].indexOf(key) >= 0) showRoll(key.toUpperCase(), att, key);
+    });
+  }
+  // Capture phase, so the read-only die inside a locked skill row still reaches the row. Tick boxes
+  // (the Condition toggle in an attribute row) keep their own click.
+  document.addEventListener("click", function (e) {
+    var row = e.target.closest && e.target.closest("[data-ts-roll]");
+    if (row && !e.target.closest(".tg")) openTarget(row);
+  }, true);
+  document.addEventListener("keydown", function (e) {
+    if ((e.key === "Enter" || e.key === " ") && e.target.hasAttribute && e.target.hasAttribute("data-ts-roll")) {
+      e.preventDefault();
+      openTarget(e.target);
+    }
+  }, true);
   function setMode(next, remember) {
     mode = next;
     if (remember) { try { localStorage.setItem(MODE_KEY, next); } catch (e) { /* storage unavailable: the choice just is not remembered */ } }
@@ -512,7 +566,7 @@ export const HOST_SCRIPT = `<script>
   }
 
   // ---- Dice roller (Edit and GM links) ----
-  // Each attribute and skill on the sheet gets a Roll button. It reads the current dice from
+  // In Play mode each attribute and skill on the sheet opens the roll panel when clicked. It reads the current dice from
   // TSSheet.collect() (the attribute die already stepped down for its Condition, as the sheet
   // shows it), asks for a step modifier, and POSTs to /api/rolls: the Worker rolls, so the
   // shared log can be trusted. The roller never writes to the sheet. Names and labels are
@@ -762,19 +816,9 @@ export const HOST_SCRIPT = `<script>
   }
   function addRoller() {
     if (document.getElementById("ts-roll-log-btn")) return; // a Join link becomes an Edit link in place
-    document.head.appendChild(el("style", "@media print{.ts-roll-btn,#ts-roll-log-btn,#ts-roll-free-btn,#ts-roll-dialog,#ts-roll-log{display:none!important}}.ts-roll-btn{font:10px sans-serif;margin-left:4px;padding:0 4px;cursor:pointer}"));
-    function addButton(key, label, att, skill) {
-      var field = document.querySelector('[data-k="' + key + '"]');
-      var anchor = field && (field.closest(".hx") || field);
-      if (!anchor) return;
-      var b = el("button", "Roll", { type: "button", "class": "ts-roll-btn", "data-roll": key, "aria-label": "Roll " + label });
-      b.addEventListener("click", function () { showRoll(label, att, skill); });
-      anchor.after(b);
-    }
-    Object.keys(ROLL_ATT).forEach(function (att) {
-      addButton(att, att.toUpperCase(), att, null);
-      ROLL_ATT[att].forEach(function (skill) { addButton(skill, skill.toUpperCase(), att, skill); });
-    });
+    document.head.appendChild(el("style", "@media print{#ts-roll-log-btn,#ts-roll-free-btn,#ts-roll-dialog,#ts-roll-log{display:none!important}}.ts-target{cursor:pointer}.ts-target:focus-visible{outline:3px solid #E2643A;outline-offset:2px;border-radius:4px}.ts-target input,.ts-target select{pointer-events:none}"));
+    rollerOn = true;
+    applyTargets();
     var log = el("button", "Roll log", { type: "button", id: "ts-roll-log-btn" });
     log.style.cssText = "position:fixed;left:8px;bottom:32px;z-index:30;border:0;font:12px sans-serif;padding:2px 8px;background:#161026;color:#F0F0F7;border-radius:10px;opacity:.85;cursor:pointer";
     log.addEventListener("click", showRollLog);

@@ -45,7 +45,7 @@ o.rollButtons=document.querySelectorAll('.ts-roll-btn').length;
   check("the tick boxes were saved to the character", stored.body.sheet.st0 === true && stored.body.sheet.hzSick === true, stored.body.sheet);
   check("scripted values (builder, auto-fill) still reach a locked field", play.typed === "Changed by script", play);
   check("the toggle is hidden in print", play.printHidden, play);
-  check("the Roll buttons are unchanged", play.rollButtons === 16, play);
+  check("there are no Roll buttons", play.rollButtons === 0, play);
 
   // Switching to Edit unlocks, and edits autosave; the choice is saved in local storage only.
   const edit = await dump("#edit=" + vex.edit, PRE + `

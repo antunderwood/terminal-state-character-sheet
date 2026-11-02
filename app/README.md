@@ -6,7 +6,7 @@ Served at https://terminal-state.flying-ant.uk (custom domain route in `wrangler
 
 ## Edit and Play modes
 
-The host script adds an Edit | Play toggle to the sheet for Edit links and the GM's opened character. Play locks every `data-k` field that is not a tick box or toggle (the `tg` class): inputs become read-only with `aria-readonly`, selects disabled with `aria-disabled`. A MutationObserver re-applies the lock if the sheet re-renders fields, and values the sheet sets by script (builder, auto-fill, `TSSheet.apply`) still go through. The choice is kept in local storage under `ts-host-mode` only. The standalone sheet is unchanged.
+The host script adds an Edit | Play toggle to the sheet for Edit links and the GM's opened character. Play locks every `data-k` field that is not a tick box or toggle (the `tg` class): inputs become read-only with `aria-readonly`, selects disabled with `aria-disabled`. A MutationObserver re-applies the lock if the sheet re-renders fields, and values the sheet sets by script (builder, auto-fill, `TSSheet.apply`) still go through. The choice is kept in local storage under `ts-host-mode` only. In Play mode only (and only where the roller exists: Edit links and the GM's opened character) each attribute's die row and each of the 12 skill rows becomes a roll target (`data-ts-roll`, `role=button`, `tabindex=0`, pointer cursor, focus outline) that opens the roll panel; a delegated capture-phase click handler on the document lets clicks on locked inputs through (their pointer events are off, so the row gets them), and Enter or Space activate a focused target. The Condition tick box in an attribute row keeps its own click. Edit mode has no targets and no Roll buttons. The standalone sheet is unchanged.
 
 ## Local development
 
@@ -113,7 +113,7 @@ Export: the sheet's own Save to file button works unchanged in the app (it downl
 
 `node tests/e2e/modes.mjs` checks the Edit and Play modes: the toggle (absent without a character, hidden in print), locked and announced fields in Play, tick boxes still saving, Edit unlocking, new characters and the builder in Edit, existing ones and the GM's opened character in Play, the remembered choice (local storage only, safe if storage fails), and the builder and Load from file switching to Edit.
 
-`node tests/e2e/rolls.mjs` checks the dice roller: a Roll button on each attribute and skill, the panel's dice (attribute stepped down for a Condition), a roll, a push with its outcome as text, the Roll log as text, adding helpers (a fourth is refused), a passive roll, the GM's free roll, no roller on a Join link, and the GM dashboard's Clear roll log button.
+`node tests/e2e/rolls.mjs` checks the dice roller: no Roll buttons, Play-mode click and keyboard roll targets on the 4 attributes and 12 skills (not Drive), no panel in Edit, the panel's dice (attribute stepped down for a Condition), a roll, a push with its outcome as text, the Roll log as text, adding helpers (a fourth is refused), a passive roll, the GM's free roll, no roller on a Join link, and the GM dashboard's Clear roll log button.
 
 `node tests/e2e/party.mjs` checks the GM party view toggle and the Player party panel (Edit link, Join dialog, off message, names shown as text).
 
