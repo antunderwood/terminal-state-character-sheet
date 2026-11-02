@@ -14,11 +14,16 @@
 //   any character of the Campaign into the sheet, saved through the same
 //   autosave to the GM endpoint. See the "GM dashboard" section at the end.
 //
+// Edit and GM links also get a Roll button on each attribute and skill and a Roll log button
+//   (see "Dice roller"); the Worker rolls and the roller never changes the sheet.
+//
 // With a link, the host also stops the sheet writing to this browser (TSSheet.localSave = false)
 // and removes the standalone sheet's saved copy, so no character is kept in localStorage.
 //
 // This is thin page code: the Worker tests cover the API; tests/e2e drives this script in a real browser.
 // Written with plain string concatenation because it lives in a template literal.
+import { DIE_SIZES, MAX_HELPERS, MAX_STEPS } from "./roll";
+
 export const HOST_SCRIPT = `<script>
 (function () {
   var SAVE_DELAY_MS = 800;
@@ -350,6 +355,7 @@ export const HOST_SCRIPT = `<script>
       link = readLink();
       characterPath = "/api/character";
       retryLoad = loadCharacter;
+      addRoller();
       setStatus("Your character is created", "saved");
       // The Edit link comes first: whatever happens to the sheet after this, the Player has the link.
       showEditLink(body.editLink, function () {
@@ -427,6 +433,282 @@ export const HOST_SCRIPT = `<script>
     document.body.appendChild(b);
   }
 
+  // ---- Dice roller (Edit and GM links) ----
+  // Each attribute and skill on the sheet gets a Roll button. It reads the current dice from
+  // TSSheet.collect() (the attribute die already stepped down for its Condition, as the sheet
+  // shows it), asks for a step modifier, and POSTs to /api/rolls: the Worker rolls, so the
+  // shared log can be trusted. The roller never writes to the sheet. Names and labels are
+  // player input, so everything goes in with textContent.
+  var ROLL_ATT = { body: ["endure", "force", "melee"], flex: ["agility", "shoot", "stealth"], tech: ["datamine", "fix", "heal"], cool: ["observe", "persuade", "street"] };
+  var ROLL_DICE = ["D6", "D8", "D10", "D12"];
+  var MAX_HELPERS = ${MAX_HELPERS};
+  var MAX_STEPS = ${MAX_STEPS};
+  var DIE_SIZES = ${JSON.stringify(DIE_SIZES)};
+  // The sheet's dice always show a value, so a blank or unknown one means no die (untrained): null.
+  function dieSize(value) {
+    var i = ROLL_DICE.indexOf(value);
+    return i < 0 ? null : 6 + 2 * i;
+  }
+  // The attribute's current die as a size, or null when its Condition steps it below D6.
+  function currentAttributeDie(sheet, att) {
+    var i = ROLL_DICE.indexOf(sheet[att]);
+    if (i < 0) return null;
+    if (sheet[att + "c"] === true) i -= 1;
+    return i < 0 ? null : 6 + 2 * i;
+  }
+  function rollDice(att, skill) {
+    var sheet = TSSheet.collect();
+    var dice = [];
+    var a = currentAttributeDie(sheet, att);
+    if (a !== null) dice.push(a);
+    var k = skill ? dieSize(sheet[skill]) : null;
+    if (k !== null) dice.push(k);
+    return dice;
+  }
+  function openedCharacterId() {
+    // Written without regex escapes, which a template literal would eat.
+    var parts = characterPath.split("/");
+    return parts.length === 5 && parts[2] === "roster" ? parts[4] : null;
+  }
+  function describeRoll(entry) {
+    var r = entry.result;
+    // Kinds other than base are named in text: D10=7 (accuracy).
+    var parts = r.dice.map(function (d) { return "D" + d.size + "=" + d.value + (d.kind && d.kind !== "base" ? " (" + d.kind + ")" : ""); }).join(" ");
+    var text = entry.roller + ", " + entry.label + ": " + parts + ", " + r.successes + (r.successes === 1 ? " success" : " successes") + (r.success ? "" : " (failed)");
+    if (r.zeroDice) text += ", zero dice (2D6, both must succeed)";
+    if (r.mishap) text += ", mishap";
+    if (r.extraMishap) text += ", 1 on an accuracy, datalink or helper die (not a mishap)";
+    if (r.passive) text += ", passive (cannot be pushed)";
+    if (r.style > 0) text += ", Style +" + r.style;
+    if (r.push) text += ". " + describePush(r.push);
+    return text;
+  }
+  function describePush(p) {
+    // Each die as before -> after, with its kind unless base: D8: 3 -> 7. Kept dice show the same value twice.
+    var parts = p.after.map(function (d, i) {
+      var was = p.before && p.before[i] ? p.before[i].value : d.value;
+      return "D" + d.size + (d.kind && d.kind !== "base" ? " (" + d.kind + ")" : "") + ": " + was + " -> " + d.value;
+    }).join(", ");
+    var text = "Pushed: " + parts + "; " + p.successes + (p.successes === 1 ? " success" : " successes") + (p.success ? "" : " (failed)");
+    if (p.noIllEffect) text += ", no ill effect";
+    if (p.success && p.surplusSuccesses > 0) text += ", " + p.surplusSuccesses + " surplus " + (p.surplusSuccesses === 1 ? "success" : "successes") + " can buy Style";
+    if (!p.success) text += ", " + (p.condition ? p.condition + " Condition" : "a Condition") + ", Style +" + p.styleGained;
+    if (p.fumble) text += ", fumble";
+    if (p.jam) text += ", jam";
+    if (p.reliability) text += ", reliability die D" + p.reliability.die + "=" + p.reliability.value + (p.reliability.drops ? " (reliability drops one Step)" : " (reliability holds)");
+    return text;
+  }
+  // A roll can be pushed once, unless a base die showed a 1 or it is passive; the Worker enforces it too.
+  function canPush(entry) {
+    var r = entry.result;
+    if (r.push || (entry.request && entry.request.passive)) return false;
+    return !r.dice.some(function (d) { return d.kind === "base" && d.value === 1; });
+  }
+  function pushButton(entry, onDone) {
+    var b = el("button", "Push", { type: "button", "class": "ts-roll-push" });
+    b.addEventListener("click", function () {
+      b.disabled = true;
+      api("/api/rolls/" + entry.id + "/push", { method: "POST" }).then(function (res) {
+        return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+      }).then(function (out) {
+        if (!out.ok) { b.disabled = false; onDone(null, out.data.error || "The push could not be made."); return; }
+        onDone(out.data);
+      }, function () { b.disabled = false; onDone(null, "The push could not be made. Try again."); });
+    });
+    return b;
+  }
+  // The stored state of one roll, from the log; null when it cannot be loaded.
+  function fetchEntry(id) {
+    return api("/api/rolls").then(function (res) {
+      return res.ok ? res.json() : null;
+    }).then(function (data) {
+      return data ? data.rolls.filter(function (r) { return r.id === id; })[0] || null : null;
+    }, function () { return null; });
+  }
+  function rollDialog(id, title) {
+    var old = document.getElementById(id);
+    if (old) old.remove();
+    var d = el("dialog", null, { id: id });
+    d.style.cssText = "max-width:36rem;font:14px sans-serif;border:2px solid #161026;border-radius:8px;padding:16px";
+    d.appendChild(el("h2", title));
+    d.addEventListener("close", function () { d.remove(); });
+    return d;
+  }
+  function dieSelect(id, none) {
+    var s = el("select", null, id ? { id: id } : {});
+    s.appendChild(el("option", none, { value: "" }));
+    DIE_SIZES.forEach(function (n) { s.appendChild(el("option", "D" + n, { value: String(n) })); });
+    return s;
+  }
+  // free: the GM's roll with no character, so the pool is entered by hand and the label is typed.
+  function showRoll(label, att, skill, free) {
+    var d = rollDialog("ts-roll-dialog", free ? "Free roll" : "Roll " + label);
+    var dice = free ? [] : rollDice(att, skill);
+    var labelInput = null, freeA = null, freeB = null;
+    var pool;
+    if (free) {
+      labelInput = el("input", null, { id: "ts-roll-label", type: "text", maxlength: "100" });
+      freeA = dieSelect("ts-roll-free-a", "none");
+      freeB = dieSelect("ts-roll-free-b", "none");
+      pool = el("p", "Label ");
+      pool.append(labelInput, el("br"), "Dice (none rolls 2D6, both must succeed) ", freeA, " ", freeB);
+    } else {
+      pool = el("p", "Dice: " + (dice.length ? dice.map(function (s) { return "D" + s; }).join(" + ") : "none (rolls 2D6, both must succeed)"));
+    }
+    var mod = el("input", null, { id: "ts-roll-mod", type: "number", min: "-" + MAX_STEPS, max: String(MAX_STEPS), step: "1", value: "0" });
+    mod.style.width = "4rem";
+    var modLabel = el("label", "Step modifier, base dice only (up is positive, down is negative) ");
+    modLabel.appendChild(mod);
+    var accuracy = dieSelect("ts-roll-accuracy", "none");
+    var accuracyLabel = el("label", "Accuracy die ");
+    accuracyLabel.appendChild(accuracy);
+    var datalink = dieSelect("ts-roll-datalink", "none");
+    var datalinkLabel = el("label", "Datalink die ");
+    datalinkLabel.appendChild(datalink);
+    var helpers = el("div", null, { id: "ts-roll-helpers" });
+    var addHelper = el("button", "Add helper", { type: "button", id: "ts-roll-add-helper" });
+    var helperNote = el("span", null, { id: "ts-roll-helper-note", role: "status" });
+    addHelper.addEventListener("click", function () {
+      if (helpers.children.length >= MAX_HELPERS) { helperNote.textContent = "At most " + MAX_HELPERS + " helpers."; return; }
+      helperNote.textContent = "";
+      var row = el("div");
+      var pick = dieSelect(null, "helper skill die");
+      pick.className = "ts-roll-helper";
+      pick.value = "6";
+      var drop = el("button", "Remove", { type: "button" });
+      drop.addEventListener("click", function () { row.remove(); helperNote.textContent = ""; });
+      row.append("Helper ", pick, " ", drop);
+      helpers.appendChild(row);
+    });
+    var gear = el("input", null, { id: "ts-roll-gear", type: "checkbox" });
+    var gearLabel = el("label", " Using gear");
+    gearLabel.prepend(gear);
+    var reliability = dieSelect("ts-roll-reliability", "reliability die");
+    reliability.style.display = "none";
+    gear.addEventListener("change", function () { reliability.style.display = gear.checked ? "" : "none"; });
+    var passive = el("input", null, { id: "ts-roll-passive", type: "checkbox" });
+    var passiveLabel = el("label", " Passive (cannot be pushed)");
+    passiveLabel.prepend(passive);
+    var go = el("button", "Roll", { type: "button", id: "ts-roll-go" });
+    var close = el("button", "Close", { type: "button" });
+    close.addEventListener("click", function () { d.close(); });
+    var out = el("div", null, { id: "ts-roll-result", role: "status" });
+    out.style.cssText = "margin:12px 0;font-weight:600";
+    var pushSlot = el("div", null, { id: "ts-roll-push-slot" });
+    // One text element shows the entry; a failed push reloads the stored entry so the Push
+    // button matches the real state (already pushed, refused) instead of stacking messages.
+    function showEntry(entry, note) {
+      out.textContent = describeRoll(entry) + (note ? " (" + note + ")" : "");
+      pushSlot.textContent = "";
+      if (!canPush(entry)) return;
+      pushSlot.appendChild(pushButton(entry, function (pushed, message) {
+        if (pushed) { showEntry(pushed, ""); return; }
+        fetchEntry(entry.id).then(function (fresh) { showEntry(fresh || entry, message); });
+      }));
+    }
+    go.addEventListener("click", function () {
+      var steps = Number(mod.value);
+      if (!Number.isInteger(steps) || steps < -MAX_STEPS || steps > MAX_STEPS) { out.textContent = "The step modifier must be a whole number from -" + MAX_STEPS + " to " + MAX_STEPS + "."; return; }
+      var rolledLabel = label;
+      var rolledDice = dice;
+      if (free) {
+        rolledLabel = labelInput.value.trim();
+        if (!rolledLabel) { out.textContent = "A free roll needs a label."; return; }
+        rolledDice = [freeA.value, freeB.value].filter(function (v) { return v !== ""; }).map(Number).sort(function (a, b) { return b - a; });
+      }
+      go.disabled = true;
+      var body = { label: rolledLabel, dice: rolledDice, modifier: steps };
+      if (att) body.attribute = att;
+      if (accuracy.value) body.accuracyDie = Number(accuracy.value);
+      if (datalink.value) body.datalinkDie = Number(datalink.value);
+      var picks = Array.prototype.map.call(helpers.querySelectorAll("select"), function (s) { return Number(s.value); }).filter(function (n) { return n > 0; });
+      if (picks.length) body.helpers = picks;
+      if (passive.checked) body.passive = true;
+      if (gear.checked) {
+        body.gear = true;
+        if (reliability.value) body.reliabilityDie = Number(reliability.value);
+      }
+      var as = free ? null : openedCharacterId();
+      if (as) body.characterId = as;
+      api("/api/rolls", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (entry) {
+        showEntry(entry, "");
+        go.disabled = false;
+      }, function () {
+        out.textContent = "The roll could not be made. Try again.";
+        go.disabled = false;
+      });
+    });
+    d.append(pool, modLabel, el("br"), accuracyLabel, " ", datalinkLabel, el("br"), helpers, addHelper, " ", helperNote, el("br"), gearLabel, " ", reliability, el("br"), passiveLabel, el("br"), el("br"), go, close, out, pushSlot);
+    document.body.appendChild(d);
+    d.showModal();
+  }
+  function showRollLog() {
+    var d = rollDialog("ts-roll-log", "Roll log");
+    var note = el("div", null, { id: "ts-roll-log-note", role: "status" });
+    var body = el("div", "Loading...", { id: "ts-roll-log-body" });
+    var refresh = el("button", "Refresh", { type: "button", id: "ts-roll-log-refresh" });
+    var close = el("button", "Close", { type: "button" });
+    close.addEventListener("click", function () { d.close(); });
+    function load() {
+      api("/api/rolls").then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (data) {
+        body.textContent = "";
+        if (!data.rolls.length) { body.textContent = "No rolls yet."; return; }
+        var ul = el("ul");
+        ul.style.cssText = "list-style:none;padding:0;margin:0 0 12px";
+        data.rolls.forEach(function (entry) {
+          var li = el("li", describeRoll(entry) + " (" + new Date(entry.createdAt).toLocaleTimeString() + ")");
+          li.style.cssText = "padding:6px 0;border-bottom:1px solid #CDCBD8";
+          if (canPush(entry)) {
+            li.appendChild(document.createTextNode(" "));
+            li.appendChild(pushButton(entry, function (pushed, message) {
+              note.textContent = pushed ? "" : message;
+              load();
+            }));
+          }
+          ul.appendChild(li);
+        });
+        body.appendChild(ul);
+      }, function () { body.textContent = "Could not load the roll log. Try again."; });
+    }
+    refresh.addEventListener("click", load);
+    d.append(note, body, refresh, close);
+    document.body.appendChild(d);
+    d.showModal();
+    load();
+  }
+  function addRoller() {
+    if (document.getElementById("ts-roll-log-btn")) return; // a Join link becomes an Edit link in place
+    document.head.appendChild(el("style", "@media print{.ts-roll-btn,#ts-roll-log-btn,#ts-roll-free-btn,#ts-roll-dialog,#ts-roll-log{display:none!important}}.ts-roll-btn{font:10px sans-serif;margin-left:4px;padding:0 4px;cursor:pointer}"));
+    function addButton(key, label, att, skill) {
+      var field = document.querySelector('[data-k="' + key + '"]');
+      var anchor = field && (field.closest(".hx") || field);
+      if (!anchor) return;
+      var b = el("button", "Roll", { type: "button", "class": "ts-roll-btn", "data-roll": key, "aria-label": "Roll " + label });
+      b.addEventListener("click", function () { showRoll(label, att, skill); });
+      anchor.after(b);
+    }
+    Object.keys(ROLL_ATT).forEach(function (att) {
+      addButton(att, att.toUpperCase(), att, null);
+      ROLL_ATT[att].forEach(function (skill) { addButton(skill, skill.toUpperCase(), att, skill); });
+    });
+    var log = el("button", "Roll log", { type: "button", id: "ts-roll-log-btn" });
+    log.style.cssText = "position:fixed;left:8px;bottom:32px;z-index:30;border:0;font:12px sans-serif;padding:2px 8px;background:#161026;color:#F0F0F7;border-radius:10px;opacity:.85;cursor:pointer";
+    log.addEventListener("click", showRollLog);
+    document.body.appendChild(log);
+    if (link.kind === "gm") {
+      var free = el("button", "Free roll", { type: "button", id: "ts-roll-free-btn" });
+      free.style.cssText = log.style.cssText.replace("left:8px", "left:96px");
+      free.addEventListener("click", function () { showRoll("", null, null, true); });
+      document.body.appendChild(free);
+    }
+  }
+
   // ---- GM dashboard ----
   // #ts-gm covers the sheet and holds, top to bottom: the heading, #ts-gm-tools
   // (the Add character control; tickets 7 and 8 add their controls here) and the
@@ -466,6 +748,18 @@ export const HOST_SCRIPT = `<script>
     var newGm = el("button", "New GM link", { type: "button" });
     var newJoin = el("button", "New Join link", { type: "button" });
     tools.append(newGm, newJoin);
+    var clearLog = el("button", "Clear roll log", { type: "button", id: "ts-gm-clear-rolls" });
+    clearLog.addEventListener("click", function () {
+      if (!window.confirm("Clear the roll log? Every roll in this Campaign is deleted for everyone. This cannot be undone.")) return;
+      clearLog.disabled = true;
+      api("/api/rolls", { method: "DELETE" }).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        var shown = document.getElementById("ts-roll-log-refresh");
+        if (shown) shown.click();
+      }).catch(function () { window.alert("Could not clear the roll log. Try again."); })
+        .then(function () { clearLog.disabled = false; });
+    });
+    tools.append(clearLog);
     var partyLabel = el("label", " Let Players see the party (name, Concept, Profession, Humanity type)");
     var partyBox = el("input", null, { type: "checkbox", id: "ts-gm-party" });
     partyLabel.prepend(partyBox);
@@ -1043,8 +1337,8 @@ export const HOST_SCRIPT = `<script>
     status.style.cursor = "pointer";
     openCreate();
   }
-  else if (link.kind === "edit") { addPartyButton(); loadCharacter(); }
+  else if (link.kind === "edit") { addPartyButton(); addRoller(); loadCharacter(); }
   else if (link.kind === "join") { addPartyButton(); chooseJoin(); }
-  else startGm();
+  else { addRoller(); startGm(); }
 })();
 </script>`;

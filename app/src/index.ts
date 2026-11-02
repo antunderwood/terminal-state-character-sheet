@@ -2,8 +2,9 @@ import sheet from "../../terminal-state-character-sheet.html";
 import { HOST_SCRIPT } from "./host-script";
 import { summarise } from "./roster";
 import { sheetProblem } from "./sheet-validation";
+import { handlePush, handleRolls, purgeRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
-import { handleTrash, isTrashRoute, purgeTrash } from "./trash";
+import { DAY_MS, RETENTION_DAYS, handleTrash, isTrashRoute, purgeTrash } from "./trash";
 
 const MAX_BODY_CHARS = 4096;
 const MAX_NAME_CHARS = 100;
@@ -414,6 +415,17 @@ export default {
       const response = await handleScenarios(request, env, caller.campaignId, pathname);
       if (response) return response;
     }
+    if (pathname === "/api/rolls") {
+      const caller = await identify(request, env);
+      if (caller instanceof Response) return caller;
+      return handleRolls(request, env, caller);
+    }
+    const pushRoll = /^\/api\/rolls\/([A-Za-z0-9-]+)\/push$/.exec(pathname);
+    if (pushRoll) {
+      const caller = await identify(request, env);
+      if (caller instanceof Response) return caller;
+      return handlePush(request, env, caller, pushRoll[1]);
+    }
     if (pathname === "/api/reissue/gm" && request.method === "POST") return reissueGmLink(request, env);
     if (pathname === "/api/reissue/join" && request.method === "POST") return reissueJoinLink(request, env);
     const reissueEdit = /^\/api\/roster\/characters\/([A-Za-z0-9-]+)\/reissue$/.exec(pathname);
@@ -422,6 +434,11 @@ export default {
   },
   // Daily cron (wrangler.jsonc): purge items that have been in the trash too long.
   scheduled(controller, env, ctx): void {
-    ctx.waitUntil(purgeTrash(env, controller.scheduledTime));
+    ctx.waitUntil(
+      Promise.allSettled([
+        purgeTrash(env, controller.scheduledTime),
+        purgeRolls(env, controller.scheduledTime, RETENTION_DAYS * DAY_MS),
+      ]),
+    );
   },
 } satisfies ExportedHandler<Env>;
