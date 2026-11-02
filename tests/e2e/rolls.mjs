@@ -44,6 +44,15 @@ await w(1500);
 o.buttons=document.querySelectorAll('.ts-roll-btn').length;o.log=!!dlg('ts-roll-log-btn');
 `);
   check("a Join link alone gets no roller", joinPage.buttons === 0 && joinPage.log === false, joinPage);
+
+  const gmPage = await dump("#gm=" + gm, PRE + `
+window.confirm=q=>{o.asked=q;return true};
+await w(1500);
+document.getElementById('ts-gm-clear-rolls').click();await w(1000);
+`);
+  check("the GM dashboard's Clear roll log button asks first", /Clear the roll log/.test(gmPage.asked || ""), gmPage);
+  const cleared = await api("GET", "/api/rolls", gm);
+  check("Clear roll log empties the Campaign's log", cleared.body.rolls.length === 0, cleared.body);
 } finally {
   stop();
 }

@@ -115,8 +115,22 @@ export async function handlePush(request: Request, env: Env, caller: RollCaller,
   return Response.json({ id: row.id, roller: row.roller, label: row.label, request: rollRequest, result: pushed, createdAt: row.createdAt });
 }
 
+// GM only. Removes every roll of the caller's Campaign.
+async function clearRolls(env: Env, caller: RollCaller): Promise<Response> {
+  if (caller.kind !== "gm") return error(403, "This link cannot do that");
+  await env.DB.prepare("DELETE FROM roll WHERE campaign_id = ?").bind(caller.campaignId).run();
+  return new Response(null, { status: 204 });
+}
+
+// Run daily by the scheduled handler: removes rolls older than the retention window.
+// Rolls reference characters without a foreign key, so purging characters leaves nothing behind.
+export async function purgeRolls(env: Env, now: number, retentionMs: number): Promise<void> {
+  await env.DB.prepare("DELETE FROM roll WHERE created_at < ?").bind(now - retentionMs).run();
+}
+
 export async function handleRolls(request: Request, env: Env, caller: RollCaller): Promise<Response> {
   if (request.method === "POST") return createRoll(request, env, caller);
   if (request.method === "GET") return listRolls(env, caller);
+  if (request.method === "DELETE") return clearRolls(env, caller);
   return error(405, "Method not allowed");
 }

@@ -124,7 +124,7 @@ A 1 on any die. It stops a Push. After a failed Push it costs a Condition and, w
 _Avoid_: Fumble (a fumble is a 1 after a Push, or a jam when using gear)
 
 **Roll log**:
-The Campaign's record of Rolls, newest first, readable with any of its three links. It shows who rolled, what for, the dice, the successes and any mishap, as text.
+The Campaign's record of Rolls, newest first, readable with any of its three links. It shows who rolled, what for, the dice, the successes and any mishap, as text. The GM can clear it; entries older than 30 days are removed automatically.
 _Avoid_: History, chat
 
 **Broken**:
