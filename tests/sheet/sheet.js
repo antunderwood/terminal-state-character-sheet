@@ -26,3 +26,13 @@ set('co','Errant');set('ab','Thick Skinned');ok('armour D6',gv('arr')=='D6',gv('
 set('ls','Moderate D8 (2)');tgl('nor');ok('nor in cost',document.getElementById('lsc').textContent.startsWith('Lifestyle cost 10'),document.getElementById('lsc').textContent);
 document.getElementById('ra').click();ok('rerun clears ov',!JSON.parse(localStorage.getItem('terminal-state-sheet'))._ov.length);
 const sv=JSON.parse(localStorage.getItem('terminal-state-sheet'));ok('persist ov key',Array.isArray(sv._ov));
+{const i=q('name'),lab=i.closest('.ln'),cs=getComputedStyle(i);
+const lum=c=>{const [r,g,b]=c.match(/\d+/g).map(Number).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*r+.7152*g+.0722*b};
+const cr=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+ok('name is a large neon green heading',parseFloat(cs.fontSize)>=20&&cs.color=='rgb(57, 255, 20)',[cs.fontSize,cs.color]);
+ok('name green has 4.5:1 contrast on its plate',cr(cs.color,getComputedStyle(lab).backgroundColor)>=4.5,[cs.color,getComputedStyle(lab).backgroundColor]);
+ok('name has a placeholder prompt',!!i.placeholder);
+ok('name label kept for readers',!!lab.querySelector('b')&&lab.querySelector('b').textContent.includes('Name/Handle'));
+set('name','A very long handle that keeps going and going well past the end of the title bar');
+ok('long name stays inside the title bar',lab.scrollWidth<=lab.clientWidth+1&&lab.getBoundingClientRect().right<=document.getElementById('p1').getBoundingClientRect().right+1,[lab.scrollWidth,lab.clientWidth]);
+ok('name round-trips via collect and apply',(()=>{const c=TSSheet.collect();TSSheet.apply(Object.assign({},c,{name:'Zed'}));return TSSheet.collect().name=='Zed'})());}

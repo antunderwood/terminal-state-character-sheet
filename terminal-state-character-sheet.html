@@ -20,6 +20,7 @@ h2 small{font:italic 400 8px Orbitron,sans-serif}
 .ln b{font-weight:600;font-size:9px;white-space:nowrap;text-transform:uppercase;padding-bottom:3px}
 input,textarea{font:400 11px Orbitron,sans-serif;color:var(--ink);letter-spacing:.02em}
 .ln input{flex:1;min-width:0;border:0;background:transparent;padding:3px 2px;outline:0}
+.nh{background:#111;border:0;padding:2px 8px;margin:0 0 4px;min-height:34px;overflow:hidden}.nh b{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.nh input{font:800 22px Orbitron,sans-serif;color:#39ff14;text-shadow:0 0 6px #39ff1466;text-overflow:ellipsis}.nh input::placeholder{color:#39ff1466;text-shadow:none}
 input:focus{background:#eee;outline:0}
 .hx{--s:40px;width:var(--s);height:calc(var(--s)*1.16);background:var(--ink);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:inline-grid;place-items:center;flex:none;position:relative}
 .hx input{width:calc(100% - 7px);height:calc(100% - 7px);clip-path:inherit;border:0;background:#fff;text-align:center;padding:0;outline:0;font-size:calc(var(--s)*.33)}
@@ -78,7 +79,7 @@ input:focus{background:#eee;outline:0}
 #bld .key{background:var(--ink);color:#fff;padding:3px 8px;font-weight:600;margin-left:6px}#bld p.kr{border-left:5px solid var(--ink);padding-left:8px;background:#eee}
 #bld .m{color:#a00;font-style:italic}#bld .n{font-style:italic;opacity:.8}#bld p{margin:6px 0}
 @media screen and (max-width:760px){.g{grid-template-columns:1fr!important}.page{padding:14px}}
-@media print{body{background:#fff}.bar,.rb,.wn,#bld{display:none!important}body.bo{padding:0}.page{margin:0;padding:0;width:1000px;max-width:none;zoom:.73;break-after:page}@page{size:A4;margin:8mm}
+@media print{body{background:#fff}.nh{background:none;border-bottom:1px solid #111;padding:0}.nh input{color:#111;text-shadow:none}.nh input::placeholder{color:#999}.bar,.rb,.wn,#bld{display:none!important}body.bo{padding:0}.page{margin:0;padding:0;width:1000px;max-width:none;zoom:.73;break-after:page}@page{size:A4;margin:8mm}
 .sk .ln{overflow:visible}.ln{position:relative}.ln::before,.ln::after{content:"";position:absolute;bottom:-5px;width:6px;height:6px;background:linear-gradient(to top right,transparent 44%,var(--ink) 44% 56%,transparent 56%)}.ln::before{left:0}.ln::after{right:0}.sk .ar{display:block}}
 </style></head><body>
 <div class="bar"><button id="exp">Save to file</button><button id="imp">Load from file</button><button id="bb">Build character</button><button id="ns">New session</button><button id="ra">Re-run auto-fill</button><button onclick="print()">Print / PDF</button><button id="clr">Clear sheet</button><input type="file" id="fi" accept=".json" hidden><input type="file" id="si" accept="image/*" hidden></div>
@@ -199,7 +200,7 @@ const ATT={body:['endure','force','melee'],flex:['agility','shoot','stealth'],te
 const sl=(l,k)=>`<label class="ln"><b>${l} //</b><select data-k="${k}"></select></label>`;
 const bg=sl('Humanity type','ht')+sl('Ringer caste','rc')+sl('Social status','ss').replace('</select>','</select><button type="button" id="roll" class="rb">Roll</button>')+sl('Origin','or')+sl('Corp authority','ca')+sl('Crew theme','ct');
 document.getElementById('p1').innerHTML=
-g('1.3fr 1.3fr 80px',`<div class="logo">TERMINAL STATE</div><div>${ln('Name/Handle','name')}${ln('Pronouns','pron')}</div>${lh('Advancement points',hx('ap','md'))}`,'align-items:end')+
+g('1.3fr 1.3fr 80px',`<div class="logo">TERMINAL STATE</div><div><label class="ln nh"><b>Name/Handle //</b><input data-k="name" placeholder="NAME / HANDLE"></label>${ln('Pronouns','pron')}</div>${lh('Advancement points',hx('ap','md'))}`,'align-items:end')+
 g('1fr 1fr 1fr',`<div>${h2('Background')}${bg}</div><div>${h2('Concept &amp; Profession')}${sl('Concept','co')+sl('Abilities','ab')+sl('Profession','pr')+ln('Talents','ta')}</div><div>${h2('&nbsp;')}${ln('Pride','pd')+ln('Problem','pb')+ln('Purpose','pu')}<div class="tl">Stat talents, times taken</div><div class="row">${lh('Tough',hx('tgh','sm'))}${lh('Desensitized',hx('tgr','sm'))}${lh('Pack Mule',hx('tgc','sm'))}</div></div>`)+
 `<div class="row" style="gap:18px;align-items:flex-end">${sl('Lifestyle','ls')}${sl('Dress code','ld')}${sl('Accommodation','la')}${lh('On the NOR (+5)',tg('nor','sm'))}</div><div class="note" id="lsc"></div><div id="bgn"></div><div id="warn" class="wn"></div>`+
 h2('Attributes, Stats &amp; Skills')+
