@@ -26,14 +26,14 @@ async function createRoll(request: Request, env: Env, caller: RollCaller): Promi
   if (caller.kind === "join") return error(403, "This link cannot do that");
   const text = await request.text();
   if (text.length > MAX_BODY_CHARS) return error(413, "Request too large");
-  let body: { label?: unknown; dice?: unknown; modifier?: unknown; characterId?: unknown; attribute?: unknown; gear?: unknown; reliabilityDie?: unknown; accuracyDie?: unknown; datalinkDie?: unknown; helpers?: unknown; passive?: unknown; attack?: unknown; ammoDie?: unknown; styleSpent?: unknown; check?: unknown };
+  let body: { label?: unknown; dice?: unknown; modifier?: unknown; characterId?: unknown; attribute?: unknown; gear?: unknown; reliabilityDie?: unknown; accuracyDie?: unknown; datalinkDie?: unknown; helpers?: unknown; passive?: unknown; fabricantLowSkill?: unknown; attack?: unknown; ammoDie?: unknown; styleSpent?: unknown; check?: unknown };
   try {
     body = JSON.parse(text);
   } catch {
     return error(400, "Body must be JSON");
   }
   if (typeof body !== "object" || body === null) return error(400, "Body must be JSON");
-  const { label, dice, modifier, characterId, attribute, gear, reliabilityDie, accuracyDie, datalinkDie, helpers, passive, attack, ammoDie, styleSpent, check } = body;
+  const { label, dice, modifier, characterId, attribute, gear, reliabilityDie, accuracyDie, datalinkDie, helpers, passive, fabricantLowSkill, attack, ammoDie, styleSpent, check } = body;
   if (typeof label !== "string" || label.length > MAX_LABEL_CHARS) return error(400, `label must be a string of up to ${MAX_LABEL_CHARS} characters`);
   if (check != null && !CHECKS.includes(check as Check)) return error(400, `check must be one of ${CHECKS.join(", ")}`);
   if (check != null) {
@@ -60,6 +60,7 @@ async function createRoll(request: Request, env: Env, caller: RollCaller): Promi
     return error(400, `styleSpent must be a whole number from 0 to ${MAX_STYLE_SPEND}`);
   }
   if (passive != null && typeof passive !== "boolean") return error(400, "passive must be true or false");
+  if (fabricantLowSkill != null && typeof fabricantLowSkill !== "boolean") return error(400, "fabricantLowSkill must be true or false");
   if (characterId != null && typeof characterId !== "string") return error(400, "characterId must be a string");
   if (attribute != null && !ATTRIBUTES.includes(attribute as Attribute)) return error(400, "attribute must be body, flex, tech or cool");
   if (gear != null && typeof gear !== "boolean") return error(400, "gear must be true or false");
@@ -86,6 +87,7 @@ async function createRoll(request: Request, env: Env, caller: RollCaller): Promi
     if (datalinkDie != null) rollRequest.datalinkDie = datalinkDie as DieSize;
     if (Array.isArray(helpers) && helpers.length) rollRequest.helpers = helpers as DieSize[];
     if (passive === true) rollRequest.passive = true;
+    if (fabricantLowSkill === true) rollRequest.fabricantLowSkill = true;
     if (attribute != null) rollRequest.attribute = attribute as Attribute;
     if (attack != null) rollRequest.attack = attack as Attack;
     if (ammoDie != null) rollRequest.ammoDie = ammoDie as DieSize;

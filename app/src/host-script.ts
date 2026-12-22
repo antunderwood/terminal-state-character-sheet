@@ -638,6 +638,16 @@ export const HOST_SCRIPT = `<script>
     if (sheet[att + "c"] === true) i -= 1;
     return i < 0 ? null : 6 + 2 * i;
   }
+  // Broken at no Health, no Resolve or all four Conditions (core p.244). A blank maximum counts as fine.
+  function isBroken(sheet) {
+    function spent(max, ticks) {
+      var total = parseInt(sheet[max], 10);
+      if (!(total > 0)) return false;
+      for (var i = 0; i < Math.min(total, 10); i++) if (sheet[ticks + i] !== true) return false;
+      return true;
+    }
+    return spent("hp", "hpt") || spent("rs", "rst") || Object.keys(ROLL_ATT).every(function (a) { return sheet[a + "c"] === true; });
+  }
   function rollDice(att, skill) {
     var sheet = TSSheet.collect();
     var dice = [];
@@ -668,6 +678,7 @@ export const HOST_SCRIPT = `<script>
     if (r.push) text += ". " + describePush(r.push);
     return text;
   }
+  function glitchText(glitch) { return "Glitch: D10" + (glitch.bonus ? " +" + glitch.bonus : "") + " on the table (p.124)"; }
   function describePush(p) {
     // Each die as before -> after, with its kind unless base: D8: 3 -> 7. Kept dice show the same value twice.
     var parts = p.after.map(function (d, i) {
@@ -680,6 +691,7 @@ export const HOST_SCRIPT = `<script>
     if (!p.success) text += ", " + (p.condition ? p.condition + " Condition" : "a Condition") + ", Style +" + p.styleGained;
     if (p.fumble) text += ", fumble";
     if (p.jam) text += ", jam";
+    if (p.glitch) text += ", " + glitchText(p.glitch);
     if (p.reliability) text += ", reliability die D" + p.reliability.die + "=" + p.reliability.value + (p.reliability.drops ? " (reliability drops one Step)" : " (reliability holds)");
     return text;
   }
@@ -705,7 +717,7 @@ export const HOST_SCRIPT = `<script>
   function canPush(entry) {
     var r = entry.result;
     var q = entry.request || {};
-    if (r.push || q.passive || q.check || q.styleSpent || q.attack === "auto" || q.attack === "follow") return false;
+    if (r.push || q.passive || q.fabricantLowSkill || q.check || q.styleSpent || q.attack === "auto" || q.attack === "follow") return false;
     return !isMishap(r.dice);
   }
   function pushButton(entry, onDone) {
@@ -751,7 +763,7 @@ export const HOST_SCRIPT = `<script>
   var rolling = 0; // the roll in progress, or 0; a roll whose panel was reset is dropped
   var rollCount = 0;
   var trayReady = null; // a promise of the 3D tray, or of null when it cannot run
-  function newOptions() { return { steps: 0, style: 0, helpers: [], shoot: "normal", melee: "normal", datalink: next ? next.datalink : "" }; }
+  function newOptions() { return { steps: 0, style: 0, passive: false, helpers: [], shoot: "normal", melee: "normal", datalink: next ? next.datalink : "" }; }
   function choice(id, options) {
     var s = el("select", null, { id: id });
     options.forEach(function (o) { s.appendChild(el("option", o[1], { value: o[0] })); });
@@ -815,6 +827,8 @@ export const HOST_SCRIPT = `<script>
     [[shoot, "shoot"], [melee, "melee"], [datalink, "datalink"]].forEach(function (pair) {
       pair[0].addEventListener("change", function () { next[pair[1]] = pair[0].value; showOptions(); });
     });
+    var passive = el("input", null, { id: "ts-dice-passive", type: "checkbox" });
+    passive.addEventListener("change", function () { next.passive = passive.checked; showOptions(); });
     var helpers = line("Helpers", null);
     var helperButtons = DIE_SIZES.map(function (n) {
       var b = el("button", "D" + n, { type: "button", "class": "ts-dice-helper", "data-size": n });
@@ -827,10 +841,10 @@ export const HOST_SCRIPT = `<script>
     helpers.appendChild(clear);
     var weapons = el("div");
     weapons.append(line("Shoot", "ts-dice-shoot", shoot), line("Melee", "ts-dice-melee", melee), line("Hacking", "ts-dice-datalink", datalink), el("div", "Hacking adds to Datamine and Persuade, but not for a bought app."));
-    options.append(summary, stepper("Steps", "steps", -MAX_STEPS, MAX_STEPS), weapons, helpers, stepper("Style", "style", 0, MAX_STYLE_SPEND), el("div", "Each Style is 1 success, and the roll cannot be pushed."));
+    options.append(summary, stepper("Steps", "steps", -MAX_STEPS, MAX_STEPS), weapons, helpers, stepper("Style", "style", 0, MAX_STYLE_SPEND), el("div", "Each Style is 1 success, and the roll cannot be pushed."), line("Passive", "ts-dice-passive", passive, el("span", "Reacting, not acting: cannot be pushed.")));
     p.append(tray, free, options);
     document.body.appendChild(p);
-    dice = { panel: p, tray: tray, box: box, head: head, detail: detail, push: push, free: free, label: label, freeA: freeA, freeB: freeB, options: options, set: set, shoot: shoot, melee: melee, datalink: datalink, helperButtons: helperButtons, clear: clear, weapons: weapons };
+    dice = { panel: p, tray: tray, box: box, head: head, detail: detail, push: push, free: free, label: label, freeA: freeA, freeB: freeB, options: options, set: set, shoot: shoot, melee: melee, datalink: datalink, passive: passive, helperButtons: helperButtons, clear: clear, weapons: weapons };
     next = newOptions();
     showOptions();
   }
@@ -844,6 +858,8 @@ export const HOST_SCRIPT = `<script>
     }
     if (next.helpers.length) set.push("Helpers " + next.helpers.map(function (n) { return "D" + n; }).join(" "));
     if (next.style) set.push(next.style + " Style");
+    if (next.passive) set.push("Passive");
+    dice.passive.checked = next.passive;
     dice.set.textContent = set.join(", ") || "Standard";
     document.getElementById("ts-dice-steps").textContent = (next.steps > 0 ? "+" : "") + next.steps;
     document.getElementById("ts-dice-style").textContent = next.style;
@@ -938,9 +954,13 @@ export const HOST_SCRIPT = `<script>
         if (p.reliability) parts.push("reliability D" + p.reliability.die + " = " + p.reliability.value + (p.reliability.drops ? ", drops 1 Step" : ", holds"));
         if (p.jam) parts.push("jam: a fast action to clear");
         if (p.fumble) parts.push("fumble: lose your next fast action");
+        if (p.glitch) parts.push(glitchText(p.glitch));
       } else {
         if (r.ammo) parts.push(ammoText(r.ammo));
-        if (mishap) parts.push("a mishap cannot be pushed");
+        if (mishap) {
+          var physical = q.attribute === "body" || q.attribute === "flex";
+          parts.push((q.attribute ? "take a " + (physical ? "physical" : "mental") + " Condition" : "take a Condition") + (q.gear ? " or drop the item's reliability 1 Step" : ""), "a mishap cannot be pushed");
+        } else if (q.fabricantLowSkill && !q.styleSpent) parts.push("a Fabricant can only push a skill of D8 or better");
       }
       say(n ? n + (n === 1 ? " success" : " successes") + (mishap ? ", mishap" : "") : mishap ? "Mishap" : "Failed", sentence(parts.concat(note)), mishap);
     }
@@ -982,14 +1002,19 @@ export const HOST_SCRIPT = `<script>
     body.modifier = next.steps;
     if (next.helpers.length) body.helpers = next.helpers;
     if (next.style) body.styleSpent = next.style;
+    if (next.passive) body.passive = true;
     next = newOptions();
     showOptions();
     return body;
   }
   function rollSkill(label, att, skill) {
     if (rolling) return;
-    var body = { label: label, dice: rollDice(att, skill), attribute: att };
     var sheet = TSSheet.collect();
+    var fabricant = sheet.ht === "Fabricant";
+    // A Broken Fabricant keeps operating (core p.249); ENDURE stays open for a lethal injury or fire (pp.245, 251).
+    if (!fabricant && skill !== "endure" && isBroken(sheet)) { refuse("Broken: no skill rolls until you recover, except ENDURE to survive."); return; }
+    var body = { label: label, dice: rollDice(att, skill), attribute: att };
+    if (fabricant && !(dieSize(sheet[skill]) >= 8)) body.fabricantLowSkill = true;
     var attack = skill === "shoot" ? next.shoot : skill === "melee" ? next.melee : "none";
     if (attack !== "none") {
       var prefix = skill === "shoot" ? "rw" : "mw";

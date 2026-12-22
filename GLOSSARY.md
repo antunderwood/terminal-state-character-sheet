@@ -123,7 +123,7 @@ Rolling the attribute die and the skill die (the base dice) for an action. A 6 o
 _Avoid_: Check, throw
 
 **Push**:
-Re-rolling every base die (all dice except accuracy, datalink and helper dice), once, after a Roll that had no mishap on the base dice. Not allowed on a passive roll. All dice count after the Push. Success with no 1s has no ill effect and its surplus successes can buy Style. Failure costs a Condition (physical for BODY and FLEX, mental for TECH and COOL) and gives 1 Style; with gear, a reliability die is rolled and a 1 lowers reliability one Step. Any 1 after the Push is a fumble, or a jam with gear. The app records the outcome on the same Roll log entry and never changes the sheet; the word is the rulebook's (pushing your roll).
+Re-rolling every base die (all dice except accuracy, datalink and helper dice), once, after a Roll that had no mishap on the base dice. Not allowed on a passive roll, or for a Fabricant on a skill below D8. All dice count after the Push. Success with no 1s has no ill effect and its surplus successes can buy Style. Failure costs a Condition (physical for BODY and FLEX, mental for TECH and COOL) and gives 1 Style; with gear, a reliability die is rolled and a 1 lowers reliability one Step. Any 1 after the Push is a fumble, or a jam with gear, and on a hack also a Glitch. The app records the outcome on the same Roll log entry and never changes the sheet; the word is the rulebook's (pushing your roll).
 
 **Accuracy die** and **Datalink die**:
 An extra die added to a Roll for a weapon (accuracy; two for a rare weapon, a burst or a called shot, none for a quick shot) or for hacking (datalink). It is rolled and its successes count, a Step modifier never changes it, and a Push never re-rolls it. A 1 on it is not a Mishap.
@@ -153,7 +153,7 @@ The Campaign's record of Rolls, newest first, readable with any of its three lin
 _Avoid_: History, chat
 
 **Broken**:
-The state of being unable to act, reached when Health or Resolve hits zero or when all four Conditions are held.
+The state of being unable to act, reached when Health or Resolve hits zero or when all four Conditions are held. On the sheet it stops every skill Roll except ENDURE; a Broken Fabricant keeps operating.
 
 ### Derived values
 

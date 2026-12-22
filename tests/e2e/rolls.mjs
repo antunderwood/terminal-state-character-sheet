@@ -83,6 +83,20 @@ document.querySelector('[data-k="arr"]').value='';row('armor').click();await w(2
   check("a check says what it means and offers no push", /damage/.test(checks.armor) && /hack/.test(checks.firewall) && /ammo die (holds|drops)/i.test(checks.ammo) && /Cred (holds|drops)/i.test(checks.credit) && !checks.push, checks);
   check("an empty box on the sheet is explained, not rolled", /no die in this box/.test(checks.none) && (await log())[0].request.check === "credit", checks);
 
+  // When a roll or a push is not allowed (core pp.58, 225, 244, 249).
+  const broken = { hp: "2", hpt0: true, hpt1: true, body: "D8", endure: "D8", fix: "D6", heal: "D8", tech: "D8" };
+  const tryRolls = (edit) => dump("#edit=" + edit, PRE + `
+await w(1500);
+o.fix=await roll('fix');o.endure=await roll('endure');o.heal=await roll('heal');
+id('ts-dice-passive').click();o.set=id('ts-dice-set').textContent;await roll('heal');o.passivePush=!!document.querySelector('#ts-roll-push-slot button');
+`);
+  const human = await tryRolls((await character(gm, { _v: 1, name: "Down", ht: "Human", ...broken })).edit);
+  check("a Broken character can only roll ENDURE", /^Not rolled \| Broken/.test(human.fix) && /ENDURE: /.test(human.endure) && /^Not rolled/.test(human.heal), human);
+  const fabricant = await tryRolls((await character(gm, { _v: 1, name: "Unit", ht: "Fabricant", ...broken })).edit);
+  const [passive, high, , low] = (await log()).map((r) => r.request);
+  check("a Broken Fabricant still rolls, and a skill below D8 is marked as not pushable", /FIX: /.test(fabricant.fix) && low.fabricantLowSkill === true && high.fabricantLowSkill === undefined, { fabricant, low, high });
+  check("a passive roll offers no push", passive.passive === true && fabricant.set === "Passive" && !fabricant.passivePush, { fabricant, passive });
+
   const free = await dump("#gm=" + gm, PRE + `
 await w(1500);
 id('ts-roll-free-btn').click();await w(300);

@@ -44,6 +44,7 @@ export interface RollRequest {
   gear?: boolean; // an item is used: a push 1 is a jam, and a failed push rolls its reliability
   reliabilityDie?: DieSize; // the item's reliability die
   passive?: boolean; // a passive roll cannot be pushed
+  fabricantLowSkill?: boolean; // a Fabricant's skill below D8, which cannot be pushed (core p.58)
 }
 
 export interface RollResult {
@@ -182,12 +183,14 @@ export interface PushRecord {
   fumble: boolean; // a 1 after the push, without gear
   jam: boolean; // a 1 after the push, with gear
   reliability: { die: DieSize; value: number; drops: boolean } | null; // failed push with gear and a reliability die
+  glitch?: { bonus: number }; // a 1 after pushing a hack: one D10 on the Glitch table, +1 for each further 1 (core p.124)
 }
 
 // Why a stored roll cannot be pushed, or null when it can.
 export function pushRefusal(request: RollRequest, result: RollResult): string | null {
   if (result.push) return "This roll has already been pushed";
   if (request.passive) return "A passive roll cannot be pushed";
+  if (request.fabricantLowSkill) return "A Fabricant can only push a skill of D8 or better";
   if (request.check) return "This kind of roll cannot be pushed";
   if (request.styleSpent) return "A roll cannot be pushed after spending Style on it";
   if (isFullAuto(request)) return "A full-auto attack cannot be pushed";
@@ -202,7 +205,8 @@ export function push(request: RollRequest, result: RollResult, random: Random): 
   const successes = countSuccesses(after, result.zeroDice);
   const success = successes > 0;
   // Only base dice count: a 1 on an accuracy, datalink or helper die is not a mishap for the roller.
-  const anyOne = after.some((d) => d.kind === "base" && d.value === 1);
+  const ones = after.filter((d) => d.kind === "base" && d.value === 1).length;
+  const anyOne = ones > 0;
   const gear = request.gear === true;
   let reliability: PushRecord["reliability"] = null;
   if (!success && gear && request.reliabilityDie) {
@@ -222,6 +226,7 @@ export function push(request: RollRequest, result: RollResult, random: Random): 
     fumble: anyOne && !gear,
     jam: anyOne && gear,
     reliability,
+    ...(anyOne && request.datalinkDie ? { glitch: { bonus: ones - 1 } } : {}),
   };
 }
 
