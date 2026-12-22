@@ -33,7 +33,7 @@ type Party = { characters: Record<string, unknown>[] };
 describe("party view setting", () => {
   it("is off by default", async () => {
     const { gm } = await newCampaign();
-    expect(await (await api("GET", "/api/campaign", gm)).json()).toEqual({ name: "Neon Rain", partyView: false });
+    expect(await (await api("GET", "/api/campaign", gm)).json()).toMatchObject({ name: "Neon Rain", partyView: false });
   });
 
   it("the GM link switches it on and off", async () => {

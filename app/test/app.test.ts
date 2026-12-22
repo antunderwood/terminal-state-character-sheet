@@ -63,14 +63,14 @@ describe("using a link", () => {
     const { body } = await createCampaign("Neon Rain");
     const res = await get("/api/campaign", tokenOf(body.gmLink));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ name: "Neon Rain", partyView: false });
+    expect(await res.json()).toEqual({ id: expect.any(String), name: "Neon Rain", partyView: false, joinLink: body.joinLink });
   });
 
   it("the Join link shows the Campaign name on the join endpoint", async () => {
     const { body } = await createCampaign("Neon Rain");
     const res = await get("/api/join", tokenOf(body.joinLink));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ name: "Neon Rain" });
+    expect(await res.json()).toEqual({ id: expect.any(String), name: "Neon Rain", partyView: false });
   });
 
   it("rejects a missing or unknown token with 401", async () => {

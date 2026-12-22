@@ -79,7 +79,7 @@ describe("Trash: characters", () => {
     expect(await trash(gm)).toEqual([]);
     expect((await roster(gm)).map((r) => r.name)).toEqual(["Vex"]);
     const loaded = (await (await api("GET", "/api/character", c.edit)).json()) as { sheet: { co: string }; rev: number };
-    expect(loaded).toEqual({ sheet: { name: "Vex", co: "Hacker" }, rev: 2 });
+    expect(loaded).toEqual({ sheet: { name: "Vex", co: "Hacker" }, rev: 2, id: expect.any(String), campaign: expect.any(Object) });
     expect((await api("POST", `/api/trash/characters/${c.id}/restore`, gm)).status).toBe(404);
   });
 });

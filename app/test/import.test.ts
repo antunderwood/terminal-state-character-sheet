@@ -41,6 +41,10 @@ const saved = {
 // A file saved before the schema version existed.
 const unversioned = { name: "Old Timer", co: "Fixer", hp: "5", hpt0: true, hpt1: true };
 
+const load = async (path: string, token: string) => {
+  const { sheet, rev } = (await (await api("GET", path, token)).json()) as { sheet: unknown; rev: number };
+  return { sheet, rev };
+};
 const roster = async (gm: string) =>
   ((await (await api("GET", "/api/roster", gm)).json()) as { characters: Record<string, unknown>[] }).characters;
 
@@ -50,7 +54,7 @@ describe("a Player importing a sheet file from the Join flow", () => {
     const res = await api("POST", "/api/join", c.join, { sheet: saved });
     expect(res.status).toBe(201);
     const edit = tokenOf(((await res.json()) as { editLink: string }).editLink);
-    expect(await (await api("GET", "/api/character", edit)).json()).toEqual({ sheet: saved, rev: 1 });
+    expect(await load("/api/character", edit)).toEqual({ sheet: saved, rev: 1 });
     expect(await roster(c.gm)).toMatchObject([
       { name: "Vex", concept: "Hacker", profession: "Decoder", health: 3, resolve: 3, firewall: 2, rep: 2, cred: "Rich" },
     ]);
@@ -70,7 +74,7 @@ describe("a Player importing a sheet file from the Join flow", () => {
     const res = await api("POST", "/api/join", c.join);
     expect(res.status).toBe(201);
     const edit = tokenOf(((await res.json()) as { editLink: string }).editLink);
-    expect(await (await api("GET", "/api/character", edit)).json()).toEqual({ sheet: {}, rev: 1 });
+    expect(await load("/api/character", edit)).toEqual({ sheet: {}, rev: 1 });
   });
 
   it("rejects a bad file without creating a character", async () => {
@@ -92,7 +96,7 @@ describe("the GM importing a sheet file as a new character", () => {
     expect(res.status).toBe(201);
     const { id, editLink } = (await res.json()) as { id: string; editLink: string };
     expect(await (await api("GET", `/api/roster/characters/${id}`, c.gm)).json()).toEqual({ sheet: saved, rev: 1 });
-    expect(await (await api("GET", "/api/character", tokenOf(editLink))).json()).toEqual({ sheet: saved, rev: 1 });
+    expect(await load("/api/character", tokenOf(editLink))).toEqual({ sheet: saved, rev: 1 });
     expect(await roster(c.gm)).toMatchObject([{ id, name: "Vex", health: 3, cred: "Rich" }]);
   });
 

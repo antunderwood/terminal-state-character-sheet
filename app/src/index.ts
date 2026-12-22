@@ -43,10 +43,11 @@ async function createCampaign(request: Request, env: Env): Promise<Response> {
       id,
       now,
     ),
-    env.DB.prepare("INSERT INTO link (token_hash, campaign_id, kind, created_at) VALUES (?, ?, 'join', ?)").bind(
+    env.DB.prepare("INSERT INTO link (token_hash, campaign_id, kind, created_at, token) VALUES (?, ?, 'join', ?, ?)").bind(
       await hashToken(joinToken),
       id,
       now,
+      joinToken,
     ),
     ...(email ? [saveStatement(env, id, email)] : []),
   ]);
@@ -151,14 +152,42 @@ function insertCharacter(env: Env, id: string, campaignId: string, tokenHash: st
   );
 }
 
+// What any link may know about its Campaign. The id lets a browser match characters to Campaigns; it opens nothing.
+async function campaignInfo(env: Env, caller: Caller) {
+  return { id: caller.campaignId, name: caller.name, partyView: await partyViewOn(env, caller.campaignId) };
+}
+
+// GM link only. joinLink is null for a Campaign made before Join tokens were kept (migration 0011).
+async function showCampaign(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "gm");
+  if (caller instanceof Response) return caller;
+  const link = await env.DB.prepare("SELECT token FROM link WHERE campaign_id = ? AND kind = 'join'")
+    .bind(caller.campaignId)
+    .first<{ token: string | null }>();
+  const joinLink = link?.token ? `${new URL(request.url).origin}/#join=${link.token}` : null;
+  return Response.json({ ...(await campaignInfo(env, caller)), joinLink });
+}
+
+async function showJoin(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "join");
+  if (caller instanceof Response) return caller;
+  // An older Campaign's token is first kept here, when its Join link is opened.
+  const token = request.headers.get("x-link-token") ?? "";
+  await env.DB.prepare("UPDATE link SET token = ? WHERE token_hash = ? AND kind = 'join' AND token IS NULL")
+    .bind(token, await hashToken(token))
+    .run();
+  return Response.json(await campaignInfo(env, caller));
+}
+
 async function joinCampaign(request: Request, env: Env): Promise<Response> {
   const caller = await authorise(request, env, "join");
   if (caller instanceof Response) return caller;
   const sheet = await readImport(request);
   if (sheet instanceof Response) return sheet;
   const token = newToken();
-  await insertCharacter(env, crypto.randomUUID(), caller.campaignId, await hashToken(token), sheet).run();
-  return Response.json({ editLink: `${new URL(request.url).origin}/#edit=${token}` }, { status: 201 });
+  const id = crypto.randomUUID();
+  await insertCharacter(env, id, caller.campaignId, await hashToken(token), sheet).run();
+  return Response.json({ id, editLink: `${new URL(request.url).origin}/#edit=${token}` }, { status: 201 });
 }
 
 async function loadCharacter(request: Request, env: Env): Promise<Response> {
@@ -168,7 +197,7 @@ async function loadCharacter(request: Request, env: Env): Promise<Response> {
     .bind(caller.characterId)
     .first<{ sheet: string; rev: number }>();
   if (!row) return error(404, "Not found");
-  return Response.json({ sheet: JSON.parse(row.sheet), rev: row.rev });
+  return Response.json({ sheet: JSON.parse(row.sheet), rev: row.rev, id: caller.characterId, campaign: await campaignInfo(env, caller) });
 }
 
 // Body: {sheet, baseRev} saves only if baseRev is still the current revision
@@ -343,8 +372,8 @@ async function reissueJoinLink(request: Request, env: Env): Promise<Response> {
   const caller = await authorise(request, env, "gm");
   if (caller instanceof Response) return caller;
   const token = newToken();
-  await env.DB.prepare("UPDATE link SET token_hash = ? WHERE campaign_id = ? AND kind = 'join'")
-    .bind(await hashToken(token), caller.campaignId)
+  await env.DB.prepare("UPDATE link SET token_hash = ?, token = ? WHERE campaign_id = ? AND kind = 'join'")
+    .bind(await hashToken(token), token, caller.campaignId)
     .run();
   return Response.json({ joinLink: `${new URL(request.url).origin}/#join=${token}` });
 }
@@ -360,8 +389,18 @@ async function reissueEditLink(request: Request, env: Env, id: string): Promise<
   return Response.json({ editLink: `${new URL(request.url).origin}/#edit=${token}` });
 }
 
+// Shown by chat apps when someone shares a link. The token is in the fragment, so the server cannot tell which link it is.
+const PREVIEW =
+  '<meta property="og:site_name" content="Terminal State"><meta property="og:title" content="Terminal State RPG">' +
+  '<meta property="og:description" content="Open this link to join your group, run your Campaign or play your character. No account needed.">';
+
 function servePage(): Response {
   return new HTMLRewriter()
+    .on("head", {
+      element(head) {
+        head.append(PREVIEW, { html: true });
+      },
+    })
     .on("body", {
       element(body) {
         body.append(HOST_SCRIPT, { html: true });
@@ -388,15 +427,8 @@ export default {
     const account = await handleAccount(request, env, pathname);
     if (account) return account;
     if (pathname === "/api/campaigns" && request.method === "POST") return createCampaign(request, env);
-    if (request.method === "GET" && pathname === "/api/campaign") {
-      const result = await authorise(request, env, "gm");
-      if (result instanceof Response) return result;
-      return Response.json({ name: result.name, partyView: await partyViewOn(env, result.campaignId) });
-    }
-    if (request.method === "GET" && pathname === "/api/join") {
-      const result = await authorise(request, env, "join");
-      return result instanceof Response ? result : Response.json({ name: result.name });
-    }
+    if (pathname === "/api/campaign" && request.method === "GET") return showCampaign(request, env);
+    if (pathname === "/api/join" && request.method === "GET") return showJoin(request, env);
     if (pathname === "/api/campaign/party-view" && request.method === "PUT") return setPartyView(request, env);
     if (pathname === "/api/party" && request.method === "GET") return getParty(request, env);
     if (pathname === "/api/join" && request.method === "POST") return joinCampaign(request, env);

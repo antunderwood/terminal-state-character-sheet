@@ -29,7 +29,11 @@ async function join(joinToken: string) {
   return tokenOf(editLink);
 }
 
-const load = async (token: string) => (await api("GET", "/api/character", token)).json();
+// The stored sheet and revision; what else the response says is checked in join-link.test.ts.
+const load = async (token: string) => {
+  const { sheet, rev } = (await (await api("GET", "/api/character", token)).json()) as { sheet: unknown; rev: number };
+  return { sheet, rev };
+};
 
 const sheetA = { _v: 1, nm: "Vex", _b: { step: 3 }, text: "Zoë /\u{1F680}" };
 const sheetB = { _v: 1, nm: "Juno" };
@@ -38,9 +42,7 @@ describe("joining a Campaign", () => {
   it("creates a blank character and returns its Edit link", async () => {
     const { join: j } = await newCampaign();
     const edit = await join(j);
-    const res = await api("GET", "/api/character", edit);
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ sheet: {}, rev: 1 });
+    expect(await load(edit)).toEqual({ sheet: {}, rev: 1 });
   });
 
   it("gives each join a different Edit link", async () => {
