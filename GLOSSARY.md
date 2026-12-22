@@ -211,9 +211,6 @@ One play session. Resets Credit checks and grants some Style.
 A solo game run with PROXIE: a campaign row with both Game Meters and its own log, opened by one secret link. It has no GM and no Join link.
 _Avoid_: Solo campaign
 
-**Owner key**:
-The long random key that creates Adventures. The rulebook's tables are sent only to Adventure links, so only its holder can hand out access to them.
-
 **Query**:
 A yes or no question put to PROXIE at a stated confidence, worded so that YES is the good answer for the player. A NO that can be pushed is open until it is accepted or pushed; every other answer stands at once.
 

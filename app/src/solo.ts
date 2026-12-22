@@ -1,5 +1,5 @@
-// Solo adventures: PROXIE questions, both Game Meters and the event log. One secret link opens an adventure;
-// only the owner key can create one, because the rulebook's tables are sent to its holder.
+// Solo adventures: PROXIE questions, both Game Meters and the event log. Anyone can create an
+// adventure. Its secret link opens it, or signing in with the email it is saved to.
 import { ACCOUNT_SCRIPT } from "./account-script";
 import page from "./solo-page.html";
 import { CONFIDENCES, MAX_METER, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, pushDie, readPush, readQuery, relevantMeter, rollDie, searchKeywords, stepDown, type Confidence, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
@@ -41,9 +41,6 @@ async function readBody(request: Request): Promise<Record<string, unknown> | Res
 }
 
 async function createAdventure(request: Request, env: Env): Promise<Response> {
-  const key = request.headers.get("x-owner-key");
-  if (!key) return error(401, "Missing owner key");
-  if ((await hashToken(key)) !== env.OWNER_KEY_HASH) return error(403, "Wrong owner key");
   const body = await readBody(request);
   if (body instanceof Response) return body;
   const name = typeof body.name === "string" ? body.name.trim() : "";

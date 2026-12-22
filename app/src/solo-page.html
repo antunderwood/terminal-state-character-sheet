@@ -18,7 +18,7 @@ h2::after{content:"";flex:1;height:2px;background:var(--ink);transform:skewX(-35
 h2:first-child{margin-top:4px}
 p{margin:8px 0}.hint{font-size:12px;color:#444}.warn{color:var(--red);font-size:12px}
 button,input,textarea,select{font:600 13px Orbitron,sans-serif;color:var(--ink);background:#fff;border:1px solid var(--ink);border-radius:0;min-height:44px;padding:4px 10px}
-textarea,input[type=text],input[type=password]{width:100%;font-weight:400;padding:8px 10px}textarea{min-height:64px;resize:vertical}
+textarea,input[type=text]{width:100%;font-weight:400;padding:8px 10px}textarea{min-height:64px;resize:vertical}
 input[type=checkbox]{min-height:0;width:20px;height:20px;margin:0;flex:none;accent-color:var(--ink)}input[type=number]{width:72px}
 button{cursor:pointer}button:hover{background:#e3f5fd}button:disabled{opacity:.35;cursor:default}
 button.main{background:var(--ink);color:#fff}button.main:hover{background:#333}
@@ -50,9 +50,6 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
   <h2>New adventure</h2>
   <label for="new-name">Adventure name</label>
   <input id="new-name" type="text" maxlength="100" required>
-  <div id="key-line"><label for="key">Owner key</label>
-  <input id="key" type="password" autocomplete="current-password">
-  <p class="hint">Whoever set this site up has it. It keeps the rulebook's tables off the open web.</p></div>
   <div class="row"><button class="main">Create</button></div>
   <p class="hint" id="keep-hint"></p>
 </form>
@@ -323,14 +320,12 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
   });
 
   function start() {
-    var part = /^#(owner|adventure|id)=(.+)$/.exec(location.hash);
+    var part = /^#(adventure|id)=(.+)$/.exec(location.hash);
     $("create").hidden = $("play").hidden = $("copy").hidden = true;
     notice("");
-    if (!part || part[1] === "owner") {
+    if (!part) {
       $("create").hidden = false;
-      $("key-line").hidden = !!part;
-      $("key").required = !part;
-      if (!part) notice("To go on with an adventure, open its adventure link, or sign in on the start page.");
+      notice("To go on with an adventure, open its adventure link, or sign in on the start page.");
       accountCall("GET", "session").then(function (s) {
         $("keep-hint").textContent = s.email ? "It is saved to " + s.email + ", so you can open it from the start page." : "You get a secret link to the adventure. Keep it, or save the adventure to your email once it is made.";
       }, function () {});
@@ -352,11 +347,9 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
   }
   $("create").addEventListener("submit", function (e) {
     e.preventDefault();
-    var key = location.hash.indexOf("#owner=") === 0 ? location.hash.replace("#owner=", "") : $("key").value.trim();
-    api("POST", "/api/solo", { name: $("new-name").value }, { "x-owner-key": key }).then(function (made) {
-      $("key").value = "";
+    api("POST", "/api/solo", { name: $("new-name").value }, {}).then(function (made) {
       location.hash = new URL(made.link).hash;
-    }, function (err) { notice(err.status === 403 ? "That owner key does not work. Check that you copied all of it." : err.message); });
+    }, function (err) { notice(err.message); });
   });
   window.addEventListener("hashchange", start);
   start();

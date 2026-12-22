@@ -5,7 +5,6 @@ import { setRandomSource } from "../src/rolls";
 
 // Page numbers are the printed ones in PROXIE Alpha v2.
 const ORIGIN = "https://terminal-state.test";
-const OWNER = "test-owner-key"; // its hash is set in vitest.config.ts
 
 async function call(method: string, path: string, headers: Record<string, string>, body?: object) {
   const res = await exports.default.fetch(`${ORIGIN}${path}`, { method, headers: { "content-type": "application/json", ...headers }, body: body && JSON.stringify(body) });
@@ -23,7 +22,7 @@ function fixed(...faces: [value: number, size: number][]) {
 afterEach(() => setRandomSource(null));
 
 async function adventure(meters: { surveillance?: number; survival?: number } = {}) {
-  const made = await call("POST", "/api/solo", { "x-owner-key": OWNER }, { name: "Hollows" });
+  const made = await call("POST", "/api/solo", {}, { name: "Hollows" });
   expect(made.status).toBe(201);
   const token = new URL(made.body.link).hash.replace("#adventure=", "");
   const api = (method: string, path: string, body?: object) => call(method, `/api/solo${path}`, { "x-link-token": token }, body);
@@ -34,13 +33,9 @@ async function adventure(meters: { surveillance?: number; survival?: number } = 
 }
 
 describe("solo adventures", () => {
-  it("are created only with the owner key", async () => {
-    const group = await call("POST", "/api/campaigns", {}, { name: "Group" });
-    const gm = new URL(group.body.gmLink).hash.replace("#gm=", "");
-    expect((await call("POST", "/api/solo", {}, { name: "x" })).status).toBe(401);
-    expect((await call("POST", "/api/solo", { "x-owner-key": "wrong" }, { name: "x" })).status).toBe(403);
-    expect((await call("POST", "/api/solo", { "x-owner-key": gm }, { name: "x" })).status).toBe(403);
-    expect((await call("POST", "/api/solo", { "x-link-token": gm }, { name: "x" })).status).toBe(401);
+  it("can be created by anyone, with a name", async () => {
+    expect((await call("POST", "/api/solo", {}, { name: "Hollows" })).status).toBe(201);
+    expect((await call("POST", "/api/solo", {}, { name: " " })).status).toBe(400);
   });
 
   it("keep solo links and group links apart, and store no token", async () => {

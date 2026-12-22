@@ -7,7 +7,7 @@ A lost GM link or solo adventure link used to be lost for good, and the bare add
 - **Saving never moves.** Someone with a leaked GM link cannot save the Campaign to their own address once it is saved to another, nor remove it, and the GM can sign in and replace the link.
 - **Emails carry no secrets worth keeping.** The mail provider keeps a copy, so they hold only a token that works once, for 15 minutes, and never a GM or adventure link. They are used by pressing a button, so a mail scanner does not spend them. They contain no text a stranger could choose.
 - **Sending is limited** to three an hour per address and 90 a day in all, with a separate allowance for addresses that have something saved. Past the daily limit the page answers as usual, so it does not reveal which addresses those are.
-- **Signing in does not open solo play.** Creating an adventure still needs the owner key, because PROXIE's tables are sent to whoever has one.
+- **Solo play is open to anyone, signed in or not.** An owner key used to be needed to create an adventure, so that strangers could not read PROXIE's tables through it. The site's owner removed it. The tables are still only sent one result at a time, but a determined visitor could collect them.
 
 Group players do not sign in. Their GM can replace a lost Edit link.
 

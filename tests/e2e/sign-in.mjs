@@ -1,7 +1,7 @@
 // Browser checks for the start page and signing in by email: node tests/e2e/sign-in.mjs
 // (needs Chrome and npm install in app/). A local server stands in for Resend and keeps the emails.
 import http from "node:http";
-import { start, stop, dump, api, campaign, check, finish, forgetCookie, tokenOf, OWNER_KEY } from "./lib.mjs";
+import { start, stop, dump, api, campaign, check, finish, forgetCookie, tokenOf } from "./lib.mjs";
 
 const mails = [];
 const resend = http.createServer(async (req, res) => {
@@ -61,10 +61,10 @@ o.hash=location.hash;o.home=$1('#ts-gm-home').getAttribute('href');`);
 
   // 3. A solo adventure is saved and opened the same way.
   const solo = await dump("", PRE + `
-await w(300);o.key=!document.getElementById('key-line').hidden;
-document.getElementById('new-name').value='E2E solo';document.getElementById('key').value='${OWNER_KEY}';$1('#create button').click();await w(1500);
+await w(300);
+document.getElementById('new-name').value='E2E solo';$1('#create button').click();await w(1500);
 o.name=document.getElementById('name').textContent;o.keep=document.getElementById('keep').textContent;o.notice=document.getElementById('notice').textContent;`, { page: "solo" });
-  check("solo without a link takes the owner key and saves the adventure", solo.key && solo.name === "E2E solo" && /Saved to ada/.test(solo.keep) && solo.notice === "", solo);
+  check("solo without a link starts an adventure and saves it", solo.name === "E2E solo" && /Saved to ada/.test(solo.keep) && solo.notice === "", solo);
   const home2 = await dump("", PRE + `await w(300);o.listed=listed();`);
   const adventure = (home2.listed || []).find(([name]) => name === "Open E2E solo")?.[1];
   const played = await dump(adventure.replace("/solo", ""), PRE + `

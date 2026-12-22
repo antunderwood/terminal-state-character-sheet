@@ -1,5 +1,5 @@
 // Browser checks for the solo page: node tests/e2e/solo.mjs (needs Chrome and npm install in app/).
-import { start, stop, dump, check, finish, OWNER_KEY } from "./lib.mjs";
+import { start, stop, dump, check, finish } from "./lib.mjs";
 
 const PRE = `const w=ms=>new Promise(r=>setTimeout(r,ms));
 const id=x=>document.getElementById(x);
@@ -17,13 +17,11 @@ await start();
 try {
   const none = await dump("", PRE + `o.text=id('notice').textContent;o.play=id('play').hidden;`, page);
   check("without a link the page says what is needed", /adventure link/.test(none.text) && none.play, none);
-  const wrong = await dump("#owner=nope", PRE + `id('new-name').value='x';document.querySelector('#create button').click();await w(1000);o.text=id('notice').textContent;`, page);
-  check("a wrong owner key is refused", /does not work/.test(wrong.text), wrong);
 
-  const made = await dump("#owner=" + OWNER_KEY, PRE + `
+  const made = await dump("", PRE + `
 id('new-name').value='<b>Hollows</b>';document.querySelector('#create button').click();await w(1500);
 o.hash=location.hash;o.name=id('name').textContent;o.note=id('notice').textContent;o.play=!id('play').hidden;`, page);
-  check("the owner link creates an adventure and opens it", /^#adventure=/.test(made.hash) && made.name === "<b>Hollows</b>" && /Bookmark/.test(made.note) && made.play, made);
+  check("anyone can create an adventure, and it opens", /^#adventure=/.test(made.hash) && made.name === "<b>Hollows</b>" && /Bookmark/.test(made.note) && made.play, made);
 
   const asked = await dump(made.hash, PRE + `
 await meter('surveillance',1,3);o.meters=newest();o.means=id('surveillance-is').textContent;

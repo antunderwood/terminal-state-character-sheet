@@ -2,7 +2,6 @@
 // throwaway D1 directory), put a small proxy in front of it that injects a probe script into
 // the served page, and run that page in headless Chrome. No Cloudflare login is needed.
 import http from "node:http";
-import { createHash } from "node:crypto";
 import { spawn, execFile, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -16,7 +15,6 @@ const appDir = join(here, "..", "..", "app");
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 export const UP = "http://localhost:8799";
 const PROXY_PORT = 8800;
-export const OWNER_KEY = "e2e-owner-key"; // only this local Worker accepts it
 
 let wrangler = null;
 let proxy = null;
@@ -33,7 +31,7 @@ export async function start(vars = {}) {
   state = mkdtempSync(join(tmpdir(), "ts-e2e-"));
   const migrate = spawnSync("npx", ["wrangler", "d1", "migrations", "apply", "terminal-state", "--local", "--persist-to", state], { cwd: appDir, encoding: "utf8" });
   if (migrate.status !== 0) throw new Error("migrations failed: " + migrate.stderr + migrate.stdout);
-  wrangler = spawn("npx", ["wrangler", "dev", "--port", "8799", "--local", "--persist-to", state, "--var", "OWNER_KEY_HASH:" + createHash("sha256").update(OWNER_KEY).digest("hex"), ...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { cwd: appDir, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  wrangler = spawn("npx", ["wrangler", "dev", "--port", "8799", "--local", "--persist-to", state, ...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { cwd: appDir, stdio: ["ignore", "pipe", "pipe"], detached: true });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("wrangler dev did not become ready")), 60000);
     const onData = (d) => { if (/Ready on/.test(String(d))) { clearTimeout(timer); resolve(); } };
@@ -45,7 +43,7 @@ export async function start(vars = {}) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     if (req.url === "/__result") { res.end(); onResult?.(JSON.parse(Buffer.concat(chunks).toString())); return; }
-    const r = await fetch(UP + req.url, { method: req.method, headers: { "x-link-token": req.headers["x-link-token"] ?? "", "x-owner-key": req.headers["x-owner-key"] ?? "", "x-campaign": req.headers["x-campaign"] ?? "", cookie, "content-type": "application/json" }, body: chunks.length ? Buffer.concat(chunks) : undefined });
+    const r = await fetch(UP + req.url, { method: req.method, headers: { "x-link-token": req.headers["x-link-token"] ?? "", "x-campaign": req.headers["x-campaign"] ?? "", cookie, "content-type": "application/json" }, body: chunks.length ? Buffer.concat(chunks) : undefined });
     if (r.headers.has("set-cookie")) cookie = r.headers.get("set-cookie").split(";")[0];
     let body = Buffer.from(await r.arrayBuffer());
     if (req.url === "/" || req.url === "/solo") {

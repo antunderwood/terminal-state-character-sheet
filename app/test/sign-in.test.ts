@@ -30,7 +30,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-type Who = { token?: string; cookie?: string; campaign?: string; ownerKey?: string };
+type Who = { token?: string; cookie?: string; campaign?: string };
 function api(method: string, path: string, who: Who = {}, body?: object) {
   return exports.default.fetch(`${ORIGIN}${path}`, {
     method,
@@ -39,7 +39,6 @@ function api(method: string, path: string, who: Who = {}, body?: object) {
       ...(who.token ? { "x-link-token": who.token } : {}),
       ...(who.cookie ? { cookie: who.cookie } : {}),
       ...(who.campaign ? { "x-campaign": who.campaign } : {}),
-      ...(who.ownerKey ? { "x-owner-key": who.ownerKey } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -50,7 +49,7 @@ async function newCampaign(who: Who = {}, name = "Neon Rain") {
   return { gm: tokenOf(body.gmLink), join: tokenOf(body.joinLink) };
 }
 async function newAdventure(who: Who = {}) {
-  const body = await json(api("POST", "/api/solo", { ...who, ownerKey: "test-owner-key" }, { name: "Hollows" }));
+  const body = await json(api("POST", "/api/solo", who, { name: "Hollows" }));
   return tokenOf(body.link);
 }
 const mailToken = (mail: Mail) => {
@@ -194,12 +193,11 @@ describe("Opening what is saved", () => {
     expect((await api("POST", "/api/reissue/gm", me)).status).toBe(401);
   });
 
-  it("does not open a group Campaign as solo, nor create an adventure without the owner key", async () => {
+  it("does not open a group Campaign as solo", async () => {
     const cookie = await signIn("ada@example.com");
     await newCampaign({ cookie });
     const campaign = (await session(cookie)).saved[0].id;
     expect((await api("GET", "/api/solo", { cookie, campaign })).status).toBe(401);
-    expect((await api("POST", "/api/solo", { cookie }, { name: "x" })).status).toBe(401);
   });
 
   it("refuses everyone else", async () => {
