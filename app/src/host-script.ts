@@ -77,7 +77,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   }
   var noPrint = document.createElement("style");
   noPrint.textContent = "@media print{#ts-bar,#ts-host-status,#ts-mode,#ts-party-btn,#ts-party-dialog,#ts-host-dialog,#ts-host-conflict,#ts-host-problem{display:none!important}}" +
-    "@media screen{body{padding-bottom:calc(var(--ts-bar,44px) + 8px)}#bld{height:calc(100dvh - var(--ts-bar,44px))}}" +
+    "@media screen{body{padding-bottom:calc(var(--ts-bar,44px) + 8px)}#bld{height:auto;bottom:var(--ts-bar,44px)}}" +
     "#ts-bar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:6px 8px;pointer-events:none}" +
     "#ts-bar>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#ts-bar>div:last-child{margin-left:auto;justify-content:flex-end}" +
     "#ts-bar button{pointer-events:auto;min-height:32px;border:0;border-radius:0;padding:4px 10px;font:600 12px Orbitron,sans-serif;background:#111;color:#fff;cursor:pointer}#ts-bar button:focus-visible{outline:3px solid #00aeef;outline-offset:1px}" +
