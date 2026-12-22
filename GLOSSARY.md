@@ -198,3 +198,19 @@ The combined cost of the chosen lifestyle level, dress code and accommodation. I
 
 **Session**:
 One play session. Resets Credit checks and grants some Style.
+
+**Adventure**:
+A solo game run with PROXIE: a campaign row with both Game Meters and its own log, opened by one secret link. It has no GM and no Join link.
+_Avoid_: Solo campaign
+
+**Owner key**:
+The long random key that creates Adventures. The rulebook's tables are sent only to Adventure links, so only its holder can hand out access to them.
+
+**Query**:
+A yes or no question put to PROXIE at a stated confidence, worded so that YES is the good answer for the player. A NO that can be pushed is open until it is accepted or pushed; every other answer stands at once.
+
+**Twist**:
+An event from the relevant Game Meter's D10 table, when the die read for the final answer is equal to or under that meter.
+
+**Game Meters**:
+Surveillance and survival, from 0. PROXIE reads them for Twists.

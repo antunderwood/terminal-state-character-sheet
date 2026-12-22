@@ -4,24 +4,13 @@ import { summarise } from "./roster";
 import { sheetProblem } from "./sheet-validation";
 import { handlePush, handleRolls, purgeRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
+import { handleSolo, isSoloPath, serveSoloPage } from "./solo";
+import { hashToken, newToken } from "./tokens";
 import { DAY_MS, RETENTION_DAYS, handleTrash, isTrashRoute, purgeTrash } from "./trash";
 
 const MAX_BODY_CHARS = 4096;
 const MAX_NAME_CHARS = 100;
 const MAX_SHEET_CHARS = 1_000_000;
-
-function newToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replaceAll("=", "");
-}
-
-async function hashToken(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 function error(status: number, message: string): Response {
   return Response.json({ error: message }, { status });
@@ -383,6 +372,8 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/" && request.method === "GET") return servePage();
+    if (pathname === "/solo" && request.method === "GET") return serveSoloPage();
+    if (isSoloPath(pathname)) return handleSolo(request, env, pathname);
     if (pathname === "/api/campaigns" && request.method === "POST") return createCampaign(request, env);
     if (request.method === "GET" && pathname === "/api/campaign") {
       const result = await authorise(request, env, "gm");

@@ -19,6 +19,7 @@ let source: Random = cryptoRandom;
 export function setRandomSource(next: Random | null): void {
   source = next ?? cryptoRandom;
 }
+export const random: Random = () => source();
 
 const error = (status: number, message: string) => Response.json({ error: message }, { status });
 

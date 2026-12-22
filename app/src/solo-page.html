@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terminal State solo</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:ital,wght@0,400;0,600;0,800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#111;--cyan:#00aeef;--deep:#006d96;--red:#a00}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#e8e8e8;color:var(--ink);font:400 14px/1.5 Orbitron,Eurostile,"Segoe UI",Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;display:flex;gap:12px;align-items:center;padding:8px 16px}
+header b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;font-style:italic}
+main{max-width:1000px;margin:12px auto;background:#fff;padding:16px 24px 32px}
+#play{display:grid;grid-template-columns:340px minmax(0,1fr);gap:0 32px;align-items:start}
+h2{font:italic 800 14px Orbitron,sans-serif;text-transform:uppercase;margin:20px 0 8px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+h2::after{content:"";flex:1;height:2px;background:var(--ink);transform:skewX(-35deg)}
+h2:first-child{margin-top:4px}
+p{margin:8px 0}.hint{font-size:12px;color:#444}.warn{color:var(--red);font-size:12px}
+button,input,textarea,select{font:600 13px Orbitron,sans-serif;color:var(--ink);background:#fff;border:1px solid var(--ink);border-radius:0;min-height:44px;padding:4px 10px}
+textarea,input[type=text]{width:100%;font-weight:400;padding:8px 10px}textarea{min-height:64px;resize:vertical}
+input[type=checkbox]{min-height:0;width:20px;height:20px;margin:0;flex:none;accent-color:var(--ink)}input[type=number]{width:72px}
+button{cursor:pointer}button:hover{background:#e3f5fd}button:disabled{opacity:.35;cursor:default}
+button.main{background:var(--ink);color:#fff}button.main:hover{background:#333}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:1px}
+header button{min-height:36px;border:0}
+label.tick{display:flex;gap:10px;align-items:center;min-height:36px;font-size:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.meter{border:1px solid var(--ink);padding:8px;text-align:center}.meter span{display:block;font-size:12px;font-weight:600}
+.meter div{display:flex;align-items:center;justify-content:space-between}.meter button{min-width:44px}.meter output{font-size:22px;font-weight:800}
+.meter small{display:block;min-height:32px;font-size:11px;line-height:16px}
+fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:12px;font-weight:600;margin-bottom:4px}
+.pick label{display:grid;grid-template-columns:24px 1fr auto auto;gap:8px;align-items:center;min-height:36px;border-bottom:1px solid #ccc;cursor:pointer}
+.pick input{min-height:0;width:18px;height:18px;margin:0;accent-color:var(--ink)}.pick i{font-style:normal;font-size:12px;color:#444;width:36px;text-align:right}
+#tray{border:1px solid var(--ink);margin-top:8px;padding:8px}#box{height:140px;overflow:hidden;position:relative}#box canvas{display:block}
+#said{min-height:24px;font-weight:600}
+#log{list-style:none;margin:0;padding:0}#log>li{padding:12px 0;border-bottom:1px solid #ccc;overflow-wrap:anywhere}
+.q{font-weight:600}.a{color:var(--deep);font-weight:800}.dice{font-size:12px;color:#444}
+.twist{border-left:4px solid var(--cyan);padding:2px 0 2px 12px;margin:8px 0}.twist b{color:var(--deep)}
+@media(max-width:760px){main{margin:0;padding:12px 16px 32px}#play{display:block}}
+</style>
+</head>
+<body>
+<header><b id="name">Terminal State solo</b><button id="copy" type="button" hidden>Copy link</button></header>
+<main>
+<p id="notice" role="status"></p>
+<form id="create" hidden>
+  <h2>New adventure</h2>
+  <label for="new-name">Adventure name</label>
+  <input id="new-name" type="text" maxlength="100" required>
+  <div class="row"><button class="main">Create</button></div>
+  <p class="hint">You get a secret link to the adventure. Keep it: it is the only way back in.</p>
+</form>
+<div id="play" hidden>
+  <div>
+    <h2>Game meters</h2>
+    <div class="meters">
+      <div class="meter"><span id="l-surveillance">Surveillance</span><div><button type="button" data-m="surveillance" data-by="-1" aria-label="Lower surveillance">-</button><output id="surveillance" aria-labelledby="l-surveillance">0</output><button type="button" data-m="surveillance" data-by="1" aria-label="Raise surveillance">+</button></div><small id="surveillance-is"></small></div>
+      <div class="meter"><span id="l-survival">Survival</span><div><button type="button" data-m="survival" data-by="-1" aria-label="Lower survival">-</button><output id="survival" aria-labelledby="l-survival">0</output><button type="button" data-m="survival" data-by="1" aria-label="Raise survival">+</button></div><small id="survival-is"></small></div>
+    </div>
+    <h2>Ask PROXIE</h2>
+    <label for="question" class="hint">Word it so YES is good for you: "Does the guard let me pass?", not "Is the guard hostile?" If only one answer is possible, decide it without dice.</label>
+    <textarea id="question" maxlength="500" placeholder="Is the way clear?"></textarea>
+    <p id="open-question" class="warn" hidden>That looks like an open question. Search keywords instead, or ask it as yes or no.</p>
+    <form id="ask">
+      <fieldset class="pick" id="confidence"><legend>How likely is the good answer?</legend></fieldset>
+      <fieldset><legend>What is it about?</legend>
+        <select id="meter" aria-label="What is it about?">
+          <option value="surveillance">People, systems or signals (surveillance)</option>
+          <option value="survival">Physical things or places (survival)</option>
+          <option value="higher">Could be either (higher meter)</option>
+        </select>
+      </fieldset>
+      <label class="tick" id="stranger-line" hidden><input type="checkbox" id="stranger">About whether a stranger trusts you: one die lower at surveillance 4 or more</label>
+      <label class="tick"><input type="checkbox" id="own">I roll my own dice</label>
+      <div class="row" id="typed" hidden></div>
+      <div class="row"><button class="main" id="go">Ask</button><button type="button" id="keywords">Search keywords</button></div>
+    </form>
+    <p id="again" class="warn" role="alert" hidden></p>
+    <div id="tray" hidden>
+      <div id="box" aria-hidden="true"></div>
+      <div id="said" role="status"></div>
+      <div id="choice" class="row" hidden></div>
+    </div>
+  </div>
+  <section aria-label="Log"><h2>Log</h2><ol id="log"></ol></section>
+</div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var CONFIDENCE = [["near-certain", "Near certain", [12, 12], 83], ["likely", "Likely", [12], 58], ["even", "Even odds", [10], 50], ["unlikely", "Unlikely", [8], 38], ["very-unlikely", "Very unlikely", [6], 17]];
+  var SMALLER = { likely: 10, even: 8, unlikely: 6 };
+  var ANSWER = { "yes-and": ["YES, AND", "You get it, and something extra."], yes: ["YES", ""], no: ["NO", ""], "no-but": ["NO, BUT", "You don't get it, but you get a scrap."], "no-and": ["NO, AND", "You don't get it, and there is a complication."] };
+  var METER = { surveillance: "Surveillance", survival: "Survival" };
+  var token = null, state = null, busy = false, meterTimer = null;
+
+  function el(tag, text, attrs) {
+    var e = document.createElement(tag);
+    if (text != null) e.textContent = text;
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+  function api(method, path, body, headers) {
+    return fetch(path, { method: method, headers: Object.assign({ "content-type": "application/json" }, headers || { "x-link-token": token }), body: body === undefined ? undefined : JSON.stringify(body) }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (res.ok) return data;
+        throw Object.assign(new Error(data.error || "Something went wrong. Try again."), { status: res.status, repeated: data.repeated });
+      });
+    }, function () { throw new Error("No connection. Try again."); });
+  }
+  function notice(text) { $("notice").textContent = text; $("notice").hidden = !text; }
+  function judged() { var c = document.querySelector("[name=confidence]:checked"); return CONFIDENCE.filter(function (x) { return x[0] === c.value; })[0]; }
+  // The confidence rolled: one lower for a stranger while surveillance is 4 or more. The Worker applies the same rule.
+  function rolled() {
+    var i = CONFIDENCE.indexOf(judged());
+    return $("stranger").checked && state.surveillance >= 4 ? CONFIDENCE[Math.min(i + 1, CONFIDENCE.length - 1)] : CONFIDENCE[i];
+  }
+  function eventOf(id) { return state.events.filter(function (e) { return e.id === id; })[0]; }
+
+  // ---- Showing things ----
+  function meterMeans(meter, level) {
+    if (level >= 6) return meter === "surveillance" ? "Lockdown" : "Collapse";
+    if (level < 3) return "No effect on attributes";
+    return (meter === "surveillance" ? "TECH and COOL" : "BODY and FLEX") + " " + (level - 2) + (level === 3 ? " Step" : " Steps") + " down";
+  }
+  function showMeters() {
+    ["surveillance", "survival"].forEach(function (m) {
+      $(m).textContent = state[m];
+      $(m + "-is").textContent = meterMeans(m, state[m]);
+    });
+    $("stranger-line").hidden = state.surveillance < 4;
+  }
+  function numberInputs(sizes) {
+    return sizes.map(function (size, i) { return el("input", null, { type: "number", min: 1, max: size, required: "", inputmode: "numeric", "aria-label": "Your D" + size + (sizes.length > 1 ? ", die " + (i + 1) : ""), placeholder: "D" + size }); });
+  }
+  function showTyped() {
+    var own = $("own").checked;
+    $("typed").hidden = !own;
+    $("typed").replaceChildren.apply($("typed"), own ? numberInputs(rolled()[2]) : []);
+  }
+  function lock() {
+    $("go").disabled = busy || !!state.openEventId;
+    $("keywords").disabled = busy;
+    document.querySelectorAll("[data-m]").forEach(function (b) { b.disabled = busy; });
+  }
+  function diceText(dice) { return dice.map(function (d) { return "D" + d.size + " = " + d.value; }).join(", "); }
+  function answerLine(data) {
+    var a = ANSWER[data.answer], p = el("p");
+    p.append(el("span", a[0], { "class": "a" }), a[1] ? " " + a[1] : "");
+    return p;
+  }
+  function diceLine(data, extra) {
+    return el("p", [diceText(data.dice) + (data.typed ? " (your dice)" : "")].concat(extra, data.style ? "Highest roll: gain 1 Style" : []).join(". ") + ".", { "class": "dice" });
+  }
+  function twistBlock(twist) {
+    var d = el("div", null, { "class": "twist" });
+    d.append(el("b", twist.name), " " + twist.text, el("div", METER[twist.meter] + " twist, D10 = " + twist.roll, { "class": "dice" }));
+    return d;
+  }
+  function choices(query) {
+    var row = el("div", null, { "class": "row" }), size = SMALLER[query.data.confidence];
+    var accept = el("button", "Accept the NO", { type: "button", "data-do": "accept" });
+    var push = el("button", "Push with a D" + size, { type: "button", "class": "main", "data-do": "push" });
+    var input = $("own").checked ? numberInputs([size])[0] : null;
+    accept.addEventListener("click", function () { settle("accept", query.id, {}); });
+    push.addEventListener("click", function () {
+      if (input && !input.reportValidity()) return;
+      settle("push", query.id, input ? { typed: [Number(input.value)] } : {});
+    });
+    row.append(push, input || "", accept);
+    return row;
+  }
+  function entry(event) {
+    var li = el("li"), d = event.data;
+    if (event.kind === "meters") {
+      var moves = ["surveillance", "survival"].filter(function (m) { return d.from[m] !== d.to[m]; }).map(function (m) { return METER[m] + " " + d.from[m] + " to " + d.to[m]; });
+      li.append(el("span", moves.join(", ") || "Meters unchanged", { "class": "dice" }));
+    } else if (event.kind === "keywords") {
+      li.append(el("div", d.question, { "class": "q" }), el("p", d.action.word + " / " + d.subject.word, { "class": "a" }), el("p", "D66 = " + d.action.dice.join("") + " and " + d.subject.dice.join("") + (d.rerollOf ? ". Second and last search." : "."), { "class": "dice" }));
+      if (!d.rerollOf && !state.events.some(function (e) { return e.kind === "keywords" && e.data.rerollOf === event.id; })) {
+        var b = el("button", "Nothing fits: search once more", { type: "button" });
+        b.addEventListener("click", function () { searchAgain(event.id); });
+        li.append(b);
+      }
+    } else {
+      var name = CONFIDENCE.filter(function (c) { return c[0] === d.confidence; })[0][1];
+      li.append(el("div", d.question, { "class": "q" }), answerLine(d), diceLine(d, [name + (d.judged !== d.confidence ? ", one die lower for a stranger" : ""), METER[d.meter] + " question"]));
+      if (d.twist) li.append(twistBlock(d.twist));
+      state.events.filter(function (e) { return e.data.queryId === event.id; }).forEach(function (e) {
+        if (e.kind === "push") li.append(answerLine(e.data), diceLine(e.data, ["Pushed"].concat(e.data.raised ? METER[e.data.meter] + " +1" : [])));
+        if (e.data.twist) li.append(twistBlock(e.data.twist));
+      });
+      if (state.openEventId === event.id) li.append(el("p", "Waiting: accept or push this NO.", { "class": "warn" }));
+    }
+    return li;
+  }
+  function showLog() {
+    var shown = state.events.filter(function (e) { return e.kind !== "push" && e.kind !== "accept"; }).map(entry).reverse();
+    $("log").replaceChildren.apply($("log"), shown.length ? shown : [el("li", "Nothing yet. Set the meters from your sector, then ask PROXIE a question.")]);
+  }
+  function showOpen() {
+    var query = state.openEventId && eventOf(state.openEventId);
+    $("choice").hidden = !query;
+    if (query) { $("tray").hidden = false; $("choice").replaceChildren(choices(query)); }
+  }
+  function show() { showMeters(); showLog(); showOpen(); lock(); }
+
+  // ---- Dice ----
+  var trayReady = null;
+  function script(src) { return new Promise(function (ok, no) { var s = el("script", null, { src: src }); s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+  function loadTray() {
+    if (!trayReady) trayReady = (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? Promise.reject(new Error("reduced motion")) :
+      script("/dice-box-threejs-1.1.0.js").then(function () { return script("/dice-tray.js"); }).then(function () { return window.TSDiceTray.create("#box"); })
+    ).catch(function () { $("box").hidden = true; return null; });
+    return trayReady;
+  }
+  // The dice land before the words, but slow or missing 3D never holds the words back for long.
+  function throwDice(dice, mishap) {
+    var late = new Promise(function (ok) { setTimeout(ok, 10000); });
+    return Promise.race([late, loadTray().then(function (tray) { return tray && tray.roll(dice).then(function () { tray.mark(mishap); }); }).catch(function () {})]);
+  }
+  function diceOf(event) {
+    var d = event.data;
+    var base = (event.kind === "keywords" ? d.action.dice.concat(d.subject.dice).map(function (v) { return { size: 6, value: v }; }) : d.dice || []).map(function (x) { return { size: x.size, value: x.value, kind: "base" }; });
+    return d.twist ? base.concat({ size: 10, value: d.twist.roll, kind: base.length ? "twist" : "base" }) : base;
+  }
+  function headline(event) {
+    var d = event.data;
+    if (event.kind === "keywords") return d.action.word + " / " + d.subject.word;
+    var twist = d.twist ? "Twist: " + d.twist.name : "";
+    return [d.answer ? ANSWER[d.answer][0] : "", twist].filter(Boolean).join(". ") || "NO stands";
+  }
+
+  // ---- Doing things ----
+  function load() { return api("GET", "/api/solo").then(function (data) { state = data; $("name").textContent = data.name; document.title = data.name; }); }
+  function run(promise) {
+    busy = true; lock(); $("again").hidden = true;
+    $("tray").hidden = false; $("choice").hidden = true; $("said").textContent = "Rolling";
+    return promise.then(function (out) {
+      var dice = diceOf(out.event);
+      return (dice.length ? throwDice(dice, out.event.data.answer === "no-and") : Promise.resolve()).then(function () {
+        state.events.push(out.event);
+        ["surveillance", "survival", "openEventId"].forEach(function (k) { state[k] = out[k]; });
+        $("said").textContent = headline(out.event);
+        return true;
+      });
+    }).catch(function (e) {
+      $("said").textContent = "Not rolled";
+      if (e.repeated) return askAgain(e);
+      $("again").replaceChildren(e.message); $("again").hidden = false;
+      return e.status === 409 ? load().catch(function () {}) : null;
+    }).then(function (done) { busy = false; show(); return done === true; });
+  }
+  var retry = null;
+  function askAgain(e) {
+    var b = el("button", "The situation changed: ask", { type: "button", id: "changed" });
+    b.addEventListener("click", function () { retry(); });
+    $("again").replaceChildren(e.message + ". ", b);
+    $("again").hidden = false;
+  }
+  function question() {
+    var q = $("question").value.trim();
+    if (!q) { $("again").replaceChildren("Write the question first."); $("again").hidden = false; $("question").focus(); }
+    return q;
+  }
+  function clear(done) { if (!done) return; $("question").value = ""; $("stranger").checked = false; $("open-question").hidden = true; showTyped(); }
+  function ask(changed) {
+    var q = question();
+    if (!q || busy) return;
+    var body = { question: q, confidence: judged()[0], meter: $("meter").value };
+    if ($("stranger").checked && state.surveillance >= 4) body.stranger = true;
+    if ($("own").checked) body.typed = [].map.call($("typed").querySelectorAll("input"), function (i) { return Number(i.value); });
+    if (changed) body.changed = true;
+    retry = function () { ask(true); };
+    saveMeters().then(function () { return run(api("POST", "/api/solo/queries", body)); }).then(clear);
+  }
+  function search(changed) {
+    var q = question();
+    if (!q || busy) return;
+    retry = function () { search(true); };
+    run(api("POST", "/api/solo/keywords", changed ? { question: q, changed: true } : { question: q })).then(clear);
+  }
+  function searchAgain(id) { if (!busy) run(api("POST", "/api/solo/keywords/" + id + "/again")); }
+  function settle(what, id, body) { if (!busy) saveMeters().then(function () { return run(api("POST", "/api/solo/queries/" + id + "/" + what, body)); }); }
+  // Several clicks in a row are saved and logged as one move.
+  function saveMeters() {
+    if (!meterTimer) return Promise.resolve();
+    clearTimeout(meterTimer); meterTimer = null;
+    return api("PUT", "/api/solo/meters", { surveillance: state.surveillance, survival: state.survival }).then(function (out) {
+      state.events.push(out.event); showLog();
+    }, function (e) { notice(e.message); return load().then(show); });
+  }
+
+  CONFIDENCE.forEach(function (c) {
+    var l = el("label"), radio = el("input", null, { type: "radio", name: "confidence", value: c[0] });
+    radio.checked = c[0] === "even";
+    l.append(radio, el("span", c[1]), el("b", c[2].length > 1 ? "2D12" : "D" + c[2][0]), el("i", c[3] + "%"));
+    $("confidence").append(l);
+  });
+  $("confidence").addEventListener("change", showTyped);
+  $("stranger").addEventListener("change", showTyped);
+  $("own").addEventListener("change", function () { showTyped(); showOpen(); });
+  $("question").addEventListener("input", function () { $("open-question").hidden = !/^ *(what|who|whose|whom|why|where|how|which)\b/i.test(this.value); $("again").hidden = true; });
+  $("ask").addEventListener("submit", function (e) { e.preventDefault(); ask(false); });
+  $("keywords").addEventListener("click", function () { search(false); });
+  document.querySelectorAll("[data-m]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var m = b.dataset.m;
+      state[m] = Math.max(0, Math.min(12, state[m] + Number(b.dataset.by)));
+      showMeters(); showTyped();
+      clearTimeout(meterTimer); meterTimer = setTimeout(saveMeters, 800);
+    });
+  });
+  $("copy").addEventListener("click", function () {
+    navigator.clipboard.writeText(location.href).then(function () { $("copy").textContent = "Copied"; setTimeout(function () { $("copy").textContent = "Copy link"; }, 2000); }, function () { notice("Copy the address from your browser's address bar."); });
+  });
+
+  function start() {
+    var part = /^#(owner|adventure)=(.+)$/.exec(location.hash);
+    $("create").hidden = $("play").hidden = $("copy").hidden = true;
+    notice("");
+    if (!part) { notice("Open this page with your adventure link, or with your owner link to start a new adventure."); return; }
+    if (part[1] === "owner") { $("create").hidden = false; return; }
+    token = part[2];
+    notice("Loading");
+    load().then(function () {
+      notice(state.events.length ? "" : "Bookmark this page now. This address is the only way back to the adventure.");
+      $("play").hidden = $("copy").hidden = false;
+      show(); showTyped();
+    }, function (e) { notice(e.status === 401 ? "This adventure link does not work. Check that you copied all of it." : e.message); });
+  }
+  $("create").addEventListener("submit", function (e) {
+    e.preventDefault();
+    api("POST", "/api/solo", { name: $("new-name").value }, { "x-owner-key": location.hash.replace("#owner=", "") }).then(function (made) {
+      location.hash = new URL(made.link).hash;
+    }, function (err) { notice(err.status === 403 ? "This owner link does not work. Check that you copied all of it." : err.message); });
+  });
+  window.addEventListener("hashchange", start);
+  start();
+})();
+</script>
+</body>
+</html>

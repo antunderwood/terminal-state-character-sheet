@@ -43,6 +43,7 @@ jobs:
           node tests/e2e/modes.mjs
           node tests/e2e/party.mjs
           node tests/e2e/rolls.mjs
+          node tests/e2e/solo.mjs
 
   deploy:
     # Production. Only main deploys here, by a push or a manual run; pull requests go to staging below.
