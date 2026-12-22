@@ -8,7 +8,12 @@ const pick=c=>{const r=document.querySelector('[value="'+c+'"]');r.checked=true;
 const own=on=>{if(id('own').checked!==on)id('own').click()};
 const ask=async(q,c,...faces)=>{own(faces.length>0);id('question').value=q;pick(c);[...id('typed').querySelectorAll('input')].forEach((x,i)=>x.value=faces[i]);id('go').click();await w(50);await settled()};
 const act=async(what,face)=>{const x=id('choice').querySelector('input');if(x)x.value=face;id('choice').querySelector('[data-do="'+what+'"]').click();await w(50);await settled()};
-const newest=()=>id('log').firstElementChild.textContent;
+const cards=()=>[...id('log').querySelectorAll('.card,.move,.scene')];
+const newest=()=>cards().at(-1).textContent;
+const type=t=>{document.querySelector('.ProseMirror').focus();document.execCommand('insertText',false,t)};
+const token=()=>location.hash.replace('#adventure=','');
+const server=async(m,p,b)=>(await fetch('/api/solo'+p,{method:m,headers:{'x-link-token':token()},body:b&&JSON.stringify(b)})).json();
+const words=n=>JSON.stringify(n.content);
 const meter=async(m,by,n)=>{for(let i=0;i<n;i++)document.querySelector('[data-m="'+m+'"][data-by="'+by+'"]').click();await w(1500)};
 `;
 const page = { page: "solo" };
@@ -37,7 +42,7 @@ await ask('Is my ride there?','near-certain',2,9);o.near=newest();o.nearChoice=i
 await ask('Is there another way out?','very-unlikely',2);o.very=newest();o.veryChoice=id('choice').hidden;
 `, page);
   check("several meter clicks are one entry, and level 3 says what it does", /Surveillance 0 to 3/.test(asked.meters) && /TECH and COOL 1 Step down/.test(asked.means), asked);
-  check("a NO waits for accept or push, and asking is locked until then", /NO/.test(asked.open) && /Waiting/.test(asked.open) && asked.goLocked && /Push with a D10/.test(asked.choice) && !/twist/.test(asked.open), asked);
+  check("a NO waits for accept or push, and asking is locked until then", /NO/.test(asked.open) && /Accept this NO/.test(asked.open) && asked.goLocked && /Push with a D10/.test(asked.choice) && !/twist/.test(asked.open), asked);
   check("accepting it checks the twist", /Surveillance twist, D10 = \d+/.test(asked.accepted) && asked.afterAccept, asked);
   check("the same question is stopped, and can be asked when the situation changed", /already asked/.test(asked.repeat) && /YES/.test(asked.changed), asked);
   check("a pushed 1 is NO, AND and raises the meter", /NO, AND/.test(asked.pushed) && /Surveillance \+1/.test(asked.pushed) && asked.level === "4", asked);
@@ -45,18 +50,118 @@ await ask('Is there another way out?','very-unlikely',2);o.very=newest();o.veryC
   check("a Very Unlikely NO offers no push", /NO/.test(asked.very) && asked.veryChoice, asked);
 
   const more = await dump(made.hash, PRE + `
-o.framing=/YES is good for you/.test(document.querySelector('[for="question"]').textContent);o.kept=id('log').children.length;o.strangerShown=!id('stranger-line').hidden;
+o.framing=/YES is good for you/.test(document.querySelector('[for="question"]').textContent);o.kept=cards().length;o.strangerShown=!id('stranger-line').hidden;
 own(false);id('question').value='Does the guard let me pass?';pick('even');id('stranger').click();id('go').click();await w(50);await settled();o.stranger=newest();
 if(!id('choice').hidden)await act('accept');
 id('question').value='What does the fixer want?';id('question').dispatchEvent(new Event('input',{bubbles:true}));o.hint=!id('open-question').hidden;
 id('keywords').click();await w(50);await settled();o.words=newest();
-id('log').querySelector('button').click();await w(50);await settled();o.second=newest();o.buttons=id('log').querySelectorAll('button').length;
+cards().at(-1).querySelector('button').click();await w(50);await settled();o.second=newest();o.buttons=id('log').querySelectorAll('.card button').length;
 `, page);
   check("the page asks for questions where YES is good for the player", more.framing, more);
   check("the log is still there after coming back", more.kept === 6, more);
-  check("at surveillance 4 a stranger question is one die lower", more.strangerShown && /D8 = \d/.test(more.stranger) && /one die lower/.test(more.stranger), more);
+  check("at surveillance 4 a stranger question is one die lower", more.strangerShown && /D8 = \d/.test(more.stranger) && /One die lower/.test(more.stranger), more);
   check("an open question points to keywords", more.hint, more);
-  check("a keyword search gives two words, and one more search only", /\?.+ \/ .+D66 = /.test(more.words) && /Second and last/.test(more.second) && more.buttons === 0, more);
+  check("a keyword search gives two words, and one more search only", /Keyword search.+ \/ .+\?D66 = /.test(more.words) && /Second and last/.test(more.second) && more.buttons === 0, more);
+
+  // The dice show over the page however far down it is, and the result goes into the story.
+  const over = await dump(made.hash, PRE + `
+scrollTo(0,document.body.scrollHeight);await ask('Is the door open?','likely',9);
+const box=id('roll').getBoundingClientRect();o.open=id('roll').open;o.inView=box.top>=0&&box.bottom<=innerHeight;o.said=id('said').textContent;
+id('continue').click();await w(100);o.closed=!id('roll').open;o.focus=document.activeElement.className;o.last=newest();
+const at=id('writer').getBoundingClientRect();o.writer=id('writer').previousElementSibling===cards().at(-1)&&at.top>=0&&at.bottom<=innerHeight;`, page);
+  check("a roll shows over the page, then leaves you writing under its result", over.open && over.inView && over.said === "YES" && over.closed && /ProseMirror/.test(over.focus) && /Is the door open/.test(over.last) && over.writer, over);
+
+  const wrote = await dump(made.hash, PRE + `
+type('Vesper runs now');const b=f=>document.querySelector('[data-format="'+f+'"]');o.unlit=b('bold').getAttribute('aria-pressed');getSelection().selectAllChildren(document.querySelector('.ProseMirror p'));await w(100);b('bold').click();o.lit=b('bold').getAttribute('aria-pressed');
+await w(1500);o.saved=id('saved').textContent;const s=await server('GET','');o.note=words(s.notes.at(-1));o.at=s.notes.at(-1).afterSeq===s.seq;`, page);
+  check("writing is saved where it was written, and format buttons light up", wrote.lit === "true" && wrote.unlit === "false" && wrote.saved === "Saved" && wrote.at && /"bold".*"Vesper runs now"/.test(wrote.note), wrote);
+
+  const scene = await dump(made.hash, PRE + `
+o.back=document.querySelector('.ProseMirror').innerHTML;
+id('scene-name').value='The dock';document.querySelector('#next button.main').click();await w(800);
+o.title=id('title').textContent;o.step=document.querySelector('[aria-current]').textContent;
+document.querySelector('[data-format="numbers"]').click();type('Alarm');await w(1500);
+id('check').click();o.checkQuestion=id('question').value;pick('likely');id('go').click();await w(50);await settled();if(!id('choice').hidden)await act('accept');id('roll').close();
+o.after=document.querySelector('[aria-current]').textContent;o.log=id('log').textContent;o.empty=id('question').value==='';
+document.querySelector('[data-view="markdown"]').click();await w(800);o.md=id('markdown').textContent;`, page);
+  check("the writing is there after coming back", /<strong>Vesper runs now<\/strong>/.test(scene.back), scene);
+  check("a scene is named, checked and played", scene.title === "Scene 1: The dock" && scene.step === "2 Check" && /start the way I expect/.test(scene.checkQuestion) && scene.after === "4 Play" && scene.empty, scene);
+  check("the story and its Markdown have the scene, the list and the Check", /Alarm/.test(scene.log) && /## Scene 1: The dock\n\n1\. Alarm\n\n> \*\*/.test(scene.md) && /\(Check, Likely/.test(scene.md), scene);
+
+  const lists = await dump(made.hash, PRE + `
+id('sector').value='16';document.querySelector('#sector-form button').click();await w(600);o.levels=id('surveillance').textContent+id('survival').textContent;o.entry=newest();
+const f=document.querySelector('[data-list="thread"]');f.querySelector('input').value='Who sent the van?';f.querySelector('button').click();await w(500);
+id('thread').querySelector('[type=checkbox]').click();await w(500);o.items=(await server('GET','')).items;`, page);
+  check("picking a sector sets both meters and is logged", lists.levels === "23" && /Sector 16, New Dakota/.test(lists.entry), lists);
+  check("a thread can be added and ticked off", lists.items?.length === 1 && lists.items[0].done, lists);
+
+  const typing = await dump(made.hash, PRE + `
+type('Half a ');await meter('survival',-1,1);type('sentence');await w(50);o.text=document.querySelector('.ProseMirror').textContent;o.last=id('log').lastElementChild.textContent;
+id('log').lastElementChild.click();type('Next');await w(1500);o.notes=(await server('GET','')).notes.slice(-2).map(words);`, page);
+  check("a meter move does not interrupt a sentence, and the story goes on after it", typing.text === "Half a sentence" && typing.last === "Go on writing" && /Half a sentence/.test(typing.notes[0]) && /Next/.test(typing.notes[1]), typing);
+
+  // The crew: two saved sheets, one opened and rolled from the journal, and an armed system that spends.
+  const crew = await dump(made.hash, PRE + `
+const state=()=>document.querySelectorAll('.member').length;
+const add=async(name,style)=>{const d=new DataTransfer();const s={_v:1,name,co:'Ghost',pr:'Courier',hp:'5',hpt0:true,rs:'4',fw:'5',body:'D8',melee:'D8'};for(let i=0;i<10;i++)s['st'+i]=i<style;d.items.add(new File([JSON.stringify(s)],'a.json'));id('crew-pick').files=d.files;const n=state();id('crew-pick').dispatchEvent(new Event('change'));for(let i=0;i<50&&state()===n;i++)await w(100)};
+o.none=!id('crew-none').hidden;await add('<b>Vesper</b>',2);await add('Okoro',0);
+const cardOf=i=>document.querySelectorAll('.member')[i];o.first=cardOf(0).innerText;o.html=cardOf(0).innerHTML;o.links=[...document.querySelectorAll('.member .open')].map(a=>a.getAttribute('href'));
+id('by').selectedIndex=1;id('by').dispatchEvent(new Event('change'));o.noStyle=id('styled').disabled;id('by').selectedIndex=0;id('by').dispatchEvent(new Event('change'));
+document.querySelector('[data-edge="1"]').click();document.querySelector('[data-edge="1"]').click();await w(1500);o.edgeLog=newest();
+id('styled').click();await ask('Is the badge good?','unlikely',9);o.styled=newest();o.edge=id('edge').textContent;o.edgeIs=id('edge-is').textContent;id('continue').click();
+id('scene-name').value='The van';id('close-scene').click();document.querySelector('#next button.main').click();await w(800);
+id('check').click();await ask(id('question').value,'near-certain',12,9);id('continue').click();await w(100);
+o.step=document.querySelector('[aria-current]').textContent;o.locked=id('go').disabled&&!id('owed').hidden;o.box=!id('spend-now').hidden;
+id('spend-typed').querySelector('input').value=4;id('spend').click();await w(50);await settled();o.spent=newest();o.left=id('edge').textContent;o.after=id('spend-now').hidden&&!id('go').disabled;
+document.querySelector('.member .row button').click();await w(600);o.spendOne=newest();o.style=cardOf(0).querySelector('.stats').innerText;`, page);
+  check("saved sheets join the crew, with their names as text", crew.none && crew.links.length === 2 && /<b>Vesper<\/b>/.test(crew.first) && !/<b><b>/.test(crew.html), crew);
+  check("a styled question steps up, needs a Style, and arms the system", crew.noStyle && /D10 = 9/.test(crew.styled) && /1 Style spent/.test(crew.styled) && crew.edge === "3" && /Armed/.test(crew.edgeIs) && /System Edge 0 to 2/.test(crew.edgeLog), crew);
+  check("after the Check the armed system spends before anything else is asked", crew.step === "3 Spend" && crew.locked && crew.box && /ENVIRONMENTAL HAZARD/.test(crew.spent) && crew.left === "0" && crew.after, crew);
+  check("Style spent elsewhere leaves the sheet and becomes Edge", /spends 1 Style. System Edge 1/.test(crew.spendOne), crew);
+
+  const SHEET = "const w=ms=>new Promise(r=>setTimeout(r,ms));const id=x=>document.getElementById(x);";
+  const sheet = await dump(crew.links[0].slice(1), SHEET + `
+await w(1500);o.name=document.querySelector('[data-k=name]').value;o.title=document.title;o.myLink=!!id('ts-mylink-btn');o.recent=localStorage.getItem('ts-recent');
+document.querySelector('[data-ts-roll="melee"]').click();await w(4000);o.rolled=id('ts-dice-detail').textContent;
+const box=document.querySelector('[data-k="hpt1"]');box.click();await w(2000);o.saved=id('ts-host-status').textContent;o.back=!!id('ts-journal-btn');`);
+  check("a crew sheet opens from the journal, with no link to keep", sheet.name === "<b>Vesper</b>" && /Hollows/.test(sheet.title) && !sheet.myLink && sheet.back && !/Vesper/.test(sheet.recent ?? ""), sheet);
+  const second = await dump(crew.links[1].slice(1), SHEET + "await w(1500);o.name=document.querySelector('[data-k=name]').value;");
+  check("so does the second character", second.name === "Okoro", second);
+  const back = await dump(made.hash, PRE + `o.last=newest();o.first=document.querySelector('.member .stats').innerText.replace(/\\s+/g,' ');`, page);
+  check("its roll and its damage are in the journal", /Health 3|3 Health/.test(back.first) && /MELEE/.test(back.last) && /D8 = \d, D8 = \d/.test(back.last), { back, sheet });
+  const gone = await dump(crew.links[0].slice(1).replace(/character=.*/, "character=nobody"), SHEET + "await w(1500);o.text=id('ts-host-dialog').textContent;");
+  check("a sheet that is not in the crew points back to the journal", /Back to the journal/.test(gone.text), gone);
+
+  // Another tab saves the same note first: nothing is overwritten until the player chooses.
+  const other = `const n=t=>({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:t}]}]});const s0=await server('GET','');`;
+  const clash = await dump(made.hash, PRE + other + `
+await server('PUT','/notes',{afterSeq:s0.seq,content:n('Theirs'),rev:s0.notes.find(x=>x.afterSeq===s0.seq)?.rev??0});type('Mine');await w(1500);
+o.box=document.querySelector('.clash').textContent;o.kept=words((await server('GET','')).notes.at(-1));o.saved=id('saved').textContent;
+document.querySelector('[data-keep="mine"]').click();await w(800);o.after=words((await server('GET','')).notes.at(-1));o.gone=!document.querySelector('.clash');`, page);
+  check("a note changed in another tab is not overwritten", /Theirs/.test(clash.box) && /Theirs/.test(clash.kept) && /another tab/.test(clash.saved), clash);
+  check("keeping mine then saves it", /Mine/.test(clash.after) && clash.gone, clash);
+
+  const lost = await dump(made.hash, PRE + `
+const real=window.fetch;window.fetch=()=>Promise.reject(new Error('offline'));type(' offline words');await w(1500);
+o.saved=id('saved').textContent;const key=Object.keys(localStorage).find(k=>k.startsWith('ts-solo-draft:'));o.key=key;o.draft=localStorage.getItem(key);
+window.fetch=real;await w(6000);o.after=id('saved').textContent;o.server=words((await server('GET','')).notes.at(-1));o.left=localStorage.getItem(key);`, page);
+  check("without a connection the writing is kept, then saved when it returns", lost.saved === "Not saved yet" && /offline words/.test(lost.draft) && lost.after === "Saved" && /offline words/.test(lost.server) && lost.left === null, lost);
+  const draft = JSON.parse(lost.draft);
+  const kept = JSON.stringify({ rev: draft.rev + 1, content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "From the closed tab" }] }] } });
+  const closed = await dump(made.hash, PRE + `await w(1500);o.shown=document.querySelector('.ProseMirror').textContent;o.server=words((await server('GET','')).notes.at(-1));`, { ...page, head: `localStorage.setItem(${JSON.stringify(lost.key)},${JSON.stringify(kept)})` });
+  check("writing left unsaved in a closed tab comes back and is saved", closed.shown === "From the closed tab" && /From the closed tab/.test(closed.server), closed);
+
+  const pasted = await dump(made.hash, PRE + `
+const d=new DataTransfer();d.setData('text/html','<p>Safe<img src=x onerror="window.hit=1"><script>window.hit=1<\\/script><a href="javascript:window.hit=1">link</a></p>');
+const box=document.querySelector('.ProseMirror');box.focus();box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}));await w(1500);
+o.html=box.innerHTML;o.hit=!!window.hit;o.saved=id('saved').textContent;`, page);
+  check("pasted web content keeps its words only", /Safelink/.test(pasted.html) && !/<img|<a |<script/.test(pasted.html.replace(/<img class="ProseMirror[^>]*>/g, "")) && !pasted.hit && pasted.saved === "Saved", pasted);
+
+  const phone = await dump(made.hash, PRE + `
+o.fits=document.documentElement.scrollWidth<=innerWidth;o.closed=getComputedStyle(id('asking')).display;id('phone-ask').click();
+const a=id('asking').getBoundingClientRect();o.sheet=a.top>=0&&a.bottom<=innerHeight+1;
+await ask('Is the lift working?','likely',9);const box=id('roll').getBoundingClientRect();o.inView=id('roll').open&&box.top>=0&&box.bottom<=innerHeight;o.shut=!document.body.classList.contains('sheet');`, { ...page, size: "390,844" });
+  check("on a phone Ask PROXIE opens over the story, and so does the roll", phone.fits && phone.closed === "none" && phone.sheet && phone.inView && phone.shut, phone);
 
   const threeD = await dump(made.hash, PRE + `
 await ask('Is it dry?','likely',11);await w(200);o.said=id('said').textContent;o.box=!id('box').hidden&&!!id('box').querySelector('canvas');`, { ...page, webgl: true });

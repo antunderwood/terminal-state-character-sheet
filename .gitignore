@@ -1,2 +1,3 @@
 *.pdf
 .claude/worktrees/
+app/public/journal-editor.js

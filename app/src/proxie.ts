@@ -1,6 +1,6 @@
 // The PROXIE solo rules for questions and twists (Alpha v2, pp.3 to 10). No I/O.
 import type { DieSize, Random } from "./roll";
-import { ACTIONS, SUBJECTS, TWISTS, type Twist } from "./proxie-tables";
+import { ACTIONS, EDGE_SPENDS, SUBJECTS, TWISTS, type SpendContext, type Twist } from "./proxie-tables";
 
 export const CONFIDENCES = ["very-unlikely", "unlikely", "even", "likely", "near-certain"] as const;
 export type Confidence = (typeof CONFIDENCES)[number];
@@ -48,6 +48,9 @@ export function readPush(size: DieSize, value: number): QueryRoll {
 export const STRANGER_LEVEL = 4;
 export const stepDown = (confidence: Confidence): Confidence => CONFIDENCES[Math.max(0, CONFIDENCES.indexOf(confidence) - 1)];
 
+// 1 Style buys one die up and gives up the push. Near Certain is already the top (p.5).
+export const stepUp = (confidence: Confidence): Confidence | null => CONFIDENCES[CONFIDENCES.indexOf(confidence) + 1] ?? null;
+
 export const isNo = (answer: Answer) => answer.startsWith("no");
 
 // "Higher" is for a question that could be either (p.9). Level meters check surveillance.
@@ -67,4 +70,18 @@ export function searchKeywords(random: Random) {
     return { dice, word: table[dice[0] - 1][dice[1] - 1] };
   };
   return { action: pick(ACTIONS), subject: pick(SUBJECTS) };
+}
+
+// ---- System Edge (pp.11 to 13) ----
+export const ARMED_AT = 3;
+export const MAX_SENTIENCE = 5;
+export type Spend = { context: SpendContext; roll: number; name: string; text: string; cost: number; held?: true; sentience?: number };
+
+// What the system buys with a D10. sentience is the system AI's level now, for a hack. When AI Sentience costs more
+// than the pool, or the AI is as awake as it gets, nothing happens and nothing is paid.
+export function systemSpend(context: SpendContext, roll: number, edge: number, sentience: number): Spend {
+  const { name, text, cost } = EDGE_SPENDS[context][roll - 1];
+  if (cost !== "sentience") return { context, roll, name, text, cost };
+  const level = sentience + 1;
+  return level > MAX_SENTIENCE || level > edge ? { context, roll, name, text: "The system cannot pay for this, so it holds.", cost: 0, held: true } : { context, roll, name, text, cost: level, sentience: level };
 }

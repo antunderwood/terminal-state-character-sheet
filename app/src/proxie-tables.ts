@@ -48,3 +48,56 @@ export const SUBJECTS: readonly (readonly string[])[] = [
   ["PATRON", "PAYLOAD", "PERMIT", "PROTOTYPE", "QUOTA", "RUMOR"],
   ["SAFEHOUSE", "SCAPEGOAT", "SECRET", "SHIPMENT", "SIGNAL", "WITNESS"],
 ];
+
+// D10 (p.12), a column for what is going on. cost is what the system pays: 1-3 is always paid as 3, at full
+// severity. AI Sentience has no fixed cost: it is the new level (proxie.ts). Text: core p.257.
+export type SpendContext = "sprawl" | "combat" | "system";
+export type Effect = { name: string; text: string; cost: number | "sentience" };
+const ENCOUNTER: Effect = { name: "ENCOUNTER", cost: 1, text: "Roll or draw a random encounter card (core p.268 to 273)." };
+const NET_ENCOUNTER: Effect = { name: "OVERNET/DEEP WEB ENCOUNTER", cost: 1, text: "Roll or draw a random Overnet or Deep Web encounter (core p.268 to 273)." };
+const EMPTY_CLIP: Effect = { name: "EMPTY CLIP", cost: 1, text: "A PC who is shooting runs out of ammo. The attack is not affected, but the weapon must be reloaded after." };
+const HAZARD: Effect = { name: "ENVIRONMENTAL HAZARD", cost: 3, text: "Something dangerous in the PCs’ surroundings suddenly affects them. It could be a traffic accident or a landslide. The nature of the hazard depends on the environment. It is as severe as it can be." };
+const INITIATIVE: Effect = { name: "TAKE THE INITIATIVE", cost: 1, text: "An NPC breaks the initiative order and acts earlier in the round." };
+const SENTIENCE: Effect = { name: "AI SENTIENCE +1", cost: "sentience", text: "Increase the system AI sentience by 1." };
+const REROLL: Effect = { name: "REROLL", cost: 2, text: "Just like when a PC pushes, the system can reroll a skill roll for an NPC." };
+const REINFORCEMENTS: Effect = { name: "REINFORCEMENTS", cost: 3, text: "The enemy receives unexpected backup, and it is serious." };
+const DAEMON: Effect = { name: "DAEMON SUMMONING", cost: 3, text: "A daemon is unleashed in the system." };
+const MALFUNCTION: Effect = { name: "MALFUNCTION", cost: 3, text: "An item’s accuracy/reliability is decreased ↓1 Step. If rendered nonfunctional, a FIX roll is required to repair it." };
+export const EDGE_SPENDS: Record<SpendContext, readonly Effect[]> = {
+  sprawl: [
+    ENCOUNTER,
+    ENCOUNTER,
+    ENCOUNTER,
+    HAZARD,
+    HAZARD,
+    { name: "INNOCENT IN DANGER", cost: 2, text: "An innocent bystander is suddenly caught in the line of fire and needs help. Will the PCs intervene?" },
+    { name: "PERSONAL PROBLEM", cost: 3, text: "A PC’s Problem (core p.31) affects them." },
+    { name: "LOST POSSESSION", cost: 3, text: "A PC has dropped an important possession and must search for it or it is permanently lost." },
+    { name: "EDGE OF SANITY", cost: 3, text: "A PC is suddenly stricken with a mental trauma (core p.248)." },
+    MALFUNCTION,
+  ],
+  combat: [
+    EMPTY_CLIP,
+    EMPTY_CLIP,
+    EMPTY_CLIP,
+    INITIATIVE,
+    INITIATIVE,
+    { name: "REACTION", cost: 1, text: "Normally, NPCs cannot perform reactive actions in combat (core p.230). This one can." },
+    REROLL,
+    REINFORCEMENTS,
+    REINFORCEMENTS,
+    MALFUNCTION,
+  ],
+  system: [
+    NET_ENCOUNTER,
+    NET_ENCOUNTER,
+    { name: "OVERNET SCRUTINY", cost: 3, text: "The Overnet looks closer, at protocol level 3 (Using SSP, core p.260)." },
+    SENTIENCE,
+    SENTIENCE,
+    REROLL,
+    REROLL,
+    DAEMON,
+    DAEMON,
+    MALFUNCTION,
+  ],
+};

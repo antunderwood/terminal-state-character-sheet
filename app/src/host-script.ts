@@ -15,6 +15,8 @@
 //   any character of the Campaign into the sheet, saved through the same
 //   autosave to the GM endpoint. See the "GM dashboard" section at the end.
 //
+// #adventure=<token>&character=<id>, or #id=<adventure>&character=<id> signed in: one of a solo adventure's crew,
+//   saved and rolled as with an Edit link, with a way back to the journal instead of a link to keep (ADR 0006).
 // #campaign=<id>: the same dashboard for someone signed in, whose cookie stands in for the GM token.
 // #signin=<token>, or nothing: the start page, see account-script.ts.
 //
@@ -42,10 +44,16 @@ export const HOST_SCRIPT = `<script>
     var m = /^#(gm|join|edit)=([A-Za-z0-9_-]+)$/.exec(readHash());
     if (m) return { kind: m[1], token: m[2] };
     m = /^#campaign=([A-Za-z0-9-]+)$/.exec(readHash());
-    return m ? { kind: "gm", token: null, campaign: m[1] } : null;
+    if (m) return { kind: "gm", token: null, campaign: m[1] };
+    // A character of a solo adventure, opened from its journal (ADR 0006): by the adventure's link, or signed in.
+    m = /^#(adventure|id)=([A-Za-z0-9_-]+)&character=([A-Za-z0-9-]+)$/.exec(readHash());
+    return m ? { kind: "edit", token: m[1] === "id" ? null : m[2], campaign: m[2], character: m[3], journal: "/solo#" + m[1] + "=" + m[2] } : null;
   }
   // How the Worker knows this page: its link, or the Campaign it opened while signed in.
-  function linkHeaders() { return !link ? {} : link.token ? { "x-link-token": link.token } : { "x-campaign": link.campaign }; }
+  function linkHeaders() {
+    if (!link) return {};
+    return Object.assign(link.token ? { "x-link-token": link.token } : { "x-campaign": link.campaign }, link.character ? { "x-character": link.character } : {});
+  }
   // A link that has lost its token or has something odd inside it: say so, rather than treat it as no link.
   function damagedKind() {
     var m = /^#(gm|join|edit)(=|$)/.exec(readHash());
@@ -127,18 +135,20 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   function httpError(res) { return Object.assign(new Error("HTTP " + res.status), { status: res.status }); }
   // What to do about a link that opens nothing. It covers the page: a blank sheet behind it would look like lost work.
   function linkProblem(kind) {
-    if (link && !link.token) { location.reload(); return; } // signed out: the start page asks them to sign in again
-    if (link) forgetUrl(link.token);
+    if (link && link.journal) kind = "solo";
+    else if (link && !link.token) { location.reload(); return; } // signed out: the start page asks them to sign in again
+    else if (link) forgetUrl(link.token);
     setStatus("This link does not work", "failed");
     var d = document.createElement("dialog"), h = document.createElement("h2"), p = document.createElement("p"), home = document.createElement("button");
     d.id = "ts-host-dialog";
-    h.textContent = "This link does not work";
-    p.textContent = kind === "join" ? "Check that you copied all of the Join link. If you did, your GM may have replaced it: ask them for the current one."
+    h.textContent = kind === "solo" ? "This sheet did not open" : "This link does not work";
+    p.textContent = kind === "solo" ? "The character may have left the crew, or you may be signed out. Open it again from the journal."
+      : kind === "join" ? "Check that you copied all of the Join link. If you did, your GM may have replaced it: ask them for the current one."
       : kind === "edit" ? "Check that you copied all of the link. If you did, your GM may have replaced it or deleted the character. Ask your GM: they can send you a new link or restore the character."
       : "Check that you copied all of the GM link. If you did, it was replaced by a newer one, which is the only one that works now.";
     d.addEventListener("cancel", function (e) { e.preventDefault(); });
-    home.type = "button"; home.className = "ts-main"; home.textContent = "Go to the start page";
-    home.addEventListener("click", function () { location.replace(location.pathname); });
+    home.type = "button"; home.className = "ts-main"; home.textContent = kind === "solo" ? "Back to the journal" : "Go to the start page";
+    home.addEventListener("click", function () { location.replace(kind === "solo" ? link.journal : location.pathname); });
     d.append(h, p, home);
     document.body.appendChild(d);
     d.showModal();
@@ -152,7 +162,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   function nameTab(name) {
     var campaign = character ? character.campaign.name : gmCampaign;
     document.title = [name || (character ? "Unnamed character" : ""), campaign, "Terminal State"].filter(Boolean).join(" - ");
-    if (character) rememberLink({ key: "edit:" + character.id, kind: "edit", name: name || "", campaign: character.campaign.name, campaignId: character.campaign.id, url: ownLink() });
+    if (character && !link.journal) rememberLink({ key: "edit:" + character.id, kind: "edit", name: name || "", campaign: character.campaign.name, campaignId: character.campaign.id, url: ownLink() });
   }
   function ownLink() { return location.origin + "/#" + link.kind + "=" + link.token; }
   var gmCampaign = ""; // the Campaign's name, on a GM link
@@ -199,7 +209,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     }).catch(function (e) {
       saving = false; afterSave = null;
       if (e.status === 401) showProblem((link.token ? "This link stopped working" : "You were signed out") + " while the character was open, so your latest changes are not saved. Use Save to file to keep a copy, then " +
-        (link.kind === "edit" ? "ask your GM for a new link." : link.token ? "open the newer GM link." : "sign in again from the start page."));
+        (link.journal ? "open this sheet again from the journal." : link.kind === "edit" ? "ask your GM for a new link." : link.token ? "open the newer GM link." : "sign in again from the start page."));
       if (conflicted) {
         // A failed overwrite: the banner stays usable (Reload latest, or Overwrite again) and the badge retries it.
         setBusy(false);
@@ -294,7 +304,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       addPartyButton();
     }
     nameTab(body.sheet.name);
-    enterMode("play"); // an existing character always opens locked
+    // An existing character opens locked. A blank one has nothing to protect.
+    enterMode(link.journal && !Object.keys(body.sheet).length ? "edit" : "play");
   }
   // The GM and the Player often have the same character open. In Play mode, with nothing unsaved, take the other's
   // changes as they come, so the next tick does not meet a conflict.
@@ -581,6 +592,14 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   // Only when the GM shares the party, so there is no button that says no.
   function addPartyButton() {
     if (character.campaign.partyView && !document.getElementById("ts-party-btn")) barButton("ts-party-btn", "Party", showParty);
+  }
+  // A solo character has no link of its own, only the way back. Changes still being saved go first.
+  function addJournalButton() {
+    barButton("ts-journal-btn", "Back to the journal", function () {
+      if (loadedPath === null || status.dataset.state === "saved") { location.href = link.journal; return; }
+      afterSave = function () { location.href = link.journal; };
+      clearTimeout(timer); save();
+    });
   }
   // The way back to the link later, above all in apps that hide the address bar.
   function addMyLinkButton() {
@@ -1947,7 +1966,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     if (readSignIn()) openSignIn(readSignIn());
     else openStart();
   }
-  else if (link.kind === "edit") { addRoller(); addMyLinkButton(); retryLoad = loadCharacter; loadCharacter(); }
+  else if (link.kind === "edit") { addRoller(); if (link.journal) addJournalButton(); else addMyLinkButton(); retryLoad = loadCharacter; loadCharacter(); }
   else if (link.kind === "join") openJoin();
   else if (link.token) { addRoller(); startGm(); }
   else {
