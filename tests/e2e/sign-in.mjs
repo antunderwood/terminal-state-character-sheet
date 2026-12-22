@@ -1,17 +1,8 @@
 // Browser checks for the start page and signing in by email: node tests/e2e/sign-in.mjs
-// (needs Chrome and npm install in app/). A local server stands in for Resend and keeps the emails.
-import http from "node:http";
-import { start, stop, dump, api, campaign, check, finish, forgetCookie, tokenOf } from "./lib.mjs";
+// (needs Chrome and npm install in app/).
+import { start, stop, dump, api, campaign, check, finish, forgetCookie, mailbox, tokenOf, MAIL_VARS } from "./lib.mjs";
 
-const mails = [];
-const resend = http.createServer(async (req, res) => {
-  const chunks = [];
-  for await (const c of req) chunks.push(c);
-  mails.push(JSON.parse(Buffer.concat(chunks).toString()));
-  res.writeHead(200, { "content-type": "application/json" });
-  res.end('{"id":"1"}');
-});
-await new Promise((r) => resend.listen(8801, r));
+const { mails, close } = await mailbox();
 const lastLink = () => /#signin=\S+/.exec(mails.at(-1).text)[0];
 
 const PRE = `const w=ms=>new Promise(r=>setTimeout(r,ms));window.confirm=()=>true;
@@ -21,7 +12,7 @@ const listed=()=>[...document.querySelectorAll('#ts-start a.go')].map(a=>[a.getA
 const KEEP = { head: `localStorage.setItem("terminal-state-sheet",'{"name":"Kept"}')` };
 const SIGN_IN = PRE + `await w(300);btn('Sign in','#ts-host-dialog').click();await w(1000);`;
 
-await start({ RESEND_API_KEY: "test", RESEND_API_URL: "http://localhost:8801" });
+await start({ ...MAIL_VARS, SOLO_EMAILS: "ada@example.com" });
 try {
   // 1. Signing in from the start page.
   const asked = await dump("", PRE + `
@@ -82,9 +73,11 @@ await w(300);o.name=document.getElementById('name').textContent;$1('[data-m="sur
   await dump("#gm=" + gm, PRE + `await w(500);$1('#ts-save input').value='bob@example.com';btn('Email me a sign-in link','#ts-save').click();await w(1000);`);
   const saved = await dump(lastLink(), SIGN_IN + `o.listed=listed();`);
   check("signing in from the dashboard saves that Campaign", (saved.listed || []).some(([name]) => name === "Open E2E older"), saved);
+  const uninvited = await dump("", PRE + `await w(300);o.text=document.getElementById('notice').textContent;o.form=!document.getElementById('create').hidden;`, { page: "solo" });
+  check("an address that is not on the list cannot start a solo adventure", /bob@example\.com is not on the list/.test(uninvited.text) && !uninvited.form, uninvited);
 } finally {
   stop();
-  resend.close();
+  close();
 }
 
 // 6. Without a Resend key there is no sign-in form, and the dashboard says to keep the link.

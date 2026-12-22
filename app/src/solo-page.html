@@ -46,6 +46,7 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
 <header><a href="/">Start page</a><b id="name">Terminal State solo</b><button id="copy" type="button" hidden>Copy link</button></header>
 <main>
 <p id="notice" role="status"></p>
+<div id="sign-in" hidden></div>
 <form id="create" hidden>
   <h2>New adventure</h2>
   <label for="new-name">Adventure name</label>
@@ -321,14 +322,25 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
 
   function start() {
     var part = /^#(adventure|id)=(.+)$/.exec(location.hash);
-    $("create").hidden = $("play").hidden = $("copy").hidden = true;
+    $("sign-in").hidden = $("create").hidden = $("play").hidden = $("copy").hidden = true;
     notice("");
     if (!part) {
-      $("create").hidden = false;
-      notice("To go on with an adventure, open its adventure link, or sign in on the start page.");
       accountCall("GET", "session").then(function (s) {
-        $("keep-hint").textContent = s.email ? "It is saved to " + s.email + ", so you can open it from the start page." : "You get a secret link to the adventure. Keep it, or save the adventure to your email once it is made.";
-      }, function () {});
+        if (/^#(adventure|id)=/.test(location.hash)) return; // an adventure was opened meanwhile
+        if (s.solo) {
+          $("create").hidden = false;
+          $("keep-hint").textContent = "It is saved to " + s.email + ", so you can open it from the start page.";
+          notice("To go on with an adventure, open it from the start page or by its adventure link.");
+        } else if (s.email) {
+          notice("New solo adventures are for invited players, and " + s.email + " is not on the list. Ask whoever runs this site to add it. An adventure link you already have still works.");
+        } else if (s.available) {
+          $("sign-in").replaceChildren(signInForm());
+          $("sign-in").hidden = false;
+          notice("New solo adventures are for invited players. Sign in with your invited email, then choose Play solo. An adventure link you already have still works.");
+        } else {
+          notice("New solo adventures need sign-in by email, which is not set up on this site. An adventure link you already have still works.");
+        }
+      }, function (e) { notice(e.message); });
       return;
     }
     var signedIn = part[1] === "id"; // opened from the start page, with the cookie instead of a secret link

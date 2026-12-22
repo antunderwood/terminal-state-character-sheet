@@ -70,13 +70,13 @@ const later = (ms: number) => vi.useFakeTimers({ toFake: ["Date"], now: Date.now
 
 describe("Signing in", () => {
   it("emails a link that signs the browser in", async () => {
-    expect(await session()).toEqual({ available: true, email: null, saved: [] });
+    expect(await session()).toEqual({ available: true, email: null, solo: false, saved: [] });
     expect((await ask(" Ada@Example.com ")).status).toBe(202);
     expect(mails.map((m) => m.to)).toEqual([["ada@example.com"]]);
     const res = await api("POST", "/api/sign-in", { token: mailToken(mails[0]) });
     const set = res.headers.get("set-cookie")!;
     for (const part of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/"]) expect(set).toContain(part);
-    expect(await session(set.split(";")[0])).toEqual({ available: true, email: "ada@example.com", saved: [] });
+    expect(await session(set.split(";")[0])).toEqual({ available: true, email: "ada@example.com", solo: true, saved: [] });
   });
 
   it("the emailed link works once, for 15 minutes", async () => {
@@ -137,7 +137,9 @@ describe("Saving a Campaign", () => {
 
   it("works from a GM link or adventure link once signed in, and can be undone", async () => {
     const cookie = await signIn("ada@example.com");
-    for (const token of [(await newCampaign()).gm, await newAdventure()]) {
+    const solo = await newAdventure({ cookie });
+    await api("DELETE", "/api/saved", { token: solo, cookie });
+    for (const token of [(await newCampaign()).gm, solo]) {
       expect(await json(api("PUT", "/api/saved", { token, cookie }))).toEqual({ available: true, email: "ada@example.com", savedTo: "a***@example.com", mine: true });
       expect((await session(cookie)).saved).toHaveLength(1);
       expect(await json(api("DELETE", "/api/saved", { token, cookie }))).toMatchObject({ savedTo: null, mine: false });
@@ -191,6 +193,15 @@ describe("Opening what is saved", () => {
     expect((await api("PUT", "/api/solo/meters", me, { survival: 2 })).status).toBe(201);
     expect((await api("GET", "/api/campaign", me)).status).toBe(401);
     expect((await api("POST", "/api/reissue/gm", me)).status).toBe(401);
+  });
+
+  it("lets only listed addresses start a solo adventure", async () => {
+    const start = async (cookie?: string) => (await api("POST", "/api/solo", { cookie }, { name: "Hollows" })).status;
+    expect(await start()).toBe(401);
+    const eve = await signIn("eve@example.com");
+    expect((await session(eve)).solo).toBe(false);
+    expect(await start(eve)).toBe(403);
+    expect(await start(await signIn("ada@example.com"))).toBe(201);
   });
 
   it("does not open a group Campaign as solo", async () => {

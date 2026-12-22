@@ -150,7 +150,7 @@ export const START_SCRIPT = `
       sheet.addEventListener("click", closeStart);
       return list(s.saved.length ? "Start something new" : "Start here", [
         item("Run a Campaign", "Be the GM for a group. You get a link to invite your players.", create),
-        item("Play solo", "A PROXIE adventure for one.", el("a", "Start", { "class": "go", href: "/solo", "aria-label": "Play solo" })),
+        item("Play solo", "A PROXIE adventure for one. New ones are for invited players.", el("a", "Start", { "class": "go", href: "/solo", "aria-label": "Play solo" })),
         item("Use the sheet on its own", "Fill in, save to a file or print. Nothing is stored online.", sheet)
       ]);
     }

@@ -1,7 +1,8 @@
 import { env, exports } from "cloudflare:workers";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ACTIONS, SUBJECTS, TWISTS } from "../src/proxie-tables";
 import { setRandomSource } from "../src/rolls";
+import { hashToken } from "../src/tokens";
 
 // Page numbers are the printed ones in PROXIE Alpha v2.
 const ORIGIN = "https://terminal-state.test";
@@ -21,8 +22,14 @@ function fixed(...faces: [value: number, size: number][]) {
 }
 afterEach(() => setRandomSource(null));
 
+// A signed-in address from SOLO_EMAILS in vitest.config.ts. sign-in.test.ts covers signing in and the list.
+const SIGNED_IN = { cookie: "__Host-ts_session=solo-session" };
+beforeAll(async () => {
+  await env.DB.prepare("INSERT INTO session (token_hash, email, expires_at) VALUES (?, ?, ?)").bind(await hashToken("solo-session"), "solo@example.com", Date.now() + 3_600_000).run();
+});
+
 async function adventure(meters: { surveillance?: number; survival?: number } = {}) {
-  const made = await call("POST", "/api/solo", {}, { name: "Hollows" });
+  const made = await call("POST", "/api/solo", SIGNED_IN, { name: "Hollows" });
   expect(made.status).toBe(201);
   const token = new URL(made.body.link).hash.replace("#adventure=", "");
   const api = (method: string, path: string, body?: object) => call(method, `/api/solo${path}`, { "x-link-token": token }, body);
@@ -33,9 +40,8 @@ async function adventure(meters: { surveillance?: number; survival?: number } = 
 }
 
 describe("solo adventures", () => {
-  it("can be created by anyone, with a name", async () => {
-    expect((await call("POST", "/api/solo", {}, { name: "Hollows" })).status).toBe(201);
-    expect((await call("POST", "/api/solo", {}, { name: " " })).status).toBe(400);
+  it("need a name", async () => {
+    expect((await call("POST", "/api/solo", SIGNED_IN, { name: " " })).status).toBe(400);
   });
 
   it("keep solo links and group links apart, and store no token", async () => {

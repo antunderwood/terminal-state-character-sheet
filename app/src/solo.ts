@@ -1,11 +1,12 @@
-// Solo adventures: PROXIE questions, both Game Meters and the event log. Anyone can create an
-// adventure. Its secret link opens it, or signing in with the email it is saved to.
+// Solo adventures: PROXIE questions, both Game Meters and the event log. Only a signed-in address
+// in SOLO_EMAILS can create an adventure, because the rulebook's tables are sent to whoever plays one. Its
+// secret link opens it, or signing in with that address.
 import { ACCOUNT_SCRIPT } from "./account-script";
 import page from "./solo-page.html";
 import { CONFIDENCES, MAX_METER, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, pushDie, readPush, readQuery, relevantMeter, rollDie, searchKeywords, stepDown, type Confidence, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
 import type { DieSize } from "./roll";
 import { random } from "./rolls";
-import { savedCampaignId, saveStatement, sessionEmail } from "./account";
+import { maySolo, savedCampaignId, saveStatement, sessionEmail } from "./account";
 import { hashToken, newToken } from "./tokens";
 
 const MAX_BODY_CHARS = 4096;
@@ -41,6 +42,9 @@ async function readBody(request: Request): Promise<Record<string, unknown> | Res
 }
 
 async function createAdventure(request: Request, env: Env): Promise<Response> {
+  const email = await sessionEmail(request, env);
+  if (!email) return error(401, "Sign in first");
+  if (!maySolo(env, email)) return error(403, "This email address is not on the list for solo play");
   const body = await readBody(request);
   if (body instanceof Response) return body;
   const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -48,11 +52,10 @@ async function createAdventure(request: Request, env: Env): Promise<Response> {
   const id = crypto.randomUUID();
   const token = newToken();
   const now = Date.now();
-  const email = await sessionEmail(request, env);
   await env.DB.batch([
     env.DB.prepare("INSERT INTO campaign (id, name, created_at) VALUES (?, ?, ?)").bind(id, name, now),
     env.DB.prepare("INSERT INTO solo_adventure (campaign_id, token_hash, created_at) VALUES (?, ?, ?)").bind(id, await hashToken(token), now),
-    ...(email ? [saveStatement(env, id, email)] : []),
+    saveStatement(env, id, email),
   ]);
   return Response.json({ name, link: `${new URL(request.url).origin}/solo#adventure=${token}` }, { status: 201 });
 }

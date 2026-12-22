@@ -110,6 +110,27 @@ export async function api(method, path, token, body) {
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
+// A local server that stands in for Resend and keeps the emails. Start the Worker with MAIL_VARS to use it.
+export const MAIL_VARS = { RESEND_API_KEY: "test", RESEND_API_URL: "http://localhost:8801" };
+export async function mailbox() {
+  const mails = [];
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    mails.push(JSON.parse(Buffer.concat(chunks).toString()));
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end('{"id":"1"}');
+  });
+  await new Promise((r) => server.listen(8801, r));
+  return { mails, close: () => server.close() };
+}
+// Signs in without the pages, for checks that are not about signing in.
+export async function signIn(email, mails) {
+  await api("POST", "/api/sign-in/email", undefined, { email });
+  const token = /#signin=(\S+)/.exec(mails.at(-1).text)[1];
+  const res = await fetch(UP + "/api/sign-in", { method: "POST", headers: { "x-link-token": token } });
+  cookie = res.headers.get("set-cookie").split(";")[0];
+}
 export const tokenOf = (link) => link.split("#")[1].split("=")[1];
 
 export async function campaign(name) {
