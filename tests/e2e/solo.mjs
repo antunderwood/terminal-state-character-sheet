@@ -1,5 +1,5 @@
 // Browser checks for the solo page: node tests/e2e/solo.mjs (needs Chrome and npm install in app/).
-import { start, stop, dump, check, finish, OWNER_KEY } from "./lib.mjs";
+import { start, stop, dump, check, finish, mailbox, signIn, MAIL_VARS } from "./lib.mjs";
 
 const PRE = `const w=ms=>new Promise(r=>setTimeout(r,ms));
 const id=x=>document.getElementById(x);
@@ -13,17 +13,17 @@ const meter=async(m,by,n)=>{for(let i=0;i<n;i++)document.querySelector('[data-m=
 `;
 const page = { page: "solo" };
 
-await start();
+const { mails, close } = await mailbox();
+await start({ ...MAIL_VARS, SOLO_EMAILS: "ada@example.com" });
 try {
-  const none = await dump("", PRE + `o.text=id('notice').textContent;o.play=id('play').hidden;`, page);
-  check("without a link the page says what is needed", /adventure link/.test(none.text) && none.play, none);
-  const wrong = await dump("#owner=nope", PRE + `id('new-name').value='x';document.querySelector('#create button').click();await w(1000);o.text=id('notice').textContent;`, page);
-  check("a wrong owner key is refused", /does not work/.test(wrong.text), wrong);
+  const none = await dump("", PRE + `o.text=id('notice').textContent;o.play=id('play').hidden;o.create=id('create').hidden;o.form=!!document.querySelector('#sign-in .ts-signin');`, page);
+  check("without a link or sign-in the page asks for sign-in", /invited email/.test(none.text) && none.play && none.create && none.form, none);
+  await signIn("ada@example.com", mails);
 
-  const made = await dump("#owner=" + OWNER_KEY, PRE + `
+  const made = await dump("", PRE + `
 id('new-name').value='<b>Hollows</b>';document.querySelector('#create button').click();await w(1500);
-o.hash=location.hash;o.name=id('name').textContent;o.note=id('notice').textContent;o.play=!id('play').hidden;`, page);
-  check("the owner link creates an adventure and opens it", /^#adventure=/.test(made.hash) && made.name === "<b>Hollows</b>" && /Bookmark/.test(made.note) && made.play, made);
+o.hash=location.hash;o.name=id('name').textContent;o.keep=id('keep').textContent;o.play=!id('play').hidden;`, page);
+  check("an invited player can create an adventure, and it opens and is saved", /^#adventure=/.test(made.hash) && made.name === "<b>Hollows</b>" && /Saved to ada/.test(made.keep) && made.play, made);
 
   const asked = await dump(made.hash, PRE + `
 await meter('surveillance',1,3);o.meters=newest();o.means=id('surveillance-is').textContent;
@@ -63,5 +63,6 @@ await ask('Is it dry?','likely',11);await w(200);o.said=id('said').textContent;o
   check("with WebGL the dice show in 3D", threeD.said === "YES, AND" && threeD.box, threeD);
 } finally {
   stop();
+  close();
 }
 process.exit(finish() ? 0 : 1);

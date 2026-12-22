@@ -23,7 +23,8 @@ input[type=checkbox]{min-height:0;width:20px;height:20px;margin:0;flex:none;acce
 button{cursor:pointer}button:hover{background:#e3f5fd}button:disabled{opacity:.35;cursor:default}
 button.main{background:var(--ink);color:#fff}button.main:hover{background:#333}
 :focus-visible{outline:3px solid var(--cyan);outline-offset:1px}
-header button{min-height:36px;border:0}
+header button{min-height:36px;border:0}header a{color:#fff;font-size:12px}
+.ts-signin{display:flex;flex-wrap:wrap;gap:8px}.ts-signin input{flex:1 1 12rem;min-width:0;font-weight:400}.ts-signin p{flex-basis:100%;margin:0}
 label.tick{display:flex;gap:10px;align-items:center;min-height:36px;font-size:12px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .meters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -42,15 +43,16 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
 </style>
 </head>
 <body>
-<header><b id="name">Terminal State solo</b><button id="copy" type="button" hidden>Copy link</button></header>
+<header><a href="/">Start page</a><b id="name">Terminal State solo</b><button id="copy" type="button" hidden>Copy link</button></header>
 <main>
 <p id="notice" role="status"></p>
+<div id="sign-in" hidden></div>
 <form id="create" hidden>
   <h2>New adventure</h2>
   <label for="new-name">Adventure name</label>
   <input id="new-name" type="text" maxlength="100" required>
   <div class="row"><button class="main">Create</button></div>
-  <p class="hint">You get a secret link to the adventure. Keep it: it is the only way back in.</p>
+  <p class="hint" id="keep-hint"></p>
 </form>
 <div id="play" hidden>
   <div>
@@ -84,7 +86,7 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
       <div id="choice" class="row" hidden></div>
     </div>
   </div>
-  <section aria-label="Log"><h2>Log</h2><ol id="log"></ol></section>
+  <section aria-label="Log"><h2>Log</h2><ol id="log"></ol><div id="keep"></div></section>
 </div>
 </main>
 <script>
@@ -94,7 +96,7 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
   var SMALLER = { likely: 10, even: 8, unlikely: 6 };
   var ANSWER = { "yes-and": ["YES, AND", "You get it, and something extra."], yes: ["YES", ""], no: ["NO", ""], "no-but": ["NO, BUT", "You don't get it, but you get a scrap."], "no-and": ["NO, AND", "You don't get it, and there is a complication."] };
   var METER = { surveillance: "Surveillance", survival: "Survival" };
-  var token = null, state = null, busy = false, meterTimer = null;
+  var access = null, state = null, busy = false, meterTimer = null;
 
   function el(tag, text, attrs) {
     var e = document.createElement(tag);
@@ -103,13 +105,14 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
     return e;
   }
   function api(method, path, body, headers) {
-    return fetch(path, { method: method, headers: Object.assign({ "content-type": "application/json" }, headers || { "x-link-token": token }), body: body === undefined ? undefined : JSON.stringify(body) }).then(function (res) {
+    return fetch(path, { method: method, headers: Object.assign({ "content-type": "application/json" }, headers || access), body: body === undefined ? undefined : JSON.stringify(body) }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (res.ok) return data;
         throw Object.assign(new Error(data.error || "Something went wrong. Try again."), { status: res.status, repeated: data.repeated });
       });
     }, function () { throw new Error("No connection. Try again."); });
   }
+  /* account script */
   function notice(text) { $("notice").textContent = text; $("notice").hidden = !text; }
   function judged() { var c = document.querySelector("[name=confidence]:checked"); return CONFIDENCE.filter(function (x) { return x[0] === c.value; })[0]; }
   // The confidence rolled: one lower for a stranger while surveillance is 4 or more. The Worker applies the same rule.
@@ -318,24 +321,47 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
   });
 
   function start() {
-    var part = /^#(owner|adventure)=(.+)$/.exec(location.hash);
-    $("create").hidden = $("play").hidden = $("copy").hidden = true;
+    var part = /^#(adventure|id)=(.+)$/.exec(location.hash);
+    $("sign-in").hidden = $("create").hidden = $("play").hidden = $("copy").hidden = true;
     notice("");
-    if (!part) { notice("Open this page with your adventure link, or with your owner link to start a new adventure."); return; }
-    if (part[1] === "owner") { $("create").hidden = false; return; }
-    token = part[2];
+    if (!part) {
+      accountCall("GET", "session").then(function (s) {
+        if (/^#(adventure|id)=/.test(location.hash)) return; // an adventure was opened meanwhile
+        if (s.solo) {
+          $("create").hidden = false;
+          $("keep-hint").textContent = "It is saved to " + s.email + ", so you can open it from the start page.";
+          notice("To go on with an adventure, open it from the start page or by its adventure link.");
+        } else if (s.email) {
+          notice("New solo adventures are for invited players, and " + s.email + " is not on the list. Ask whoever runs this site to add it. An adventure link you already have still works.");
+        } else if (s.available) {
+          $("sign-in").replaceChildren(signInForm());
+          $("sign-in").hidden = false;
+          notice("New solo adventures are for invited players. Sign in with your invited email, then choose Play solo. An adventure link you already have still works.");
+        } else {
+          notice("New solo adventures need sign-in by email, which is not set up on this site. An adventure link you already have still works.");
+        }
+      }, function (e) { notice(e.message); });
+      return;
+    }
+    var signedIn = part[1] === "id"; // opened from the start page, with the cookie instead of a secret link
+    access = signedIn ? { "x-campaign": part[2] } : { "x-link-token": part[2] };
     notice("Loading");
     load().then(function () {
-      notice(state.events.length ? "" : "Bookmark this page now. This address is the only way back to the adventure.");
-      $("play").hidden = $("copy").hidden = false;
+      notice("");
+      $("keep").replaceChildren(saveBox("adventure", function () { return access; }));
+      if (!state.events.length && !signedIn) accountCall("GET", "saved", access).then(function (s) {
+        if (!s.savedTo) notice("Bookmark this page now, or save the adventure to your email under the log. Without either there is no way back to it.");
+      }, function () {});
+      $("play").hidden = false;
+      $("copy").hidden = signedIn;
       show(); showTyped();
-    }, function (e) { notice(e.status === 401 ? "This adventure link does not work. Check that you copied all of it." : e.message); });
+    }, function (e) { notice(e.status !== 401 ? e.message : signedIn ? "Sign in on the start page with the address this adventure is saved to, then open it from your list." : "This adventure link does not work. Check that you copied all of it."); });
   }
   $("create").addEventListener("submit", function (e) {
     e.preventDefault();
-    api("POST", "/api/solo", { name: $("new-name").value }, { "x-owner-key": location.hash.replace("#owner=", "") }).then(function (made) {
+    api("POST", "/api/solo", { name: $("new-name").value }, {}).then(function (made) {
       location.hash = new URL(made.link).hash;
-    }, function (err) { notice(err.status === 403 ? "This owner link does not work. Check that you copied all of it." : err.message); });
+    }, function (err) { notice(err.message); });
   });
   window.addEventListener("hashchange", start);
   start();

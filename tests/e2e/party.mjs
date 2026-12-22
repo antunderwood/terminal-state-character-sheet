@@ -34,14 +34,13 @@ o.text=dlg()?dlg().textContent:'';o.html=dlg()?dlg().innerHTML:'';
   check("names are shown as text, not markup", !/<b>Vex/.test(player.html) && /&lt;b&gt;/.test(player.html), player.html);
   check("no vitals or Rep appear", !/Rep|Cred|Health|7/.test(player.text.replace("Black Hat", "")), player.text);
 
-  // Off again: clear message.
+  // Off again: no button that could only say no.
   await api("PUT", "/api/campaign/party-view", gm, { on: false });
   const off = await dump("#edit=" + edit, PRE + `
 await w(1500);
-document.getElementById('ts-party-btn').click();await w(800);
-o.text=dlg().textContent;
+o.button=!!document.getElementById('ts-party-btn');
 `);
-  check("with it off a Player gets a clear message", /GM has not shared/.test(off.text) && !/Vex/.test(off.text), off);
+  check("with it off a Player has no Party button", off.button === false, off);
 
   // Join link: the join dialog offers the party too.
   await api("PUT", "/api/campaign/party-view", gm, { on: true });

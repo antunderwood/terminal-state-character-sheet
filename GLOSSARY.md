@@ -34,8 +34,16 @@ The secret link that lets its holder edit one character. Replaces an account.
 **GM link**:
 The secret link that lets its holder run a Campaign and edit all its characters.
 
+**Saved to an email**:
+Said of a Campaign or solo adventure that opens, without its secret link, for whoever signs in with that address. At most one address each.
+_Avoid_: Account, owned
+
+**Start page**:
+What the bare address shows: sign-in, what is saved to the signed-in email, and ways to start something new.
+_Avoid_: Home, dashboard (that is the GM's)
+
 **Join link**:
-The campaign link that lets a Player create their own character and receive its Edit link.
+The campaign link that lets a Player create their own character and receive its Edit link. The GM dashboard always shows it.
 
 **Edit mode**:
 The app's sheet mode in which every field is editable, as the standalone sheet always is. A new character and the builder open in it. The mode is shown and switched by an Edit | Play toggle that the app adds, never printed and absent from the standalone sheet. Saved character data does not record it. It has no roll controls.
@@ -202,9 +210,6 @@ One play session. Resets Credit checks and grants some Style.
 **Adventure**:
 A solo game run with PROXIE: a campaign row with both Game Meters and its own log, opened by one secret link. It has no GM and no Join link.
 _Avoid_: Solo campaign
-
-**Owner key**:
-The long random key that creates Adventures. The rulebook's tables are sent only to Adventure links, so only its holder can hand out access to them.
 
 **Query**:
 A yes or no question put to PROXIE at a stated confidence, worded so that YES is the good answer for the player. A NO that can be pushed is open until it is accepted or pushed; every other answer stands at once.

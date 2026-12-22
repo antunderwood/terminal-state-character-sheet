@@ -5,6 +5,7 @@ import { sheetProblem } from "./sheet-validation";
 import { handlePush, handleRolls, purgeRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
 import { handleSolo, isSoloPath, serveSoloPage } from "./solo";
+import { handleAccount, purgeSignIn, savedCampaignId, saveStatement, sessionEmail } from "./account";
 import { hashToken, newToken } from "./tokens";
 import { DAY_MS, RETENTION_DAYS, handleTrash, isTrashRoute, purgeTrash } from "./trash";
 
@@ -34,6 +35,7 @@ async function createCampaign(request: Request, env: Env): Promise<Response> {
   const gmToken = newToken();
   const joinToken = newToken();
   const now = Date.now();
+  const email = await sessionEmail(request, env);
   await env.DB.batch([
     env.DB.prepare("INSERT INTO campaign (id, name, created_at) VALUES (?, ?, ?)").bind(id, name, now),
     env.DB.prepare("INSERT INTO link (token_hash, campaign_id, kind, created_at) VALUES (?, ?, 'gm', ?)").bind(
@@ -41,11 +43,13 @@ async function createCampaign(request: Request, env: Env): Promise<Response> {
       id,
       now,
     ),
-    env.DB.prepare("INSERT INTO link (token_hash, campaign_id, kind, created_at) VALUES (?, ?, 'join', ?)").bind(
+    env.DB.prepare("INSERT INTO link (token_hash, campaign_id, kind, created_at, token) VALUES (?, ?, 'join', ?, ?)").bind(
       await hashToken(joinToken),
       id,
       now,
+      joinToken,
     ),
+    ...(email ? [saveStatement(env, id, email)] : []),
   ]);
   const origin = new URL(request.url).origin;
   return Response.json(
@@ -60,10 +64,16 @@ type Caller =
   | { kind: "edit"; name: string; characterId: string; campaignId: string };
 
 // Looks up the token header. Returns who is calling, or the rejecting
-// response: 401 for a missing or unknown token.
+// response: 401 for a missing or unknown token. Without a token, a signed-in caller is the GM of a
+// Campaign saved to their address, named in x-campaign.
 async function identify(request: Request, env: Env): Promise<Caller | Response> {
   const token = request.headers.get("x-link-token");
-  if (!token) return error(401, "Missing link token");
+  if (!token) {
+    const id = await savedCampaignId(request, env);
+    // A solo adventure is a campaign row too, but never a group Campaign with a GM.
+    const saved = id && (await env.DB.prepare("SELECT name FROM campaign WHERE id = ? AND id NOT IN (SELECT campaign_id FROM solo_adventure)").bind(id).first<{ name: string }>());
+    return saved ? { kind: "gm", name: saved.name, campaignId: id } : error(401, "Missing link token");
+  }
   const hash = await hashToken(token);
   const link = await env.DB.prepare(
     "SELECT link.kind AS kind, campaign.name AS name, campaign.id AS campaignId FROM link JOIN campaign ON campaign.id = link.campaign_id WHERE link.token_hash = ?",
@@ -142,14 +152,42 @@ function insertCharacter(env: Env, id: string, campaignId: string, tokenHash: st
   );
 }
 
+// What any link may know about its Campaign. The id lets a browser match characters to Campaigns; it opens nothing.
+async function campaignInfo(env: Env, caller: Caller) {
+  return { id: caller.campaignId, name: caller.name, partyView: await partyViewOn(env, caller.campaignId) };
+}
+
+// GM link only. joinLink is null for a Campaign made before Join tokens were kept (migration 0011).
+async function showCampaign(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "gm");
+  if (caller instanceof Response) return caller;
+  const link = await env.DB.prepare("SELECT token FROM link WHERE campaign_id = ? AND kind = 'join'")
+    .bind(caller.campaignId)
+    .first<{ token: string | null }>();
+  const joinLink = link?.token ? `${new URL(request.url).origin}/#join=${link.token}` : null;
+  return Response.json({ ...(await campaignInfo(env, caller)), joinLink });
+}
+
+async function showJoin(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "join");
+  if (caller instanceof Response) return caller;
+  // An older Campaign's token is first kept here, when its Join link is opened.
+  const token = request.headers.get("x-link-token") ?? "";
+  await env.DB.prepare("UPDATE link SET token = ? WHERE token_hash = ? AND kind = 'join' AND token IS NULL")
+    .bind(token, await hashToken(token))
+    .run();
+  return Response.json(await campaignInfo(env, caller));
+}
+
 async function joinCampaign(request: Request, env: Env): Promise<Response> {
   const caller = await authorise(request, env, "join");
   if (caller instanceof Response) return caller;
   const sheet = await readImport(request);
   if (sheet instanceof Response) return sheet;
   const token = newToken();
-  await insertCharacter(env, crypto.randomUUID(), caller.campaignId, await hashToken(token), sheet).run();
-  return Response.json({ editLink: `${new URL(request.url).origin}/#edit=${token}` }, { status: 201 });
+  const id = crypto.randomUUID();
+  await insertCharacter(env, id, caller.campaignId, await hashToken(token), sheet).run();
+  return Response.json({ id, editLink: `${new URL(request.url).origin}/#edit=${token}` }, { status: 201 });
 }
 
 async function loadCharacter(request: Request, env: Env): Promise<Response> {
@@ -159,7 +197,7 @@ async function loadCharacter(request: Request, env: Env): Promise<Response> {
     .bind(caller.characterId)
     .first<{ sheet: string; rev: number }>();
   if (!row) return error(404, "Not found");
-  return Response.json({ sheet: JSON.parse(row.sheet), rev: row.rev });
+  return Response.json({ sheet: JSON.parse(row.sheet), rev: row.rev, id: caller.characterId, campaign: await campaignInfo(env, caller) });
 }
 
 // Body: {sheet, baseRev} saves only if baseRev is still the current revision
@@ -320,8 +358,10 @@ async function reissueGmLink(request: Request, env: Env): Promise<Response> {
   const caller = await authorise(request, env, "gm");
   if (caller instanceof Response) return caller;
   const token = newToken();
-  const row = await env.DB.prepare("UPDATE link SET token_hash = ? WHERE token_hash = ? AND kind = 'gm' RETURNING 1 AS ok")
-    .bind(await hashToken(token), await hashToken(request.headers.get("x-link-token") ?? ""))
+  const old = request.headers.get("x-link-token");
+  // A signed-in GM has no token to match, and replaces whatever the link is now.
+  const row = await env.DB.prepare("UPDATE link SET token_hash = ?1 WHERE campaign_id = ?2 AND kind = 'gm' AND (?3 IS NULL OR token_hash = ?3) RETURNING 1 AS ok")
+    .bind(await hashToken(token), caller.campaignId, old ? await hashToken(old) : null)
     .first();
   // Lost a race with another re-issue: the token we were given is already dead.
   if (!row) return error(401, "Unknown link token");
@@ -332,8 +372,8 @@ async function reissueJoinLink(request: Request, env: Env): Promise<Response> {
   const caller = await authorise(request, env, "gm");
   if (caller instanceof Response) return caller;
   const token = newToken();
-  await env.DB.prepare("UPDATE link SET token_hash = ? WHERE campaign_id = ? AND kind = 'join'")
-    .bind(await hashToken(token), caller.campaignId)
+  await env.DB.prepare("UPDATE link SET token_hash = ?, token = ? WHERE campaign_id = ? AND kind = 'join'")
+    .bind(await hashToken(token), token, caller.campaignId)
     .run();
   return Response.json({ joinLink: `${new URL(request.url).origin}/#join=${token}` });
 }
@@ -349,8 +389,18 @@ async function reissueEditLink(request: Request, env: Env, id: string): Promise<
   return Response.json({ editLink: `${new URL(request.url).origin}/#edit=${token}` });
 }
 
+// Shown by chat apps when someone shares a link. The token is in the fragment, so the server cannot tell which link it is.
+const PREVIEW =
+  '<meta property="og:site_name" content="Terminal State"><meta property="og:title" content="Terminal State RPG">' +
+  '<meta property="og:description" content="Open this link to join your group, run your Campaign or play your character. No account needed.">';
+
 function servePage(): Response {
   return new HTMLRewriter()
+    .on("head", {
+      element(head) {
+        head.append(PREVIEW, { html: true });
+      },
+    })
     .on("body", {
       element(body) {
         body.append(HOST_SCRIPT, { html: true });
@@ -374,16 +424,11 @@ export default {
     if (pathname === "/" && request.method === "GET") return servePage();
     if (pathname === "/solo" && request.method === "GET") return serveSoloPage();
     if (isSoloPath(pathname)) return handleSolo(request, env, pathname);
+    const account = await handleAccount(request, env, pathname);
+    if (account) return account;
     if (pathname === "/api/campaigns" && request.method === "POST") return createCampaign(request, env);
-    if (request.method === "GET" && pathname === "/api/campaign") {
-      const result = await authorise(request, env, "gm");
-      if (result instanceof Response) return result;
-      return Response.json({ name: result.name, partyView: await partyViewOn(env, result.campaignId) });
-    }
-    if (request.method === "GET" && pathname === "/api/join") {
-      const result = await authorise(request, env, "join");
-      return result instanceof Response ? result : Response.json({ name: result.name });
-    }
+    if (pathname === "/api/campaign" && request.method === "GET") return showCampaign(request, env);
+    if (pathname === "/api/join" && request.method === "GET") return showJoin(request, env);
     if (pathname === "/api/campaign/party-view" && request.method === "PUT") return setPartyView(request, env);
     if (pathname === "/api/party" && request.method === "GET") return getParty(request, env);
     if (pathname === "/api/join" && request.method === "POST") return joinCampaign(request, env);
@@ -423,12 +468,13 @@ export default {
     if (reissueEdit && request.method === "POST") return reissueEditLink(request, env, reissueEdit[1]);
     return error(404, "Not found");
   },
-  // Daily cron (wrangler.jsonc): purge items that have been in the trash too long.
+  // Daily cron (wrangler.jsonc): purge old trash and rolls, and expired sign-ins.
   scheduled(controller, env, ctx): void {
     ctx.waitUntil(
       Promise.allSettled([
         purgeTrash(env, controller.scheduledTime),
         purgeRolls(env, controller.scheduledTime, RETENTION_DAYS * DAY_MS),
+        purgeSignIn(env, controller.scheduledTime),
       ]),
     );
   },

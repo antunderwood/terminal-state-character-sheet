@@ -133,7 +133,7 @@ describe("GM editing", () => {
     expect(editLink).toMatch(new RegExp(`^${ORIGIN}/#edit=[A-Za-z0-9_-]{22}$`));
     expect((await roster(gm)).map((r) => r.id)).toEqual([id]);
     const own = await api("GET", "/api/character", tokenOf(editLink));
-    expect(await own.json()).toEqual({ sheet: {}, rev: 1 });
+    expect(await own.json()).toEqual({ sheet: {}, rev: 1, id: expect.any(String), campaign: expect.any(Object) });
   });
 
   it("opens, edits and saves any character of its Campaign, and the Roster follows", async () => {
@@ -151,6 +151,8 @@ describe("GM editing", () => {
     expect(await (await api("GET", "/api/character", player)).json()).toEqual({
       sheet: { ...vex, name: "Vex (GM)", hpt2: true },
       rev: 3,
+      id: expect.any(String),
+      campaign: expect.any(Object),
     });
   });
 
@@ -168,7 +170,7 @@ describe("GM editing", () => {
       expect((await api("POST", "/api/roster/characters", t)).status).toBe(403);
     }
     expect((await api("GET", `/api/roster/characters/${id}`)).status).toBe(401);
-    expect(await (await api("GET", "/api/character", player)).json()).toEqual({ sheet: vex, rev: 2 });
+    expect(await (await api("GET", "/api/character", player)).json()).toEqual({ sheet: vex, rev: 2, id: expect.any(String), campaign: expect.any(Object) });
     expect(await roster(two.gm)).toHaveLength(0);
   });
 

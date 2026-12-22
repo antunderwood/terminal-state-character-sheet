@@ -121,7 +121,7 @@ describe("Sheet validation on import and save", () => {
       expect([label, (await api("PUT", "/api/character", ch.edit, { sheet, overwrite: true })).status]).toEqual([label, 400]);
       expect([label, (await api("PUT", `/api/roster/characters/${ch.id}`, c.gm, { sheet, overwrite: true })).status]).toEqual([label, 400]);
     }
-    expect(await (await api("GET", "/api/character", ch.edit)).json()).toEqual({ sheet: { name: "Safe" }, rev: 2 });
+    expect(await (await api("GET", "/api/character", ch.edit)).json()).toEqual({ sheet: { name: "Safe" }, rev: 2, id: expect.any(String), campaign: expect.any(Object) });
   });
 
   it("accepts strings, booleans and numbers, _ov, _b, _sketch and a positive integer _v", async () => {

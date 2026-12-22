@@ -2,53 +2,96 @@
 // It reads the link from the URL fragment, so the token never reaches the
 // server in a URL, and sends it to the API in a request header.
 //
-// #join=<token>: offers to build a character or import a sheet file, creates it,
-//   shows its Edit link once, switches the fragment to #edit=<token> and (unless
+// #join=<token>: checks the link, offers a character made earlier on this device, or to build one or import
+//   a sheet file, creates it, shows its Edit link, switches the fragment to #edit=<token> and (unless
 //   imported) starts the character builder.
 // #edit=<token>: loads the character into the sheet (TSSheet.apply, which does
 //   not fire onChange) and autosaves about 800 ms after each change. Each save
 //   states the revision it is based on; on a 409 a conflict banner offers Reload
 //   (fetch the latest) or Overwrite (resend marked as an overwrite), and autosave
 //   stays paused with local edits kept until one is chosen.
-// #gm=<token>: shows the GM dashboard (the Roster, Add character, Scenarios), and opens
+// A link the server refuses, or one damaged on the way, gets a dialog that says what to do (linkProblem).
+// #gm=<token>: shows the GM dashboard (the Join link, the Roster, Scenarios), and opens
 //   any character of the Campaign into the sheet, saved through the same
 //   autosave to the GM endpoint. See the "GM dashboard" section at the end.
+//
+// #campaign=<id>: the same dashboard for someone signed in, whose cookie stands in for the GM token.
+// #signin=<token>, or nothing: the start page, see account-script.ts.
 //
 // Edit and GM links also get a Roll log button; in Play mode each attribute and skill is a roll target
 //   (see "Dice roller"); the Worker rolls and the roller never changes the sheet.
 //
 // With a link, the host also stops the sheet writing to this browser (TSSheet.localSave = false)
-// and removes the standalone sheet's saved copy, so no character is kept in localStorage.
+// and removes the standalone sheet's saved copy, so no sheet is kept in localStorage. Edit links are (recent-script.ts).
 //
 // This is thin page code: the Worker tests cover the API; tests/e2e drives this script in a real browser.
 // Written with plain string concatenation because it lives in a template literal.
+import { ACCOUNT_SCRIPT, START_SCRIPT } from "./account-script";
+import { RECENT_SCRIPT } from "./recent-script";
 import { DIE_SIZES, MAX_FIREWALL, MAX_HELPERS, MAX_STEPS, MAX_STYLE_SPEND } from "./roll";
 
 export const HOST_SCRIPT = `<script>
 (function () {
   var SAVE_DELAY_MS = 800;
   var link = null;
+  // The fragment without what chat apps and email add around a pasted link, such as a full stop, a bracket or %20.
+  function readHash() {
+    try { return decodeURIComponent(location.hash).replace(/[^A-Za-z0-9_-]+$/, ""); } catch (e) { return location.hash; }
+  }
   function readLink() {
-    var m = /^#(gm|join|edit)=([A-Za-z0-9_-]+)$/.exec(location.hash);
-    return m ? { kind: m[1], token: m[2] } : null;
+    var m = /^#(gm|join|edit)=([A-Za-z0-9_-]+)$/.exec(readHash());
+    if (m) return { kind: m[1], token: m[2] };
+    m = /^#campaign=([A-Za-z0-9-]+)$/.exec(readHash());
+    return m ? { kind: "gm", token: null, campaign: m[1] } : null;
+  }
+  // How the Worker knows this page: its link, or the Campaign it opened while signed in.
+  function linkHeaders() { return !link ? {} : link.token ? { "x-link-token": link.token } : { "x-campaign": link.campaign }; }
+  // A link that has lost its token or has something odd inside it: say so, rather than treat it as no link.
+  function damagedKind() {
+    var m = /^#(gm|join|edit)(=|$)/.exec(readHash());
+    return m && !readLink() ? m[1] : null;
   }
   link = readLink();
-  // Pasting a link into a tab already on this page only changes the fragment, so the page does not
+${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab already on this page only changes the fragment, so the page does not
   // reload and this script would keep the old link: reload when the link in the address changes.
   window.addEventListener("hashchange", function () {
     var next = readLink();
-    if ((next && next.token) !== (link && link.token)) location.reload();
+    if (JSON.stringify(next) !== JSON.stringify(link) || readSignIn() || damagedKind()) location.reload();
   });
 
   var status = document.createElement("button");
   status.id = "ts-host-status";
   status.type = "button";
   status.setAttribute("role", "status");
-  status.style.cssText = "position:fixed;right:8px;bottom:8px;z-index:30;border:0;font:12px sans-serif;padding:2px 8px;background:#161026;color:#F0F0F7;border-radius:10px;opacity:.85;cursor:default";
+  // The bar along the bottom holds every button the host adds: what to open on the left, the mode and status on the right.
+  var bar = document.createElement("div");
+  bar.id = "ts-bar";
+  var barLeft = document.createElement("div"), barRight = document.createElement("div");
+  bar.append(barLeft, barRight);
+  function barButton(id, text, onClick) {
+    var b = document.createElement("button");
+    b.type = "button"; b.id = id; b.textContent = text;
+    b.addEventListener("click", onClick);
+    barLeft.appendChild(b);
+    return b;
+  }
   var noPrint = document.createElement("style");
-  noPrint.textContent = "@media print{#ts-host-status,#ts-mode,#ts-party-btn,#ts-party-dialog,#ts-host-dialog,#ts-host-conflict,#ts-host-problem{display:none!important}}#ts-host-conflict,#ts-host-problem{position:fixed;left:8px;right:8px;bottom:36px;z-index:40;max-width:40rem;margin:0 auto;font:14px sans-serif;background:#F0F0F7;color:#161026;border:2px solid #BA335C;border-radius:8px;padding:12px 16px}#ts-host-conflict p,#ts-host-problem p{margin:0 0 8px}#ts-host-conflict button,#ts-host-problem button{margin-right:8px}#ts-host-dialog{max-width:32rem;font:14px sans-serif;border:2px solid #161026;border-radius:8px;padding:16px}#ts-host-dialog input{width:100%;box-sizing:border-box;font:12px monospace;margin:8px 0}#ts-host-dialog button{margin-right:8px}";
+  noPrint.textContent = "@media print{#ts-bar,#ts-host-status,#ts-mode,#ts-party-btn,#ts-party-dialog,#ts-host-dialog,#ts-host-conflict,#ts-host-problem{display:none!important}}" +
+    "@media screen{body{padding-bottom:calc(var(--ts-bar,44px) + 8px)}#bld{height:auto;bottom:var(--ts-bar,44px)}}" +
+    "#ts-bar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:6px 8px;pointer-events:none}" +
+    "#ts-bar>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#ts-bar>div:last-child{margin-left:auto;justify-content:flex-end}" +
+    "#ts-bar button{pointer-events:auto;min-height:32px;border:0;border-radius:0;padding:4px 10px;font:600 12px Orbitron,sans-serif;background:#111;color:#fff;cursor:pointer}#ts-bar button:focus-visible{outline:3px solid #00aeef;outline-offset:1px}" +
+    "#ts-mode{display:flex}#ts-bar #ts-mode [aria-pressed=true]{background:#fff;color:#111;box-shadow:inset 0 0 0 2px #111}" +
+    "#ts-host-conflict,#ts-host-problem{position:fixed;left:8px;right:8px;bottom:calc(var(--ts-bar,44px) + 8px);z-index:40;max-width:40rem;margin:0 auto;font:14px/1.5 Orbitron,sans-serif;background:#fff;color:#111;border:2px solid #a00;padding:12px 16px}#ts-host-conflict p,#ts-host-problem p{margin:0 0 8px}" +
+    "#ts-host-dialog,#ts-party-dialog,#ts-roll-log{box-sizing:border-box;max-width:min(34rem,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;font:14px/1.5 Orbitron,sans-serif;color:#111;border:2px solid #111;padding:16px}" +
+    "#ts-host-dialog input{width:100%;box-sizing:border-box;min-height:40px;padding:4px 8px;border:1px solid #111;font:13px monospace;margin:4px 0 8px}#ts-host-dialog h2,#ts-party-dialog h2,#ts-roll-log h2{margin-top:0;white-space:normal}" +
+    "#ts-host-dialog button,#ts-party-dialog button,#ts-roll-log button,#ts-host-conflict button,#ts-host-problem button{min-height:40px;margin:0 8px 8px 0;padding:4px 14px;border:1px solid #111;border-radius:0;background:#fff;color:#111;font:600 13px Orbitron,sans-serif;cursor:pointer}" +
+    "#ts-host-dialog button.ts-main{background:#111;color:#fff}#ts-host-dialog button:disabled{opacity:.4}" +
+    "html.ts-starting #ts-bar{display:none}@media(max-width:760px){#ts-bar{background:#e8e8e8;border-top:1px solid #111}}@media (pointer:coarse){#ts-bar button{min-height:40px}#ts-host-dialog input{font-size:16px}}";
   document.head.appendChild(noPrint);
-  document.body.appendChild(status);
+  barRight.appendChild(status);
+  document.body.appendChild(bar);
+  if (window.ResizeObserver) new ResizeObserver(function () { document.documentElement.style.setProperty("--ts-bar", bar.offsetHeight + "px"); }).observe(bar);
 
   // A character lives on the server, not in this browser: stop the sheet's own localStorage
   // save before anything is applied, drop any copy the standalone sheet left, and clear the
@@ -62,23 +105,57 @@ export const HOST_SCRIPT = `<script>
   function setStatus(text, state) {
     status.textContent = text;
     status.dataset.state = state || "";
-    status.style.background = state === "failed" || state === "conflict" ? "#BA335C" : "#161026";
+    status.style.background = state === "failed" || state === "conflict" ? "#a00" : "";
     status.style.cursor = state === "failed" ? "pointer" : "default";
   }
 
   function api(path, init) {
     init = init || {};
     var headers = new Headers(init.headers || {});
-    if (link) headers.set("x-link-token", link.token);
+    var own = linkHeaders();
+    Object.keys(own).forEach(function (k) { headers.set(k, own[k]); });
     return fetch(path, Object.assign({}, init, { headers: headers }));
   }
 
-  // window.TSHost: { link: {kind, token} | null, api(path, init), setStatus(text) }
+  // window.TSHost: { link: {kind, token, campaign?} | null, api(path, init), setStatus(text) }
   window.TSHost = {
     get link() { return link; },
     api: api,
     setStatus: function (text) { setStatus(text); }
   };
+
+  function httpError(res) { return Object.assign(new Error("HTTP " + res.status), { status: res.status }); }
+  // What to do about a link that opens nothing. It covers the page: a blank sheet behind it would look like lost work.
+  function linkProblem(kind) {
+    if (link && !link.token) { location.reload(); return; } // signed out: the start page asks them to sign in again
+    if (link) forgetUrl(link.token);
+    setStatus("This link does not work", "failed");
+    var d = document.createElement("dialog"), h = document.createElement("h2"), p = document.createElement("p"), home = document.createElement("button");
+    d.id = "ts-host-dialog";
+    h.textContent = "This link does not work";
+    p.textContent = kind === "join" ? "Check that you copied all of the Join link. If you did, your GM may have replaced it: ask them for the current one."
+      : kind === "edit" ? "Check that you copied all of the link. If you did, your GM may have replaced it or deleted the character. Ask your GM: they can send you a new link or restore the character."
+      : "Check that you copied all of the GM link. If you did, it was replaced by a newer one, which is the only one that works now.";
+    d.addEventListener("cancel", function (e) { e.preventDefault(); });
+    home.type = "button"; home.className = "ts-main"; home.textContent = "Go to the start page";
+    home.addEventListener("click", function () { location.replace(location.pathname); });
+    d.append(h, p, home);
+    document.body.appendChild(d);
+    d.showModal();
+  }
+  function forgetUrl(token) {
+    recentLinks().forEach(function (r) { if (r.url.split("=").pop() === token) forgetLink(r.key); });
+  }
+
+  // The character's own Edit link: name the tab after it, so bookmarks can be told apart, and remember it on this device.
+  var character = null; // { id, campaign: { id, name, partyView } }
+  function nameTab(name) {
+    var campaign = character ? character.campaign.name : gmCampaign;
+    document.title = [name || (character ? "Unnamed character" : ""), campaign, "Terminal State"].filter(Boolean).join(" - ");
+    if (character) rememberLink({ key: "edit:" + character.id, kind: "edit", name: name || "", campaign: character.campaign.name, campaignId: character.campaign.id, url: ownLink() });
+  }
+  function ownLink() { return location.origin + "/#" + link.kind + "=" + link.token; }
+  var gmCampaign = ""; // the Campaign's name, on a GM link
 
   // ---- Edit link: load, then autosave ----
   // rev is the revision of the stored character our copy is based on. A save states it;
@@ -97,17 +174,19 @@ export const HOST_SCRIPT = `<script>
     if (conflicted && overwrite !== true) return; // autosave stays paused until the user chooses
     saving = true; dirty = false;
     setStatus("Saving...", "saving");
+    var sheet = TSSheet.collect();
     api(characterPath, {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(Object.assign({ sheet: TSSheet.collect() }, overwrite === true ? { overwrite: true } : { baseRev: rev }))
+      body: JSON.stringify(Object.assign({ sheet: sheet }, overwrite === true ? { overwrite: true } : { baseRev: rev }))
     }).then(function (res) {
       if (res.status === 409) {
         return res.json().then(function () { saving = false; afterSave = null; showConflict(); });
       }
-      if (!res.ok) throw new Error("HTTP " + res.status);
+      if (!res.ok) throw httpError(res);
       return res.json().then(function (body) {
         rev = body.rev;
+        nameTab(sheet.name);
         hideConflict();
         saving = false;
         if (dirty) save();
@@ -117,8 +196,10 @@ export const HOST_SCRIPT = `<script>
           if (next) next();
         }
       });
-    }).catch(function () {
+    }).catch(function (e) {
       saving = false; afterSave = null;
+      if (e.status === 401) showProblem((link.token ? "This link stopped working" : "You were signed out") + " while the character was open, so your latest changes are not saved. Use Save to file to keep a copy, then " +
+        (link.kind === "edit" ? "ask your GM for a new link." : link.token ? "open the newer GM link." : "sign in again from the start page."));
       if (conflicted) {
         // A failed overwrite: the banner stays usable (Reload latest, or Overwrite again) and the badge retries it.
         setBusy(false);
@@ -133,13 +214,14 @@ export const HOST_SCRIPT = `<script>
     timer = setTimeout(save, SAVE_DELAY_MS);
   }
   status.addEventListener("click", function () {
-    if (!link) { openCreate(); return; } // not connected: the badge reopens the Create a Campaign dialog
+    if (!link) { openStart(); return; } // not connected: the badge goes back to the start page
     if (status.dataset.state !== "failed") return;
     if (loadedPath !== characterPath) { if (retryLoad) retryLoad(); return; } // nothing loaded: load, never save
     if (conflicted) { setBusy(true); save(true); return; } // resend the overwrite the user chose
     save();
   });
   window.addEventListener("beforeunload", function (e) {
+    if (loadedPath === null) return; // no character on the sheet: nothing to lose
     var s = status.dataset.state;
     if (s === "saving" || s === "failed" || s === "conflict") { e.preventDefault(); e.returnValue = ""; }
   });
@@ -207,8 +289,33 @@ export const HOST_SCRIPT = `<script>
     loadedPath = characterPath;
     stopListening = TSSheet.onChange(scheduleSave);
     setStatus("Saved", "saved");
+    if (body.campaign) {
+      character = { id: body.id, campaign: body.campaign };
+      addPartyButton();
+    }
+    nameTab(body.sheet.name);
     enterMode("play"); // an existing character always opens locked
   }
+  // The GM and the Player often have the same character open. In Play mode, with nothing unsaved, take the other's
+  // changes as they come, so the next tick does not meet a conflict.
+  function refreshSheet() {
+    function idle() { return !document.hidden && loadedPath !== null && loadedPath === characterPath && modeOn && mode === "play" && !saving && !conflicted && status.dataset.state === "saved"; }
+    if (!idle()) return;
+    var path = loadedPath, was = rev;
+    api(path).then(function (res) { return res.ok ? res.json() : null; }).then(function (body) {
+      if (!body || !idle() || loadedPath !== path || rev !== was || body.rev === was) return;
+      TSSheet.apply(body.sheet); // does not fire onChange
+      rev = body.rev;
+      nameTab(body.sheet.name);
+      applyLock();
+    }).catch(function () { /* the next save or refresh will tell */ });
+  }
+  // Runs now and then, and at once when the person comes back to the tab.
+  function whenBack(run, everyMs) {
+    setInterval(run, everyMs);
+    document.addEventListener("visibilitychange", run);
+  }
+  whenBack(refreshSheet, 30000);
   // Leaves the character on the sheet: no more autosave, nothing marked loaded, sheet cleared.
   function stopEditing() {
     if (stopListening) { stopListening(); stopListening = null; }
@@ -238,11 +345,12 @@ export const HOST_SCRIPT = `<script>
     loadedPath = null;
     setStatus("Loading...", "saving");
     return api(characterPath).then(function (res) {
-      if (!res.ok) throw new Error("HTTP " + res.status);
+      if (!res.ok) throw httpError(res);
       return res.json();
     }).then(function (body) {
       startEditing(body);
-    }, function () {
+    }, function (e) {
+      if (e.status === 401) { linkProblem(link.kind); return; }
       // Nothing is marked loaded (loadedPath stays null) and nothing is subscribed, so save() refuses
       // to run: a failed load can never write another character's sheet over this one. The badge
       // retries the load.
@@ -250,39 +358,42 @@ export const HOST_SCRIPT = `<script>
     });
   }
 
-  // ---- Join link: create, show the Edit link once, build ----
+  // ---- Join link: create, show the Edit link, build ----
   // words (optional): { title, text, button } to reword the dialog, as the GM dashboard does.
   function showEditLink(editLink, done, words) {
     words = words || {};
     var d = document.createElement("dialog");
     d.id = "ts-host-dialog";
     var h = document.createElement("h2");
-    h.textContent = words.title || "Your Edit link";
+    h.textContent = words.title || "Your character is ready";
     var p = document.createElement("p");
-    p.textContent = words.text || "This link is the only way to open and edit your character. It is shown once. Save it now (bookmark it or send it to yourself). Anyone who has it can edit your character, and if you lose it the GM has to issue a new one.";
+    p.textContent = words.text || "This is your private link to the character. It opens it on any phone or computer, so save it now: bookmark this page or send the link to yourself. Do not share it, because anyone who has it can edit your character. If you lose it, your GM can make you a new one.";
     var input = document.createElement("input");
     input.readOnly = true;
     input.setAttribute("value", editLink);
     input.setAttribute("aria-label", words.title || "Edit link");
     input.addEventListener("focus", function () { input.select(); });
-    var copy = document.createElement("button");
-    copy.type = "button";
-    copy.textContent = "Copy link";
-    copy.addEventListener("click", function () {
-      input.select();
-      var ok = navigator.clipboard ? navigator.clipboard.writeText(editLink) : Promise.reject();
-      ok.then(function () { copy.textContent = "Copied"; }, function () {
-        try { document.execCommand("copy"); copy.textContent = "Copied"; } catch (e) { copy.textContent = "Press Ctrl+C to copy"; }
-      });
-    });
     var go = document.createElement("button");
     go.type = "button";
     go.textContent = words.button || "I have saved it, start building";
     go.addEventListener("click", function () { d.close(); d.remove(); done(); });
     d.addEventListener("cancel", function (e) { e.preventDefault(); });
+    var copy = makeCopy(input, editLink, "Copy link");
+    copy.className = "ts-main";
     d.append(h, p, input, copy, go);
+    addShare(d, words.title || "My Terminal State character", editLink);
     document.body.appendChild(d);
     d.showModal();
+    copy.focus();
+  }
+  // Phones and some computers can hand the link straight to a chat app.
+  function addShare(parent, title, url) {
+    if (!navigator.share) return;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "Share";
+    b.addEventListener("click", function () { navigator.share({ title: title, url: url }).catch(function () { /* closed without sharing */ }); });
+    parent.appendChild(b);
   }
 
   // Reads a chosen sheet JSON file (the standalone sheet's "Save to file" output) and
@@ -308,27 +419,56 @@ export const HOST_SCRIPT = `<script>
     return sheet ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sheet: sheet }) } : { method: "POST" };
   }
 
-  // The first thing a Player sees on a Join link: build a new character or import a file.
-  function chooseJoin() {
+  // The first thing a Player sees on a Join link. The link is checked first, so a dead one never offers to build.
+  function openJoin() {
+    retryLoad = openJoin;
+    setStatus("Loading...", "saving");
+    api("/api/join").then(function (res) {
+      if (!res.ok) throw httpError(res);
+      return res.json();
+    }).then(function (campaign) {
+      setStatus("Joining " + campaign.name);
+      chooseJoin(campaign);
+    }, function (e) {
+      if (e.status === 401) linkProblem("join");
+      else setStatus("Could not open the Join link, click to retry", "failed");
+    });
+  }
+  // Back to a character made on this device, build a new character or import a file.
+  function chooseJoin(campaign, problem) {
+    document.title = "Join " + campaign.name + " - Terminal State";
+    var mine = recentLinks().filter(function (r) { return r.kind === "edit" && r.campaignId === campaign.id; });
     var d = document.createElement("dialog");
     d.id = "ts-host-dialog";
     var title = document.createElement("h2");
-    title.textContent = "Join this Campaign";
+    title.textContent = "Join " + campaign.name;
     var text = document.createElement("p");
-    text.textContent = "Build a character with the guided builder, or bring in a sheet file you saved from the standalone sheet.";
+    text.textContent = mine.length ? "You already have a character in this Campaign on this device."
+      : "Make your character for this Campaign. You get your own private link to it, and there is no account to create.";
+    var again = document.createElement("p");
+    mine.forEach(function (r) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "ts-main ts-join-continue";
+      b.textContent = "Continue as " + (r.name || "your unnamed character");
+      b.addEventListener("click", function () { location.href = r.url; }); // the new fragment reloads the page
+      again.appendChild(b);
+    });
     var msg = document.createElement("p");
     msg.setAttribute("role", "alert");
+    msg.textContent = problem || "";
     var build = document.createElement("button");
     build.type = "button"; build.id = "ts-join-build"; build.textContent = "Build a new character";
+    if (!mine.length) build.className = "ts-main";
     var imp = document.createElement("button");
     imp.type = "button"; imp.id = "ts-join-import"; imp.textContent = "Import a sheet file";
     var input = fileInput("ts-join-file");
     var party = document.createElement("button");
     party.type = "button"; party.id = "ts-join-party"; party.textContent = "See the party";
     party.addEventListener("click", showParty);
-    d.append(title, text, build, imp, party, msg);
+    d.append(title, text, again, build, imp, msg);
+    if (campaign.partyView) imp.after(party);
     d.addEventListener("cancel", function (e) { e.preventDefault(); });
-    build.addEventListener("click", function () { d.close(); d.remove(); joinCampaign(null); });
+    build.addEventListener("click", function () { d.close(); d.remove(); joinCampaign(null, campaign); });
     imp.addEventListener("click", function () { input.click(); });
     input.addEventListener("change", function () {
       var f = input.files[0];
@@ -336,7 +476,7 @@ export const HOST_SCRIPT = `<script>
       if (!f) return;
       readSheetFile(f).then(function (sheet) {
         d.close(); d.remove(); input.remove();
-        joinCampaign(sheet);
+        joinCampaign(sheet, campaign);
       }, function () { msg.textContent = "That file could not be read as a character sheet."; });
     });
     document.body.appendChild(d);
@@ -344,10 +484,11 @@ export const HOST_SCRIPT = `<script>
   }
 
   // sheet: an imported sheet object, or null to build a new character.
-  function joinCampaign(sheet) {
+  function joinCampaign(sheet, campaign) {
+    retryLoad = function () { joinCampaign(sheet, campaign); };
     setStatus("Creating your character...", "saving");
     api("/api/join", postInit(sheet)).then(function (res) {
-      if (!res.ok) throw new Error("HTTP " + res.status);
+      if (!res.ok) throw httpError(res);
       return res.json();
     }).then(function (body) {
       // Switch to the Edit link straight away, so a reload cannot create a second character
@@ -358,6 +499,10 @@ export const HOST_SCRIPT = `<script>
       characterPath = "/api/character";
       retryLoad = loadCharacter;
       addRoller();
+      character = { id: body.id, campaign: campaign };
+      nameTab(sheet && sheet.name);
+      addPartyButton();
+      addMyLinkButton();
       setStatus("Your character is created", "saved");
       // The Edit link comes first: whatever happens to the sheet after this, the Player has the link.
       showEditLink(body.editLink, function () {
@@ -382,8 +527,14 @@ export const HOST_SCRIPT = `<script>
         window.confirm = function () { return true; };
         try { document.getElementById("bb").click(); } finally { window.confirm = realConfirm; }
       }, sheet ? { button: "I have saved it, open my character" } : null);
-    }, function () {
-      setStatus(sheet ? "Could not import: try again" : "Could not join: check the link", "failed");
+    }, function (e) {
+      if (e.status === 401) { linkProblem("join"); return; }
+      if (e.status === 400 || e.status === 413) {
+        setStatus("Joining " + campaign.name);
+        chooseJoin(campaign, "That file could not be used as a character sheet.");
+        return;
+      }
+      setStatus("Could not create your character, click to retry", "failed");
     });
   }
 
@@ -395,7 +546,6 @@ export const HOST_SCRIPT = `<script>
     if (old) old.remove();
     var d = document.createElement("dialog");
     d.id = "ts-party-dialog";
-    d.style.cssText = "max-width:36rem;font:14px sans-serif;border:2px solid #161026;border-radius:8px;padding:16px";
     var h = document.createElement("h2");
     h.textContent = "The party";
     var body = document.createElement("div");
@@ -428,12 +578,19 @@ export const HOST_SCRIPT = `<script>
       body.appendChild(ul);
     }, function () { body.textContent = "Could not load the party. Try again."; });
   }
+  // Only when the GM shares the party, so there is no button that says no.
   function addPartyButton() {
-    var b = document.createElement("button");
-    b.type = "button"; b.id = "ts-party-btn"; b.textContent = "Party";
-    b.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:30;border:0;font:12px sans-serif;padding:2px 8px;background:#161026;color:#F0F0F7;border-radius:10px;opacity:.85;cursor:pointer";
-    b.addEventListener("click", showParty);
-    document.body.appendChild(b);
+    if (character.campaign.partyView && !document.getElementById("ts-party-btn")) barButton("ts-party-btn", "Party", showParty);
+  }
+  // The way back to the link later, above all in apps that hide the address bar.
+  function addMyLinkButton() {
+    barButton("ts-mylink-btn", "My link", function () {
+      showEditLink(ownLink(), function () { /* the dialog closes itself */ }, {
+        title: "Your Edit link",
+        text: "This opens your character on any phone or computer. Keep it private: anyone who has it can edit your character. If you lose it, your GM can make you a new one.",
+        button: "Close"
+      });
+    });
   }
 
   // ---- Edit and Play modes (Edit links and the GM's opened character) ----
@@ -541,20 +698,18 @@ export const HOST_SCRIPT = `<script>
   function setMode(next) {
     if (next !== mode) resetDice();
     mode = next;
-    if (modeBox) modeBox.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === next)); b.style.background = b.dataset.mode === next ? "#E2643A" : "#161026"; });
+    if (modeBox) modeBox.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === next)); });
     applyLock();
   }
   function ensureToggle() {
     if (modeBox) { modeBox.style.display = ""; return; }
     modeBox = el("div", null, { id: "ts-mode", role: "group", "aria-label": "Sheet mode" });
-    modeBox.style.cssText = "position:fixed;right:8px;bottom:32px;z-index:30;display:flex;border-radius:10px;overflow:hidden;font:12px sans-serif;opacity:.9";
     ["edit", "play"].forEach(function (m) {
       var b = el("button", m === "edit" ? "Edit" : "Play", { type: "button", id: "ts-mode-" + m, "data-mode": m });
-      b.style.cssText = "border:0;padding:2px 10px;color:#F0F0F7;cursor:pointer;font:inherit";
       b.addEventListener("click", function () { setMode(m); });
       modeBox.appendChild(b);
     });
-    document.body.appendChild(modeBox);
+    barRight.prepend(modeBox);
   }
   // Fields appear again when the sheet re-renders: lock them too. Only the sheet's pages are watched
   // (not the body), the tree and never attributes, so locking does not trigger itself.
@@ -745,7 +900,6 @@ export const HOST_SCRIPT = `<script>
     var old = document.getElementById(id);
     if (old) old.remove();
     var d = el("dialog", null, { id: id });
-    d.style.cssText = "max-width:36rem;font:14px sans-serif;border:2px solid #161026;border-radius:8px;padding:16px";
     d.appendChild(el("h2", title));
     d.addEventListener("close", function () { d.remove(); });
     return d;
@@ -785,7 +939,7 @@ export const HOST_SCRIPT = `<script>
     return line(name, null, button("-", -1, "Fewer " + name), value, button("+", 1, "More " + name));
   }
   function buildDice() {
-    document.head.appendChild(el("style", "#ts-dice{position:fixed;right:8px;bottom:60px;width:330px;max-width:calc(100vw - 16px);max-height:calc(100vh - 76px);overflow:auto;box-sizing:border-box;z-index:25;background:#fff;color:#111;border:2px solid #111;padding:8px 12px;font:12px Orbitron,sans-serif}" +
+    document.head.appendChild(el("style", "#ts-dice{position:fixed;right:8px;bottom:calc(var(--ts-bar,44px) + 4px);width:330px;max-width:calc(100vw - 16px);max-height:calc(100dvh - var(--ts-bar,44px) - 16px);overflow:auto;box-sizing:border-box;z-index:25;background:#fff;color:#111;border:2px solid #111;padding:8px 12px;font:12px Orbitron,sans-serif}" +
       "#ts-dice *{box-sizing:border-box}#ts-dice [hidden]{display:none!important}#ts-dice button,#ts-dice select,#ts-dice input{font:600 12px Orbitron,sans-serif;color:#111;background:#fff;border:1px solid #111;border-radius:0;min-height:36px;min-width:36px;padding:0 6px}" +
       "#ts-dice button{cursor:pointer}#ts-dice button:hover{background:#e3f5fd}#ts-dice button:disabled{opacity:.35;cursor:default}#ts-dice :focus-visible{outline:3px solid #00aeef;outline-offset:1px}" +
       "#ts-dice-tray{position:relative}#ts-dice-box{height:150px;position:relative;overflow:hidden;border:1px solid #111}#ts-dice-box.ts-many{height:210px}#ts-dice-box canvas{display:block}#ts-dice .ts-mishap{border-color:#a00}#ts-dice strong.ts-mishap{color:#a00}" +
@@ -1096,22 +1250,14 @@ export const HOST_SCRIPT = `<script>
     document.head.appendChild(el("style", "@media print{#ts-roll-log-btn,#ts-roll-free-btn,#ts-roll-log{display:none!important}}.ts-target{cursor:pointer}.ts-target:focus-visible{outline:3px solid #E2643A;outline-offset:2px;border-radius:4px}.ts-target input:not(.tg):not([type=checkbox]):not([type=button]),.ts-target select{pointer-events:none}"));
     rollerOn = true;
     applyTargets();
-    var log = el("button", "Roll log", { type: "button", id: "ts-roll-log-btn" });
-    log.style.cssText = "position:fixed;left:8px;bottom:32px;z-index:30;border:0;font:12px sans-serif;padding:2px 8px;background:#161026;color:#F0F0F7;border-radius:10px;opacity:.85;cursor:pointer";
-    log.addEventListener("click", showRollLog);
-    document.body.appendChild(log);
-    if (link.kind === "gm") {
-      var free = el("button", "Free roll", { type: "button", id: "ts-roll-free-btn" });
-      free.style.cssText = log.style.cssText.replace("left:8px", "left:96px");
-      free.addEventListener("click", function () { resetDice(); freeRoll = true; showDice(); dice.label.focus(); });
-      document.body.appendChild(free);
-    }
+    barButton("ts-roll-log-btn", "Roll log", showRollLog);
+    if (link.kind === "gm") barButton("ts-roll-free-btn", "Free roll", function () { resetDice(); freeRoll = true; showDice(); dice.label.focus(); });
   }
 
   // ---- GM dashboard ----
-  // #ts-gm covers the sheet and holds, top to bottom: the heading, #ts-gm-tools
-  // (the Add character control; tickets 7 and 8 add their controls here) and the
-  // Roster table. Opening a character hides it and shows #ts-gm-back. All text
+  // #ts-gm covers the sheet and holds, top to bottom: the Campaign's name, #ts-gm-invite
+  // (the Join link), the Roster with #ts-gm-tools, Scenarios, the trash and
+  // #ts-gm-links (what replaces a link or clears the log). Opening a character hides it and shows #ts-gm-back. All text
   // goes in with textContent, because names are player input.
   function el(tag, text, attrs) {
     var e = document.createElement(tag);
@@ -1121,32 +1267,38 @@ export const HOST_SCRIPT = `<script>
   }
 
   function startGm() {
-    var gmStyle = el("style", "#ts-gm{position:fixed;inset:0;z-index:20;overflow:auto;background:#F0F0F7;color:#161026;font:14px sans-serif;padding:16px 24px}" +
-      "#ts-gm h1{font-size:20px;margin:0 0 12px}#ts-gm-tools{display:flex;gap:8px;margin-bottom:12px}" +
-      "#ts-gm table{border-collapse:collapse;width:100%;background:#fff}#ts-gm th,#ts-gm td{border-bottom:1px solid #CDCBD8;padding:6px 8px;text-align:left}" +
-      "#ts-gm th{color:#68637A;font-weight:600}#ts-gm td.num,#ts-gm th.num{text-align:right}#ts-gm .empty{color:#68637A}" +
-      "#ts-gm-scenarios{margin-top:24px}#ts-gm-scenarios h2{font-size:18px;margin:0 0 8px}#ts-gm-scenarios ul{list-style:none;padding:0;margin:0 0 12px}" +
-      "#ts-gm-scenarios li{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #CDCBD8;background:#fff}#ts-gm-scenarios li span{flex:1}" +
-      "#ts-gm-scenarios form{background:#fff;border:1px solid #CDCBD8;padding:12px;max-width:40rem}#ts-gm-scenarios label{display:block;margin:6px 0}" +
-      "#ts-gm-scenarios input[type=text],#ts-gm-scenarios textarea{width:100%;box-sizing:border-box;font:14px sans-serif}#ts-gm-scenarios textarea{min-height:10rem}" +
-      "#ts-gm-scenarios fieldset{margin:8px 0;border:1px solid #CDCBD8}#ts-gm-scenarios fieldset label{display:inline-block;margin-right:12px}" +
-      "#ts-gm-scenarios h3{font-size:16px;margin:16px 0 4px}#ts-gm-scenarios h4{font-size:14px;margin:8px 0 4px}#ts-gm-scenarios button[hidden]{display:none}" +
-      "#ts-snap-banner{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;gap:12px;align-items:center;background:#BA335C;color:#fff;font:14px sans-serif;padding:8px 16px}#ts-snap-banner span{flex:1}body.ts-viewing{padding-top:56px}" +
-      "#ts-gm-trash{margin-top:24px}#ts-gm-trash h2{font-size:18px;margin:0 0 8px}#ts-gm-trash ul{list-style:none;padding:0;margin:0 0 12px}" +
-      "#ts-gm-trash li{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #CDCBD8;background:#fff}#ts-gm-trash li span{flex:1}" +
-      "#ts-gm-back{position:fixed;top:8px;right:8px;z-index:30;display:none}@media print{#ts-gm,#ts-gm-back,#ts-snap-banner{display:none!important}}");
+    var gmStyle = el("style", "#ts-gm{position:fixed;inset:0;z-index:20;overflow:auto;background:#e8e8e8;color:#111;font:13px/1.5 Orbitron,sans-serif}" +
+      "#ts-gm-page{box-sizing:border-box;max-width:1200px;margin:0 auto;min-height:100%;background:#fff;padding:20px 26px calc(var(--ts-bar,44px) + 24px)}" +
+      "#ts-gm h1{font:italic 800 26px/1.2 Orbitron,sans-serif;margin:0;overflow-wrap:anywhere}#ts-gm h2{font-size:16px;margin:28px 0 8px;white-space:normal}#ts-gm-home{float:right;color:#111}#ts-gm h2 small{font:400 12px Orbitron,sans-serif;text-transform:none}" +
+      "#ts-gm h3{font-size:14px;margin:16px 0 4px}#ts-gm h4{font-size:13px;margin:8px 0 4px}#ts-gm p{margin:4px 0 8px}#ts-gm .empty{color:#555}#ts-gm [hidden]{display:none!important}" +
+      "#ts-gm button,#ts-gm-back,#ts-snap-banner button{min-height:36px;padding:4px 12px;border:1px solid #111;border-radius:0;background:#fff;color:#111;font:600 12px Orbitron,sans-serif;cursor:pointer}#ts-gm button:hover{background:#e3f5fd}#ts-gm button:disabled{opacity:.4;cursor:default}#ts-gm button.ts-main{background:#111;color:#fff}" +
+      "#ts-gm input[type=text],#ts-gm input[type=email],#ts-gm textarea{box-sizing:border-box;width:100%;min-height:36px;padding:4px 8px;border:1px solid #111;border-radius:0;font:13px Orbitron,sans-serif}#ts-gm textarea{min-height:10rem}#ts-gm input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:#111}" +
+      "#ts-gm :focus-visible{outline:3px solid #00aeef;outline-offset:1px}" +
+      ".ts-gm-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.ts-gm-row input[readonly]{flex:1 1 16rem;width:auto;min-width:0;font:13px monospace}" +
+      "#ts-gm-invite{border:2px solid #111;padding:12px 16px;margin-top:16px}#ts-gm-invite h2{margin-top:0}" +
+      "#ts-gm table{border-collapse:collapse;width:100%}#ts-gm th,#ts-gm td{border-bottom:1px solid #ccc;padding:8px;text-align:left}#ts-gm th{font-size:11px}#ts-gm td.num,#ts-gm th.num{text-align:right}#ts-gm td:last-child{white-space:nowrap;text-align:right}" +
+      "#ts-gm ul{list-style:none;padding:0;margin:0 0 12px}#ts-gm li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #ccc}#ts-gm li span{flex:1 1 12rem}" +
+      "#ts-gm form{max-width:40rem}#ts-gm form label{display:block;margin:6px 0}#ts-gm fieldset{margin:8px 0;border:1px solid #ccc}#ts-gm fieldset label{display:inline-block;margin-right:12px}" +
+      // On a phone each character is a card: the labels come from the cells, as the heading row is hidden.
+      "@media(max-width:760px){#ts-gm-page{padding-left:14px;padding-right:14px}#ts-gm button{min-height:40px}#ts-gm tr:first-child{display:none}#ts-gm tr{display:flex;flex-wrap:wrap;gap:0 16px;padding:10px 0;border-bottom:1px solid #111}" +
+      "#ts-gm td,#ts-gm td.num,#ts-gm td:last-child{border:0;padding:2px 0;text-align:left;white-space:normal}#ts-gm td:empty{display:none}#ts-gm td:first-child,#ts-gm td:last-child{flex-basis:100%;font-weight:600}#ts-gm td:last-child button{margin-top:6px}#ts-gm td[data-label]:not(:first-child)::before{content:attr(data-label) ' ';color:#555;font-size:11px}}" +
+      "#ts-snap-banner{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;gap:12px;align-items:center;background:#a00;color:#fff;font:13px Orbitron,sans-serif;padding:8px 16px}#ts-snap-banner span{flex:1}body.ts-viewing{padding-top:56px}" +
+      "#ts-gm-back{position:fixed;top:4px;left:8px;z-index:30;display:none}@media(max-width:760px){body.ts-gm-open .bar{padding-top:48px}}@media print{#ts-gm,#ts-gm-back,#ts-snap-banner{display:none!important}}");
     document.head.appendChild(gmStyle);
 
     var page = el("div", null, { id: "ts-gm" });
-    var heading = el("h1", "Roster");
-    var tools = el("div", null, { id: "ts-gm-tools" });
+    var inner = el("div", null, { id: "ts-gm-page" });
+    page.appendChild(inner);
+    var heading = el("h1", "Your Campaign");
+    var invite = el("section", null, { id: "ts-gm-invite" });
+    var tools = el("div", null, { id: "ts-gm-tools", "class": "ts-gm-row" });
     var add = el("button", "Add character", { type: "button" });
     var importBtn = el("button", "Import character", { type: "button", id: "ts-gm-import" });
     var importFile = fileInput("ts-gm-import-file");
     tools.append(add, importBtn);
-    var newGm = el("button", "New GM link", { type: "button" });
-    var newJoin = el("button", "New Join link", { type: "button" });
-    tools.append(newGm, newJoin);
+    var linksHost = el("section", null, { id: "ts-gm-links" });
+    var newGm = el("button", "Replace GM link", { type: "button" });
+    var newJoin = el("button", "Replace Join link", { type: "button" });
     var clearLog = el("button", "Clear roll log", { type: "button", id: "ts-gm-clear-rolls" });
     clearLog.addEventListener("click", function () {
       if (!window.confirm("Clear the roll log? Every roll in this Campaign is deleted for everyone. This cannot be undone.")) return;
@@ -1158,12 +1310,44 @@ export const HOST_SCRIPT = `<script>
       }).catch(function () { window.alert("Could not clear the roll log. Try again."); })
         .then(function () { clearLog.disabled = false; });
     });
-    tools.append(clearLog);
-    var partyLabel = el("label", " Let Players see the party (name, Concept, Profession, Humanity type)");
+    var linksRow = el("div", null, { "class": "ts-gm-row" });
+    linksRow.append(newJoin, newGm, clearLog);
+    linksHost.append(el("h2", "Links and log"), el("p", "Replace a link if it reached someone it should not have. The old one stops working at once."), linksRow);
+    var partyLabel = el("label", " Players can see each other's name, Concept, Profession and Humanity type");
     var partyBox = el("input", null, { type: "checkbox", id: "ts-gm-party" });
     partyLabel.prepend(partyBox);
     tools.append(partyLabel);
-    api("/api/campaign").then(function (res) { return res.json(); }).then(function (c) { partyBox.checked = c.partyView === true; }, function () {});
+    // The Join link stays here for the whole Campaign, because players join late and lose links.
+    function showInvite(joinLink) {
+      invite.replaceChildren(el("h2", "Invite players"));
+      if (!joinLink) {
+        invite.append(el("p", "The Join link you already sent still works, and appears here once a player opens it again. If you no longer have it, make a new one."));
+        var make = el("button", "Make a new Join link", { type: "button" });
+        make.addEventListener("click", function () { newJoin.click(); });
+        invite.append(make);
+        return;
+      }
+      var row = el("div", null, { "class": "ts-gm-row" });
+      var input = el("input", null, { type: "text", id: "ts-gm-join", readonly: "", value: joinLink, "aria-label": "Join link" });
+      input.addEventListener("focus", function () { input.select(); });
+      var copy = makeCopy(input, joinLink, "Copy Join link");
+      copy.className = "ts-main";
+      row.append(input, copy);
+      addShare(row, "Join " + (gmCampaign || "my Campaign"), joinLink);
+      invite.append(el("p", "Send this one link to all your players. Each makes a character, gets a private link to it, and appears in the Roster below."), row);
+    }
+    function loadCampaign() {
+      return api("/api/campaign").then(function (res) {
+        if (!res.ok) throw httpError(res);
+        return res.json();
+      }).then(function (c) {
+        gmCampaign = c.name;
+        heading.textContent = c.name;
+        nameTab("");
+        partyBox.checked = c.partyView === true;
+        showInvite(c.joinLink);
+      }).catch(function () { /* the Roster reports a dead link or no connection */ });
+    }
     partyBox.addEventListener("change", function () {
       var want = partyBox.checked;
       partyBox.disabled = true;
@@ -1176,7 +1360,9 @@ export const HOST_SCRIPT = `<script>
     var tableHost = el("div");
     var scenariosHost = el("section", null, { id: "ts-gm-scenarios" });
     var trashHost = el("section", null, { id: "ts-gm-trash" });
-    page.append(heading, tools, message, tableHost, scenariosHost, trashHost);
+    var keep = link.token ? "Bookmark this page: its address is your GM link. Keep it to yourself, because anyone who has it runs this Campaign."
+      : "You opened it by signing in. Next time, sign in on the start page and open it from your list.";
+    inner.append(el("a", "Start page", { id: "ts-gm-home", href: "/" }), heading, el("p", "GM dashboard. " + keep), message, invite, el("h2", "Roster"), tools, tableHost, scenariosHost, trashHost, linksHost, saveBox("Campaign", linkHeaders));
     var back = el("button", "Back to Roster", { type: "button", id: "ts-gm-back" });
     document.body.append(page, back);
 
@@ -1198,7 +1384,7 @@ export const HOST_SCRIPT = `<script>
       rosterCharacters = characters;
       tableHost.textContent = "";
       if (!characters.length) {
-        tableHost.appendChild(el("p", "No characters yet. Add one, or share the Join link.", { class: "empty" }));
+        tableHost.appendChild(el("p", "No characters yet. Players appear here as they join with the Join link above. You can also add one yourself.", { class: "empty" }));
         return;
       }
       var table = el("table");
@@ -1210,7 +1396,7 @@ export const HOST_SCRIPT = `<script>
         var row = el("tr");
         COLUMNS.forEach(function (col) {
           var value = col[1](c);
-          row.appendChild(el("td", value == null ? "" : String(value), col[2] ? { class: "num" } : {}));
+          row.appendChild(el("td", value == null ? "" : String(value), Object.assign({ "data-label": col[0] }, col[2] ? { class: "num" } : {})));
         });
         var open = el("button", "Open", { type: "button", "aria-label": "Open " + (c.name || "unnamed character") });
         open.addEventListener("click", function () { openCharacter(c.id); });
@@ -1220,7 +1406,7 @@ export const HOST_SCRIPT = `<script>
         reissue.addEventListener("click", function () {
           reissueLink(reissue, "/api/roster/characters/" + encodeURIComponent(c.id) + "/reissue", "editLink",
             "Replace the Edit link for " + (c.name || "this character") + "? The old link stops working immediately, so the player cannot open the character until you send them the new one.",
-            { title: "New Edit link", text: "This is the new Edit link. It is shown once. The old link no longer works. Copy it now and send it to the player.", button: "I have copied it" });
+            { title: "New Edit link", text: "Send this link to the player now. It is shown to you once, and the old link no longer works.", button: "I have copied it" });
         });
         var del = el("button", "Delete", { type: "button", "aria-label": "Delete " + (c.name || "unnamed character") });
         del.addEventListener("click", function () {
@@ -1543,20 +1729,40 @@ export const HOST_SCRIPT = `<script>
       back.style.display = "none";
       page.style.display = "";
       message.textContent = "";
+      document.body.classList.remove("ts-gm-open");
+      retryLoad = showRoster;
       setStatus("Loading Roster...", "saving");
+      loadCampaign();
       api("/api/roster").then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
+        if (!res.ok) throw httpError(res);
         return res.json();
       }).then(function (body) {
+        shown = JSON.stringify(body.characters);
         renderRoster(body.characters);
         setStatus("Roster loaded");
         showScenarios();
         showTrash();
-      }, function () {
-        message.textContent = "Could not load the Roster. Check the GM link and reload.";
-        setStatus("Could not load the Roster", "failed");
+      }, function (e) {
+        if (e.status === 401) { linkProblem("gm"); return; }
+        message.textContent = "Could not load the Roster. Check your connection.";
+        setStatus("Could not load the Roster, click to retry", "failed");
       });
     }
+    // Players join and change while the GM watches: keep the Roster current without a reload.
+    var shown = "";
+    whenBack(function () {
+      if (document.hidden || page.style.display === "none" || !shown) return;
+      api("/api/roster").then(function (res) { return res.ok ? res.json() : null; }).then(function (body) {
+        if (!body || page.style.display === "none") return;
+        var now = JSON.stringify(body.characters);
+        if (now === shown) return;
+        var known = rosterCharacters.map(function (c) { return c.id; });
+        var joined = body.characters.filter(function (c) { return known.indexOf(c.id) < 0; });
+        shown = now;
+        renderRoster(body.characters);
+        if (joined.length) setStatus(joined.length === 1 ? (joined[0].name || "A new character") + " joined" : joined.length + " characters joined");
+      }).catch(function () { /* try again next time */ });
+    }, 15000);
 
     function openCharacter(id) {
       characterPath = "/api/roster/characters/" + encodeURIComponent(id);
@@ -1565,6 +1771,7 @@ export const HOST_SCRIPT = `<script>
       stopEditing(); // nothing of a previous character or Snapshot stays on the sheet
       page.style.display = "none";
       back.style.display = "block";
+      document.body.classList.add("ts-gm-open");
       loadCharacter().then(function () {
         if (status.dataset.state === "failed") { page.style.display = ""; back.style.display = "none"; }
       });
@@ -1573,7 +1780,10 @@ export const HOST_SCRIPT = `<script>
     // Leaves the opened character only once its edits are saved; a failed save or an
     // open conflict banner has to be dealt with first.
     back.addEventListener("click", function () {
-      if (status.dataset.state === "failed" || conflicted) return;
+      if (status.dataset.state === "failed" || conflicted) {
+        if (!conflicted) showProblem("Your last changes to this character are not saved yet. Click the red button at the bottom to save them, then go back.");
+        return;
+      }
       if (stopListening) { stopListening(); stopListening = null; }
       if (timer) { clearTimeout(timer); timer = null; }
       if (saving || dirty || status.dataset.state === "saving") {
@@ -1591,7 +1801,7 @@ export const HOST_SCRIPT = `<script>
       }).then(function (body) {
         showEditLink(body.editLink, showRoster, {
           title: "Edit link for the new character",
-          text: "This link is the only way for a player to open and edit this character. It is shown once. Copy it now and send it to the player. You can also open the character from the Roster.",
+          text: "If a player will play this character, send them this link now. It is shown to you once. You can always open the character yourself from the Roster.",
           button: "I have copied it"
         });
       }, function () {
@@ -1626,9 +1836,10 @@ export const HOST_SCRIPT = `<script>
     }
     newGm.addEventListener("click", function () {
       reissueLink(newGm, "/api/reissue/gm", "gmLink",
-        "Replace the GM link? The old GM link, including the one in this page, stops working immediately. You will be shown the new one once and must save it.",
+        "Replace the GM link? The old GM link stops working immediately. You will be shown the new one once and must save it.",
         { title: "New GM link", text: "This is the new GM link. It is shown once. The old GM link no longer works. Save it now (bookmark it); anyone who has it can run this Campaign.", button: "I have saved it" },
         function (newLink) {
+          if (!link.token) return; // signed in: this page does not use the link
           // The token this page holds is dead now: switch to the new one.
           var token = /#gm=([A-Za-z0-9_-]+)$/.exec(newLink)[1];
           history.replaceState(null, "", location.pathname + location.search + "#gm=" + token);
@@ -1638,17 +1849,18 @@ export const HOST_SCRIPT = `<script>
     newJoin.addEventListener("click", function () {
       reissueLink(newJoin, "/api/reissue/join", "joinLink",
         "Replace the Join link? The old Join link stops working immediately, so nobody can join with it. Existing characters are not affected.",
-        { title: "New Join link", text: "This is the new Join link. It is shown once. Send it to the players who should join. The old Join link no longer works.", button: "I have copied it" });
+        { title: "New Join link", text: "Send this link to the players who should join. It stays on the dashboard, and the old one no longer works.", button: "Close" },
+        showInvite);
     });
 
     showRoster();
   }
 
   // ---- No link: offer to create a Campaign ----
-  function makeCopy(input, value) {
+  function makeCopy(input, value, label) {
     var copy = document.createElement("button");
     copy.type = "button";
-    copy.textContent = "Copy";
+    copy.textContent = label || "Copy";
     copy.addEventListener("click", function () {
       input.select();
       var ok = navigator.clipboard ? navigator.clipboard.writeText(value) : Promise.reject();
@@ -1675,7 +1887,7 @@ export const HOST_SCRIPT = `<script>
     var h = document.createElement("h2");
     h.textContent = "Create a Campaign";
     var p = document.createElement("p");
-    p.textContent = "A Campaign holds your group's characters. You get a GM link to run it and a Join link to send to your players. Both are shown once, so save them. You can also use the sheet on its own: nothing is stored online.";
+    p.textContent = "A Campaign holds your group's characters. You get a GM link to run it and a Join link to send to your players.";
     var name = document.createElement("input");
     name.maxLength = 100;
     name.placeholder = "Campaign name";
@@ -1687,7 +1899,7 @@ export const HOST_SCRIPT = `<script>
     create.textContent = "Create Campaign";
     var skip = document.createElement("button");
     skip.type = "button";
-    skip.textContent = "Use the sheet on its own";
+    skip.textContent = "Cancel";
     function close() { d.close(); d.remove(); }
     skip.addEventListener("click", close);
     d.addEventListener("cancel", function () { setTimeout(function () { if (d.parentNode) d.remove(); }, 0); }); // Esc dismisses the form
@@ -1700,26 +1912,25 @@ export const HOST_SCRIPT = `<script>
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json();
       }).then(function (body) {
-        // The links are shown once: Esc must not lose them, so this view cannot be cancelled.
+        // The GM link is shown once: Esc must not lose it, so this view cannot be cancelled.
         d.replaceChildren();
         d.addEventListener("cancel", function (e) { e.preventDefault(); });
         var h2 = document.createElement("h2");
         h2.textContent = "Your Campaign links";
         var w = document.createElement("p");
-        w.textContent = "Both links are shown once. Save them now (bookmark them or send them to yourself). Anyone who has the GM link can run this Campaign, and if you lose it you cannot get it back.";
+        w.textContent = "Your GM link runs the Campaign. Bookmark the dashboard, because its address is your GM link, and keep it to yourself. The Join link is always on the dashboard, ready to send to your players.";
         var go = document.createElement("button");
         go.type = "button";
-        go.textContent = "I have saved both, open the GM dashboard";
+        go.textContent = "Open the GM dashboard";
         go.addEventListener("click", function () {
-          var token = /#gm=([A-Za-z0-9_-]+)$/.exec(body.gmLink)[1];
-          history.replaceState(null, "", location.pathname + location.search + "#gm=" + token);
+          history.replaceState(null, "", location.pathname + location.search + "#gm=" + gmToken);
           location.reload();
         });
         d.append(h2, w);
         linkRow(d, "GM link (keep it secret, it runs the Campaign)", body.gmLink);
         linkRow(d, "Join link (send it to your players)", body.joinLink);
-        var gap = document.createElement("p");
-        d.append(gap, go);
+        var gmToken = /#gm=([A-Za-z0-9_-]+)$/.exec(body.gmLink)[1];
+        d.append(saveBox("Campaign", function () { return { "x-link-token": gmToken }; }), go);
       }, function () {
         msg.textContent = "Could not create the Campaign. Check your connection and try again.";
         create.disabled = false;
@@ -1731,13 +1942,23 @@ export const HOST_SCRIPT = `<script>
     name.focus();
   }
 
-  if (!link) {
-    setStatus("Not connected to a Campaign (click to create one)");
-    status.style.cursor = "pointer";
-    openCreate();
+  if (!link && damagedKind()) linkProblem(damagedKind());
+  else if (!link) {
+    if (readSignIn()) openSignIn(readSignIn());
+    else openStart();
   }
-  else if (link.kind === "edit") { addPartyButton(); addRoller(); loadCharacter(); }
-  else if (link.kind === "join") { addPartyButton(); chooseJoin(); }
-  else { addRoller(); startGm(); }
+  else if (link.kind === "edit") { addRoller(); addMyLinkButton(); retryLoad = loadCharacter; loadCharacter(); }
+  else if (link.kind === "join") openJoin();
+  else if (link.token) { addRoller(); startGm(); }
+  else {
+    // Signed in, not holding a link: if that has run out, the dashboard would only show errors.
+    setStatus("Loading...");
+    api("/api/campaign").then(function (res) {
+      if (res.ok) { addRoller(); startGm(); return; }
+      history.replaceState(null, "", location.pathname + location.search);
+      link = null;
+      openStart("Sign in with the address this Campaign is saved to, then open it from your list.");
+    }, function () { setStatus("No connection. Reload the page to try again.", "failed"); });
+  }
 })();
 </script>`;

@@ -2,7 +2,6 @@
 // throwaway D1 directory), put a small proxy in front of it that injects a probe script into
 // the served page, and run that page in headless Chrome. No Cloudflare login is needed.
 import http from "node:http";
-import { createHash } from "node:crypto";
 import { spawn, execFile, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -16,7 +15,6 @@ const appDir = join(here, "..", "..", "app");
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 export const UP = "http://localhost:8799";
 const PROXY_PORT = 8800;
-export const OWNER_KEY = "e2e-owner-key"; // only this local Worker accepts it
 
 let wrangler = null;
 let proxy = null;
@@ -25,13 +23,15 @@ let probe = "";
 let head = "";
 let beforeHost = "";
 let onResult = null;
+let cookie = ""; // each page load is a new browser profile, so the proxy keeps the sign-in between them
+export const forgetCookie = () => { cookie = ""; };
 
-// Starts wrangler dev and the proxy. Call stop() when done.
-export async function start() {
+// Starts wrangler dev and the proxy. Call stop() when done. vars are extra Worker variables, by name.
+export async function start(vars = {}) {
   state = mkdtempSync(join(tmpdir(), "ts-e2e-"));
   const migrate = spawnSync("npx", ["wrangler", "d1", "migrations", "apply", "terminal-state", "--local", "--persist-to", state], { cwd: appDir, encoding: "utf8" });
   if (migrate.status !== 0) throw new Error("migrations failed: " + migrate.stderr + migrate.stdout);
-  wrangler = spawn("npx", ["wrangler", "dev", "--port", "8799", "--local", "--persist-to", state, "--var", "OWNER_KEY_HASH:" + createHash("sha256").update(OWNER_KEY).digest("hex")], { cwd: appDir, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  wrangler = spawn("npx", ["wrangler", "dev", "--port", "8799", "--local", "--persist-to", state, ...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { cwd: appDir, stdio: ["ignore", "pipe", "pipe"], detached: true });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("wrangler dev did not become ready")), 60000);
     const onData = (d) => { if (/Ready on/.test(String(d))) { clearTimeout(timer); resolve(); } };
@@ -43,7 +43,8 @@ export async function start() {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     if (req.url === "/__result") { res.end(); onResult?.(JSON.parse(Buffer.concat(chunks).toString())); return; }
-    const r = await fetch(UP + req.url, { method: req.method, headers: { "x-link-token": req.headers["x-link-token"] ?? "", "x-owner-key": req.headers["x-owner-key"] ?? "", "content-type": "application/json" }, body: chunks.length ? Buffer.concat(chunks) : undefined });
+    const r = await fetch(UP + req.url, { method: req.method, headers: { "x-link-token": req.headers["x-link-token"] ?? "", "x-campaign": req.headers["x-campaign"] ?? "", cookie, "content-type": "application/json" }, body: chunks.length ? Buffer.concat(chunks) : undefined });
+    if (r.headers.has("set-cookie")) cookie = r.headers.get("set-cookie").split(";")[0];
     let body = Buffer.from(await r.arrayBuffer());
     if (req.url === "/" || req.url === "/solo") {
       let html = body.toString();
@@ -52,6 +53,7 @@ export async function start() {
       html = html.replace(/<\/body>(?![\s\S]*<\/body>)/, () => probe + "</body>");
       body = Buffer.from(html);
     }
+    if (r.status === 204) { res.writeHead(204).end(); return; }
     res.writeHead(r.status, { "content-type": r.headers.get("content-type") ?? "text/plain" });
     res.end(body);
   });
@@ -107,6 +109,27 @@ export async function api(method, path, token, body) {
   const res = await fetch(UP + path, { method, headers: { "x-link-token": token ?? "", "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };
+}
+// A local server that stands in for Resend and keeps the emails. Start the Worker with MAIL_VARS to use it.
+export const MAIL_VARS = { RESEND_API_KEY: "test", RESEND_API_URL: "http://localhost:8801" };
+export async function mailbox() {
+  const mails = [];
+  const server = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    mails.push(JSON.parse(Buffer.concat(chunks).toString()));
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end('{"id":"1"}');
+  });
+  await new Promise((r) => server.listen(8801, r));
+  return { mails, close: () => server.close() };
+}
+// Signs in without the pages, for checks that are not about signing in.
+export async function signIn(email, mails) {
+  await api("POST", "/api/sign-in/email", undefined, { email });
+  const token = /#signin=(\S+)/.exec(mails.at(-1).text)[1];
+  const res = await fetch(UP + "/api/sign-in", { method: "POST", headers: { "x-link-token": token } });
+  cookie = res.headers.get("set-cookie").split(";")[0];
 }
 export const tokenOf = (link) => link.split("#")[1].split("=")[1];
 
