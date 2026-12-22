@@ -34,8 +34,9 @@ label.tick{display:flex;gap:10px;align-items:center;min-height:36px;font-size:12
 fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:12px;font-weight:600;margin-bottom:4px}
 .pick label{display:grid;grid-template-columns:24px 1fr auto auto;gap:8px;align-items:center;min-height:36px;border-bottom:1px solid #ccc;cursor:pointer}
 .pick input{min-height:0;width:18px;height:18px;margin:0;accent-color:var(--ink)}.pick i{font-style:normal;font-size:12px;color:#444;width:36px;text-align:right}
-#tray{border:1px solid var(--ink);margin-top:8px;padding:8px}#box{height:140px;overflow:hidden;position:relative}#box canvas{display:block}
+#tray{border:1px solid var(--ink);margin-top:8px;padding:8px;scroll-margin:64px 0 12px}#box{height:140px;overflow:hidden;position:relative}#box canvas{display:block}
 #said{min-height:24px;font-weight:600}
+#begin ol{margin:0;padding-left:20px}#begin li{margin:8px 0}
 #log{list-style:none;margin:0;padding:0}#log>li{padding:12px 0;border-bottom:1px solid #ccc;overflow-wrap:anywhere}
 .q{font-weight:600}.a{color:var(--deep);font-weight:800}.dice{font-size:12px;color:#444}
 .twist{border-left:4px solid var(--cyan);padding:2px 0 2px 12px;margin:8px 0}.twist b{color:var(--deep)}
@@ -46,6 +47,7 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
 <header><a href="/">Start page</a><b id="name">Terminal State solo</b><button id="copy" type="button" hidden>Copy link</button></header>
 <main>
 <p id="notice" role="status"></p>
+<button id="retry" type="button" hidden>Try again</button>
 <form id="create" hidden>
   <h2>New adventure</h2>
   <label for="new-name">Adventure name</label>
@@ -58,6 +60,14 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
 </form>
 <div id="play" hidden>
   <div>
+    <div id="begin" hidden>
+      <h2>How to begin</h2>
+      <ol>
+        <li>Set the two meters from your sector's page (core p.172 to 215), or leave them at 0 for a quiet start. Surveillance is how closely the system watches you. Survival is how close you are to collapse. The higher they are, the more often a question brings a twist.</li>
+        <li>Decide where you are, who is with you and what you want.</li>
+        <li>Ask PROXIE: "Does the scene start the way I expect?"</li>
+      </ol>
+    </div>
     <h2>Game meters</h2>
     <div class="meters">
       <div class="meter"><span id="l-surveillance">Surveillance</span><div><button type="button" data-m="surveillance" data-by="-1" aria-label="Lower surveillance">-</button><output id="surveillance" aria-labelledby="l-surveillance">0</output><button type="button" data-m="surveillance" data-by="1" aria-label="Raise surveillance">+</button></div><small id="surveillance-is"></small></div>
@@ -115,7 +125,9 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
     }, function () { throw new Error("No connection. Try again."); });
   }
   /* account script */
-  function notice(text) { $("notice").textContent = text; $("notice").hidden = !text; }
+  function notice(text, canRetry) { $("notice").textContent = text; $("notice").hidden = !text; $("retry").hidden = !canRetry; }
+  // On a phone the tray sits below the form, so the answer would land off screen.
+  function seeTray() { $("tray").scrollIntoView({ block: "nearest" }); }
   function judged() { var c = document.querySelector("[name=confidence]:checked"); return CONFIDENCE.filter(function (x) { return x[0] === c.value; })[0]; }
   // The confidence rolled: one lower for a stranger while surveillance is 4 or more. The Worker applies the same rule.
   function rolled() {
@@ -210,7 +222,7 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
     $("choice").hidden = !query;
     if (query) { $("tray").hidden = false; $("choice").replaceChildren(choices(query)); }
   }
-  function show() { showMeters(); showLog(); showOpen(); lock(); }
+  function show() { $("begin").hidden = state.events.length > 0; showMeters(); showLog(); showOpen(); lock(); }
 
   // ---- Dice ----
   var trayReady = null;
@@ -242,7 +254,7 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
   function load() { return api("GET", "/api/solo").then(function (data) { state = data; $("name").textContent = data.name; document.title = data.name; }); }
   function run(promise) {
     busy = true; lock(); $("again").hidden = true;
-    $("tray").hidden = false; $("choice").hidden = true; $("said").textContent = "Rolling";
+    $("tray").hidden = false; $("choice").hidden = true; $("said").textContent = "Rolling"; seeTray();
     return promise.then(function (out) {
       var dice = diceOf(out.event);
       return (dice.length ? throwDice(dice, out.event.data.answer === "no-and") : Promise.resolve()).then(function () {
@@ -256,7 +268,7 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
       if (e.repeated) return askAgain(e);
       $("again").replaceChildren(e.message); $("again").hidden = false;
       return e.status === 409 ? load().catch(function () {}) : null;
-    }).then(function (done) { busy = false; show(); return done === true; });
+    }).then(function (done) { busy = false; show(); seeTray(); return done === true; });
   }
   var retry = null;
   function askAgain(e) {
@@ -348,8 +360,9 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
       $("play").hidden = false;
       $("copy").hidden = signedIn;
       show(); showTyped();
-    }, function (e) { notice(e.status !== 401 ? e.message : signedIn ? "Sign in on the start page with the address this adventure is saved to, then open it from your list." : "This adventure link does not work. Check that you copied all of it."); });
+    }, function (e) { notice(e.status !== 401 ? e.message : signedIn ? "Sign in on the start page with the address this adventure is saved to, then open it from your list." : "This adventure link does not work. Check that you copied all of it.", e.status !== 401); });
   }
+  $("retry").addEventListener("click", start);
   $("create").addEventListener("submit", function (e) {
     e.preventDefault();
     var key = location.hash.indexOf("#owner=") === 0 ? location.hash.replace("#owner=", "") : $("key").value.trim();

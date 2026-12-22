@@ -25,6 +25,11 @@ id('new-name').value='<b>Hollows</b>';document.querySelector('#create button').c
 o.hash=location.hash;o.name=id('name').textContent;o.note=id('notice').textContent;o.play=!id('play').hidden;`, page);
   check("the owner link creates an adventure and opens it", /^#adventure=/.test(made.hash) && made.name === "<b>Hollows</b>" && /Bookmark/.test(made.note) && made.play, made);
 
+  const failed = await dump(made.hash, PRE + `o.text=id('notice').textContent;o.button=!id('retry').hidden;id('retry').click();await w(1000);o.play=!id('play').hidden;o.gone=id('retry').hidden;o.begin=!id('begin').hidden;`,
+    { ...page, head: `const real=fetch;let first=true;window.fetch=(...a)=>{if(first){first=false;return Promise.reject(new Error("offline"))}return real(...a)};` });
+  check("a failed load can be tried again", /No connection/.test(failed.text) && failed.button && failed.play && failed.gone, failed);
+  check("a new adventure says how to begin", failed.begin, failed);
+
   const asked = await dump(made.hash, PRE + `
 await meter('surveillance',1,3);o.meters=newest();o.means=id('surveillance-is').textContent;
 await ask('Is the line on schedule?','likely',3);
@@ -57,6 +62,14 @@ id('log').querySelector('button').click();await w(50);await settled();o.second=n
   check("at surveillance 4 a stranger question is one die lower", more.strangerShown && /D8 = \d/.test(more.stranger) && /one die lower/.test(more.stranger), more);
   check("an open question points to keywords", more.hint, more);
   check("a keyword search gives two words, and one more search only", /\?.+ \/ .+D66 = /.test(more.words) && /Second and last/.test(more.second) && more.buttons === 0, more);
+
+  const phone = await dump(made.hash, PRE + `
+const seen=()=>{const r=id('tray').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight};
+o.begin=!id('begin').hidden;
+await ask('Is the stairwell clear?','even',9);o.yes=seen();scrollTo(0,0);o.before=seen();
+await ask('Is the roof clear?','even',5);o.no=seen()&&!id('choice').hidden;await act('accept');o.top=id('tray').getBoundingClientRect().top;o.high=innerHeight;`, { ...page, size: "390,844" });
+  check("on a phone the answer and its choices scroll into view", !phone.before && phone.yes && phone.no, phone);
+  check("the opening steps go once there is something in the log", !phone.begin, phone);
 
   const threeD = await dump(made.hash, PRE + `
 await ask('Is it dry?','likely',11);await w(200);o.said=id('said').textContent;o.box=!id('box').hidden&&!!id('box').querySelector('canvas');`, { ...page, webgl: true });
