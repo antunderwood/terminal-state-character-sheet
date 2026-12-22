@@ -43,7 +43,7 @@ What the bare address shows: sign-in, what is saved to the signed-in email, and 
 _Avoid_: Home, dashboard (that is the GM's)
 
 **Join link**:
-The campaign link that lets a Player create their own character and receive its Edit link.
+The campaign link that lets a Player create their own character and receive its Edit link. The GM dashboard always shows it.
 
 **Edit mode**:
 The app's sheet mode in which every field is editable, as the standalone sheet always is. A new character and the builder open in it. The mode is shown and switched by an Edit | Play toggle that the app adds, never printed and absent from the standalone sheet. Saved character data does not record it. It has no roll controls.

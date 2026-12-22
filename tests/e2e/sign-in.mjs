@@ -52,7 +52,7 @@ o.box=$1('#ts-save').textContent;o.gm=[...$1('#ts-host-dialog').querySelectorAll
 await w(500);const add=btn('Add character','#ts-gm');add.click();await w(1000);
 btn('I have copied it','#ts-host-dialog').click();await w(800);btn('Open','#ts-gm').click();await w(1000);o.badge=$1('#ts-host-status').textContent;
 $1('#ts-gm-back').click();await w(800);
-btn('New GM link','#ts-gm').click();await w(800);o.link=$1('#ts-host-dialog input').value;btn('I have saved it','#ts-host-dialog').click();
+btn('Replace GM link','#ts-gm').click();await w(800);o.link=$1('#ts-host-dialog input').value;btn('I have saved it','#ts-host-dialog').click();
 o.hash=location.hash;o.home=$1('#ts-gm-home').getAttribute('href');`);
   check("it opens as the GM dashboard, characters and all", dash.badge === "Saved" && dash.home === "/", dash);
   const now = dash.link && (await api("GET", "/api/campaign", tokenOf(dash.link)));
