@@ -4,6 +4,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
+  // The dice library and tray script; every other path goes to the Worker.
+  "assets": { "directory": "./public" },
   "routes": [{ "pattern": "terminal-state.flying-ant.uk", "custom_domain": true }],
   "d1_databases": [
     // Created with `wrangler d1 create terminal-state` (region WEUR). The id is not a secret.
