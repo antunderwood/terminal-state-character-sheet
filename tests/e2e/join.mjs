@@ -75,7 +75,7 @@ document.querySelector('[data-k="hpt0"]').click();await w(2000);o.status=id('ts-
 
   // 6. On a phone nothing is wider than the screen, so dialogs and buttons are on it, and the builder's buttons are clear of the bar.
   const phone = await dump("", PRE + `
-const f=document.createElement('iframe');f.style.cssText='width:390px;height:800px';f.src='/#join=${c.join}';document.body.appendChild(f);
+const f=document.createElement('iframe');f.style.cssText='position:fixed;top:0;left:0;z-index:99;border:0;width:390px;height:600px';f.src='/#join=${c.join}';document.body.appendChild(f);
 for(let i=0;i<200&&!f.contentDocument.getElementById('ts-join-build');i++)await w(100);
 const d=f.contentDocument,box=e=>e.getBoundingClientRect();
 o.width=d.documentElement.scrollWidth;
