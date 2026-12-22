@@ -9,6 +9,8 @@
     // Created with `wrangler d1 create terminal-state` (region WEUR). The id is not a secret.
     { "binding": "DB", "database_name": "terminal-state", "database_id": "9acd3239-c084-4dec-96a1-21fc6a0c8df2", "migrations_dir": "migrations" }
   ],
+  // Sender of recovery emails; its domain must be verified in Resend. The key is the secret RESEND_API_KEY.
+  "vars": { "EMAIL_FROM": "Terminal State <links@terminal-state-mail.flying-ant.uk>" },
   "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": true },
   "env": {
@@ -16,6 +18,7 @@
     "staging": {
       "name": "terminal-state-staging",
       "routes": [{ "pattern": "terminal-state-staging.flying-ant.uk", "custom_domain": true }],
+      "vars": { "EMAIL_FROM": "Terminal State <links@terminal-state-mail.flying-ant.uk>" },
       "d1_databases": [
         { "binding": "DB", "database_name": "terminal-state-staging", "database_id": "3ebd0fde-e27b-486e-8d09-1d3bae0c5717", "migrations_dir": "migrations" }
       ]

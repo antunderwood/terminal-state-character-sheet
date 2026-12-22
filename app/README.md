@@ -71,6 +71,13 @@ JSON over HTTP. Tokens are sent in the `x-link-token` header, never in the URL.
 | `POST /api/reissue/gm` with a GM token | 200 `{gmLink}`; the new GM link, returned this once. The old GM token stops working immediately (the stored hash is replaced in one UPDATE, never both) |
 | `POST /api/reissue/join` with a GM token | 200 `{joinLink}`; same, for the Campaign's Join link. Existing characters are unaffected |
 | `POST /api/roster/characters/<id>/reissue` with a GM token | 200 `{editLink}`; same, for that one character's Edit link. No other character or link changes. An id in another Campaign (or unknown) gets 404 |
+| `GET /api/recovery/email` with a GM token | 200 `{available, email, pending}`: the Campaign's recovery email and one still waiting for confirmation, masked (`a***@example.com`) or null. `available` is false when no Resend key is set |
+| `PUT /api/recovery/email` with a GM token, body `{"email": "..."}` | 200 as above, and a confirmation email is sent. The address counts once confirmed; until then a confirmed one stays. 400 for a bad address, 429 over the limits, 502 if the email could not be sent, 503 without a Resend key |
+| `DELETE /api/recovery/email` with a GM token | 204; the address and any waiting confirmation are deleted |
+| `POST /api/recovery/confirm` with an emailed confirm token | 200 `{email}` (masked). Works once, within 24 hours; otherwise 401 |
+| `POST /api/recovery/request` body `{"email": "..."}`, no token | 202 `{ok: true}` whether or not the address is known; a known one is emailed a sign-in link, within the limits. 400 for a bad address, 503 without a Resend key |
+| `POST /api/recovery/sign-in` with an emailed sign-in token | 200 `{session, campaigns: [{id, name, createdAt}]}`, the Campaigns with that confirmed address. Works once, within 15 minutes; otherwise 401. `session` is a token for the next request, good for 15 minutes |
+| `POST /api/recovery/campaigns/<id>/gm-link` with a session token | 200 `{gmLink}`; replaces that Campaign's GM link as `POST /api/reissue/gm` does. 404 for a Campaign without that address |
 | the two GM character endpoints for an id in another Campaign (or unknown) | 404 |
 | `DELETE` on any other path | 404, whatever the token |
 | any of the above with a missing or unknown token | 401 |
@@ -85,6 +92,8 @@ Migration `0006_trash.sql` adds `deleted_at` to `character` and `scenario` (NULL
 
 Sheet shape check (imports and saves): every value is a string, boolean or number, except `_ov` (a list of strings), `_b` (a plain object) and `_sketch` (a string); a present `_v` is a positive integer. Anything else is 400 and nothing is created or saved. Numbers are accepted (the Roster shows them as text); the sheet itself treats a value it does not recognise in a choice field as blank.
 
+Migration `0009_recovery.sql` adds `recovery_email` (one confirmed address per Campaign), `recovery_token` (hashed, expiring) and `recovery_send` (what was sent, for the limits). The daily cron purges expired tokens and send records older than a day. See ADR 0004.
+
 A Character record (migration `0002_character.sql`) keeps the sheet JSON as TEXT, its schema version (the sheet's `_v`), `rev`, and created and updated times. `rev` is the revision: saves state which one they are based on and a stale save is rejected (see the API table).
 
 Migration `0003_roster_columns.sql` adds summary columns (name, concept, profession, humanity type, social status, health, resolve, firewall, rep, cred) that the Worker recomputes from the sheet on every save (`src/roster.ts`), in the same statement as the save, so the Roster never parses sheet JSON. Health, Resolve and Firewall are the maximum minus the ticked damage boxes within the maximum. There is no backfill (nothing was deployed before the columns existed): a character saved before them, only possible in a dev database, shows blank summary values until its next save.
@@ -92,6 +101,7 @@ Migration `0003_roster_columns.sql` adds summary columns (name, concept, profess
 In the browser the host script exposes `window.TSHost` (`link`, `api(path, init)`, `setStatus(text)`) next to the sheet's `window.TSSheet`, and drives the links:
 
 - No link in the address: opens a Create a Campaign dialog (Campaign name, then Create Campaign). It shows the GM link and the Join link once, with Copy buttons and a warning, and "I have saved both, open the GM dashboard" switches to the GM link. "Use the sheet on its own" (or Esc) dismisses it and leaves the plain sheet, and the not-connected badge bottom right reopens it. Nothing is stored online until a Campaign is created.
+- Lost GM link: the Create a Campaign dialog has "Lost your GM link?", which asks for the recovery email. The email's `#recover=<token>` link lists the Campaigns with that address, each with a New GM link button. A recovery email is added beside the links of a new Campaign or at the bottom of the GM dashboard, and confirmed at `#confirm=<token>`. These pages leave the sheet saved in this browser alone.
 - `#join=<token>`: first offers Build a new character or Import a sheet file (the file goes up in the same request as the join), creates it, shows the Edit link once (with a warning and a copy button), switches the address bar to `#edit=<token>`, then starts the character builder. An imported character skips the builder.
 - `#edit=<token>`: loads the character into the sheet and autosaves about 800 ms after each change. The badge bottom right shows Saved, Saving or Save failed (click it to retry). A character that fails to load is never overwritten: the badge then reads "click to retry" and clicking it loads again, it never saves a sheet that was not loaded for that character.
 - `#gm=<token>`: shows the GM dashboard over the sheet: the Roster (name, Concept / Profession, Humanity type, Social status, current Health, Resolve and Firewall, Rep, Cred, last saved), an Add character button (shows the new Edit link once) and an Open button per character. An opened character is edited and autosaved like an Edit link character, through the GM endpoint, with the same badge and conflict banner. Back to Roster clears the sheet, so nothing of an opened character stays on it or autosaves. "Back to Roster" appears top right and waits for pending saves, then reloads the Roster. An Import character button next to Add character creates a character from a sheet file (the new Edit link is shown once), and each Roster row has an Export button that downloads that character's sheet.
@@ -112,6 +122,8 @@ Export: the sheet's own Save to file button works unchanged in the app (it downl
 `node tests/e2e/rolls.mjs` checks the dice roller: no Roll buttons, Play-mode click and keyboard roll targets on the 4 attributes and 12 skills (not Drive), no panel in Edit, the panel's dice (attribute stepped down for a Condition), a roll, a push with its outcome as text, the Roll log as text, adding helpers (a fourth is refused), a passive roll, the GM's free roll, no roller on a Join link, and the GM dashboard's Clear roll log button.
 
 `node tests/e2e/party.mjs` checks the GM party view toggle and the Player party panel (Edit link, Join dialog, off message, names shown as text).
+
+`node tests/e2e/recovery.mjs` checks adding and confirming a recovery email, recovering a GM link, a used link, and a site without email set up. A local server stands in for Resend.
 
 `node tests/e2e/create-campaign.mjs` checks the Create a Campaign dialog shown at the bare address: it opens, makes a Campaign, shows the GM and Join links once, can be dismissed to use the sheet on its own, and is skipped when the address carries a link.
 
@@ -147,6 +159,19 @@ There is one staging site, so it shows whichever pull request ran last, and its 
 ```sh
 gh secret set CLOUDFLARE_API_TOKEN
 gh secret set CLOUDFLARE_ACCOUNT_ID --body "<your account id>"
+```
+
+### Recovery emails
+
+GM link recovery sends through [Resend](https://resend.com). Until this is done the app works as before and says email is not set up.
+
+1. In Resend, add the domain `terminal-state-mail.flying-ant.uk` and create the DNS records it shows in Cloudflare. Leave click and open tracking off: click tracking would send the one-time links through Resend's servers. To use another domain, change `EMAIL_FROM` in `wrangler.jsonc` (it is there twice, for production and staging).
+2. Create a Resend API key with sending access only, limited to that domain.
+3. Store it as a secret, from `app/`. Deploys keep it.
+
+```sh
+npx wrangler secret put RESEND_API_KEY --env staging
+npx wrangler secret put RESEND_API_KEY --env=""
 ```
 
 A manual release still works, apply new migrations first, then deploy:

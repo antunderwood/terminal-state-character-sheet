@@ -14,6 +14,8 @@
 //   any character of the Campaign into the sheet, saved through the same
 //   autosave to the GM endpoint. See the "GM dashboard" section at the end.
 //
+// #confirm=<token> and #recover=<token>: from a recovery email, see recovery-script.ts.
+//
 // Edit and GM links also get a Roll log button; in Play mode each attribute and skill is a roll target
 //   (see "Dice roller"); the Worker rolls and the roller never changes the sheet.
 //
@@ -22,6 +24,7 @@
 //
 // This is thin page code: the Worker tests cover the API; tests/e2e drives this script in a real browser.
 // Written with plain string concatenation because it lives in a template literal.
+import { RECOVERY_SCRIPT } from "./recovery-script";
 import { DIE_SIZES, MAX_HELPERS, MAX_STEPS } from "./roll";
 
 export const HOST_SCRIPT = `<script>
@@ -33,11 +36,13 @@ export const HOST_SCRIPT = `<script>
     return m ? { kind: m[1], token: m[2] } : null;
   }
   link = readLink();
+${RECOVERY_SCRIPT}
+  var recovery = readRecovery();
   // Pasting a link into a tab already on this page only changes the fragment, so the page does not
   // reload and this script would keep the old link: reload when the link in the address changes.
   window.addEventListener("hashchange", function () {
     var next = readLink();
-    if ((next && next.token) !== (link && link.token)) location.reload();
+    if ((next && next.token) !== (link && link.token) || readRecovery()) location.reload();
   });
 
   var status = document.createElement("button");
@@ -895,6 +900,7 @@ export const HOST_SCRIPT = `<script>
       "#ts-snap-banner{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;gap:12px;align-items:center;background:#BA335C;color:#fff;font:14px sans-serif;padding:8px 16px}#ts-snap-banner span{flex:1}body.ts-viewing{padding-top:56px}" +
       "#ts-gm-trash{margin-top:24px}#ts-gm-trash h2{font-size:18px;margin:0 0 8px}#ts-gm-trash ul{list-style:none;padding:0;margin:0 0 12px}" +
       "#ts-gm-trash li{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #CDCBD8;background:#fff}#ts-gm-trash li span{flex:1}" +
+      "#ts-recovery{margin-top:24px}#ts-recovery h2{font-size:18px;margin:0 0 8px}" +
       "#ts-gm-back{position:fixed;top:8px;right:8px;z-index:30;display:none}@media print{#ts-gm,#ts-gm-back,#ts-snap-banner{display:none!important}}");
     document.head.appendChild(gmStyle);
 
@@ -937,7 +943,7 @@ export const HOST_SCRIPT = `<script>
     var tableHost = el("div");
     var scenariosHost = el("section", null, { id: "ts-gm-scenarios" });
     var trashHost = el("section", null, { id: "ts-gm-trash" });
-    page.append(heading, tools, message, tableHost, scenariosHost, trashHost);
+    page.append(heading, tools, message, tableHost, scenariosHost, trashHost, recoveryEmailBox(function () { return link.token; }));
     var back = el("button", "Back to Roster", { type: "button", id: "ts-gm-back" });
     document.body.append(page, back);
 
@@ -1467,26 +1473,27 @@ export const HOST_SCRIPT = `<script>
         var h2 = document.createElement("h2");
         h2.textContent = "Your Campaign links";
         var w = document.createElement("p");
-        w.textContent = "Both links are shown once. Save them now (bookmark them or send them to yourself). Anyone who has the GM link can run this Campaign, and if you lose it you cannot get it back.";
+        w.textContent = "Both links are shown once. Save them now (bookmark them or send them to yourself). Anyone who has the GM link can run this Campaign, and if you lose it you can only get a new one through a recovery email.";
         var go = document.createElement("button");
         go.type = "button";
         go.textContent = "I have saved both, open the GM dashboard";
         go.addEventListener("click", function () {
-          var token = /#gm=([A-Za-z0-9_-]+)$/.exec(body.gmLink)[1];
-          history.replaceState(null, "", location.pathname + location.search + "#gm=" + token);
+          history.replaceState(null, "", location.pathname + location.search + "#gm=" + gmToken);
           location.reload();
         });
         d.append(h2, w);
         linkRow(d, "GM link (keep it secret, it runs the Campaign)", body.gmLink);
         linkRow(d, "Join link (send it to your players)", body.joinLink);
-        var gap = document.createElement("p");
-        d.append(gap, go);
+        var gmToken = /#gm=([A-Za-z0-9_-]+)$/.exec(body.gmLink)[1];
+        d.append(recoveryEmailBox(function () { return gmToken; }), go);
       }, function () {
         msg.textContent = "Could not create the Campaign. Check your connection and try again.";
         create.disabled = false;
       });
     });
-    d.append(h, p, name, msg, create, skip);
+    var lost = el("button", "Lost your GM link?", { type: "button" });
+    lost.addEventListener("click", function () { close(); openLostLink(); });
+    d.append(h, p, name, msg, create, skip, lost);
     document.body.appendChild(d);
     d.showModal();
     name.focus();
@@ -1495,7 +1502,9 @@ export const HOST_SCRIPT = `<script>
   if (!link) {
     setStatus("Not connected to a Campaign (click to create one)");
     status.style.cursor = "pointer";
-    openCreate();
+    if (!recovery) openCreate();
+    else if (recovery.kind === "confirm") openConfirm(recovery.token);
+    else openRecover(recovery.token);
   }
   else if (link.kind === "edit") { addPartyButton(); addRoller(); loadCharacter(); }
   else if (link.kind === "join") { addPartyButton(); chooseJoin(); }
