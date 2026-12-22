@@ -100,6 +100,14 @@ type('Half a ');await meter('survival',-1,1);type('sentence');await w(50);o.text
 id('log').lastElementChild.click();type('Next');await w(1500);o.notes=(await server('GET','')).notes.slice(-2).map(words);`, page);
   check("a meter move does not interrupt a sentence, and the story goes on after it", typing.text === "Half a sentence" && typing.last === "Go on writing" && /Half a sentence/.test(typing.notes[0]) && /Next/.test(typing.notes[1]), typing);
 
+  // The narrowest phones: the toolbar and each meter stay on one row, and nothing is wider than the screen.
+  const narrow = await dump(made.hash, PRE + `
+const f=document.createElement('iframe');f.style.cssText='position:fixed;top:0;left:0;z-index:99;border:0;width:320px;height:600px';f.src=location.href;document.body.appendChild(f);
+const d=()=>f.contentDocument;for(let i=0;i<200&&!d().querySelector('#steps li');i++)await w(50);await w(300);
+const rows=s=>new Set([...d().querySelectorAll(s)].map(b=>Math.round(b.getBoundingClientRect().top))).size;
+o.tools=rows('#tools button');o.meter=rows('[data-m=survival]');o.width=d().documentElement.scrollWidth;`, page);
+  check("the journal fits a narrow phone, its toolbar and meters on one row each", narrow.tools === 1 && narrow.meter === 1 && narrow.width <= 320, narrow);
+
   // The crew: two saved sheets, one opened and rolled from the journal, and an armed system that spends.
   // Chrome's virtual clock does not wait for a file to be read, only for the network, so add() waits on requests.
   const crew = await dump(made.hash, PRE + `

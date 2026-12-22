@@ -94,10 +94,10 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     "#ts-host-dialog,#ts-party-dialog,#ts-roll-log{box-sizing:border-box;max-width:min(34rem,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;font:14px/1.5 Orbitron,sans-serif;color:#111;border:2px solid #111;padding:16px}" +
     "#ts-host-dialog input{width:100%;box-sizing:border-box;min-height:40px;padding:4px 8px;border:1px solid #111;font:13px monospace;margin:4px 0 8px}#ts-host-dialog h2,#ts-party-dialog h2,#ts-roll-log h2{margin-top:0;white-space:normal}" +
     "#ts-host-dialog button,#ts-party-dialog button,#ts-roll-log button,#ts-host-conflict button,#ts-host-problem button{min-height:40px;margin:0 8px 8px 0;padding:4px 14px;border:1px solid #111;border-radius:0;background:#fff;color:#111;font:600 13px Orbitron,sans-serif;cursor:pointer}" +
-    "#ts-host-dialog button.ts-main{background:#111;color:#fff}#ts-host-dialog button:disabled{opacity:.4}" +
+    "#ts-host-dialog button.ts-main{background:#111;color:#fff}#ts-host-dialog #ts-save{margin-top:20px}#ts-roll-log-body{margin-bottom:12px}#ts-host-dialog :focus-visible,#ts-party-dialog :focus-visible,#ts-roll-log :focus-visible{outline:3px solid #00aeef;outline-offset:1px}#ts-host-dialog button:disabled{opacity:.4}" +
     "html.ts-starting #ts-bar{display:none}@media(max-width:760px){#ts-bar{background:#e8e8e8;border-top:1px solid #111}" +
     // One set of buttons that fills each row from edge to edge, however many there are.
-    "#ts-bar>div{display:contents}#ts-bar button{flex:1 1 auto;padding:4px 8px;white-space:nowrap}#ts-mode{flex:1 1 auto}#ts-bar #ts-host-status{min-width:72px}}@media (pointer:coarse){#ts-bar button{min-height:40px}#ts-host-dialog input{font-size:16px}}";
+    "#ts-bar>div{display:contents}#ts-bar button{flex:1 1 auto;padding:4px 8px;white-space:nowrap}#ts-mode{flex:1 1 auto}#ts-bar #ts-host-status{min-width:72px}}@media(max-width:359px){#ts-bar{gap:4px;padding:6px 4px}#ts-bar button{padding:4px;font-size:11px}#ts-bar #ts-host-status{min-width:58px}}@media (pointer:coarse){#ts-bar button{min-height:40px}#ts-host-dialog input{font-size:16px}}";
   document.head.appendChild(noPrint);
   barRight.appendChild(status);
   document.body.appendChild(bar);
@@ -1299,11 +1299,11 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       "#ts-gm-invite{border:2px solid #111;padding:12px 16px;margin-top:16px}#ts-gm-invite h2{margin-top:0}" +
       "#ts-gm table{border-collapse:collapse;width:100%}#ts-gm th,#ts-gm td{border-bottom:1px solid #ccc;padding:8px;text-align:left}#ts-gm th{font-size:11px}#ts-gm td.num,#ts-gm th.num{text-align:right}#ts-gm td:last-child{white-space:nowrap;text-align:right}" +
       "#ts-gm ul{list-style:none;padding:0;margin:0 0 12px}#ts-gm li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #ccc}#ts-gm li span{flex:1 1 12rem}" +
-      "#ts-gm form{max-width:40rem}#ts-gm form label{display:block;margin:6px 0}#ts-gm fieldset{margin:8px 0;border:1px solid #ccc}#ts-gm fieldset label{display:inline-block;margin-right:12px}" +
+      "#ts-gm form{max-width:40rem}#ts-gm form button{margin:8px 8px 0 0}#ts-gm form label{display:block;margin:6px 0}#ts-gm fieldset{margin:8px 0;border:1px solid #ccc}#ts-gm fieldset label{display:inline-block;margin-right:12px}" +
       // On a phone each character is a card: the labels come from the cells, as the heading row is hidden.
-      "@media(max-width:760px){#ts-gm-page{padding-left:14px;padding-right:14px}#ts-gm button{min-height:40px}#ts-gm tr:first-child{display:none}#ts-gm tr{display:flex;flex-wrap:wrap;gap:0 16px;padding:10px 0;border-bottom:1px solid #111}" +
+      "@media(max-width:760px){#ts-gm-page{padding-left:14px;padding-right:14px}#ts-gm li span{flex-basis:100%}#ts-gm button{min-height:40px}#ts-gm tr:first-child{display:none}#ts-gm tr{display:flex;flex-wrap:wrap;gap:0 16px;padding:10px 0;border-bottom:1px solid #111}" +
       "#ts-gm td,#ts-gm td.num,#ts-gm td:last-child{border:0;padding:2px 0;text-align:left;white-space:normal}#ts-gm td:empty{display:none}#ts-gm td:first-child,#ts-gm td:last-child{flex-basis:100%;font-weight:600}#ts-gm td:last-child button{margin-top:6px}#ts-gm td[data-label]:not(:first-child)::before{content:attr(data-label) ' ';color:#555;font-size:11px}}" +
-      "#ts-snap-banner{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;gap:12px;align-items:center;background:#a00;color:#fff;font:13px Orbitron,sans-serif;padding:8px 16px}#ts-snap-banner span{flex:1}body.ts-viewing{padding-top:56px}" +
+      "#ts-snap-banner{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;gap:12px;align-items:center;background:#a00;color:#fff;font:13px Orbitron,sans-serif;padding:8px 16px}#ts-snap-banner span{flex:1}body.ts-viewing{padding-top:var(--ts-snap,56px)}body.ts-viewing .bar{position:static}@media(max-width:760px){#ts-snap-banner{flex-wrap:wrap;gap:8px;padding:8px 14px;font-size:12px}#ts-snap-banner span{flex-basis:100%}}" +
       "#ts-gm-back{position:fixed;top:4px;left:8px;z-index:30;display:none}@media(max-width:760px){body.ts-gm-open .bar{padding-top:48px}}@media print{#ts-gm,#ts-gm-back,#ts-snap-banner{display:none!important}}");
     document.head.appendChild(gmStyle);
 
@@ -1671,6 +1671,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         banner.appendChild(done);
         document.body.classList.add("ts-viewing");
         document.body.appendChild(banner);
+        document.body.style.setProperty("--ts-snap", banner.offsetHeight + "px"); // the sheet starts below it, however it wraps
         setStatus("Viewing a Snapshot (read-only)");
         viewing = true;
         done.addEventListener("click", function () {

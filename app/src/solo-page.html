@@ -90,10 +90,10 @@ dialog>div{display:flex;flex-direction:column;gap:12px}#box{height:190px;overflo
 @media(hover:none){.written>button,.gap button{opacity:1}.written{padding-right:64px}.gap{height:32px;margin:-10px 0}.gap button{border:0;color:#555;background:none}}
 @media(max-width:1180px){#play{grid-template-columns:minmax(0,1fr) minmax(300px,340px)}#left{grid-column:1/-1;position:static;max-height:none;display:grid;grid-template-columns:1fr 1fr;align-items:start}#crew{margin:0;border-top:6px solid var(--ink);padding-top:20px}}
 @media(max-width:800px){:root{--bar:52px}
-header{gap:4px 8px;padding:4px 8px 8px;position:static}header>span{flex:1 0 70%}.views{flex:1}.views button{flex:1;padding:0 7px}header button,header button.main{padding:0 9px;font-size:11px}
-html{scroll-padding-top:60px}#tools{top:0;flex-wrap:wrap}#tools button{flex:1 0 auto;padding:0 6px;min-height:42px}#saved{flex:1 0 100%;padding:2px 8px;border-top:1px solid #ccc}
+header{gap:4px 8px;padding:4px 8px 8px;position:static}header>span{flex:1 0 60%;white-space:normal;overflow-wrap:anywhere;font-size:0;letter-spacing:0}.views{flex:1 0 100%}#copy,#download{flex:1}.views button{flex:1;padding:0 7px}header button,header button.main{padding:0 9px;font-size:11px}
+html{scroll-padding-top:60px}#tools{top:0;flex-wrap:wrap}#tools button{flex:1 0 auto;padding:0 3px;min-width:32px;min-height:42px;font-size:12px}#tools button:nth-last-child(2){border-right:0}#saved{flex:1 0 100%;padding:2px 8px;border-top:1px solid #ccc}
 main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:stretch;gap:8px}.side{position:static;max-height:none;overflow:visible;gap:8px}#left{display:contents}#pressure{order:0}#story{order:1;padding:16px}#crew{order:2}#right{order:3}#left>:not(#pressure):not(#crew){order:4}
-.panel{padding:16px}h1{font-size:22px}#steps li{font-size:11px}.meters{display:grid;grid-template-columns:1fr 1fr;gap:16px}.meter>div{flex-wrap:wrap}.meter strong{flex:1 0 100%}.meter output{flex:1}
+.panel{padding:16px}h1{font-size:22px}#steps{gap:2px}#steps li{font-size:11px;padding:8px 0;word-spacing:100vw}.items+.add input{font-size:14px}.meters{display:grid;grid-template-columns:1fr 1fr;gap:16px}.meter>div{flex-wrap:wrap;gap:4px}.meter button{min-width:42px}.meter strong{flex:1 0 100%}.meter output{flex:1}
 #phone{display:block;position:fixed;inset:auto 0 0 0;z-index:6;background:#fff;border-top:2px solid var(--ink);padding:8px}#phone button{width:100%;min-height:52px}
 #asking{display:none}.sheet #asking{display:flex;position:fixed;inset:auto 0 0 0;z-index:7;max-height:92dvh;overflow-y:auto;box-shadow:0 0 0 100vh rgba(17,17,17,.55)}.sheet #sheet-close{display:block}.sheet{overflow:hidden}#edge-meter{grid-column:1/-1}}
 @media print{header,.side,#tools,#steps,#next,#check-now,#spend-now,#phone,.gap,#notice,.written>button{display:none!important}#play{display:block}}
@@ -168,7 +168,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
         <button type="button" id="sheet-close">Back to the story</button>
       </form>
     </section>
-    <section class="panel" aria-label="Threads and Cast"><h2>Threads</h2><ul class="items" id="thread"></ul><form class="add" data-list="thread"><input type="text" maxlength="300" required aria-label="An open question or a debt" placeholder="An open question or a debt"><button>Add</button></form><h2>Cast</h2><ul class="items" id="cast"></ul><form class="add" data-list="cast"><input type="text" maxlength="300" required aria-label="A name, and where they stand" placeholder="A name, and where they stand"><button>Add</button></form></section>
+    <section class="panel" aria-label="Threads and Cast"><h2>Threads</h2><ul class="items" id="thread"></ul><form class="add" data-list="thread"><input type="text" maxlength="300" required aria-label="An open question or a debt" placeholder="A question or a debt"><button>Add</button></form><h2>Cast</h2><ul class="items" id="cast"></ul><form class="add" data-list="cast"><input type="text" maxlength="300" required aria-label="A name, and where they stand" placeholder="Name and standing"><button>Add</button></form></section>
   </div>
 </div>
 <section id="preview" class="panel" aria-label="Markdown preview" hidden><pre id="markdown" tabindex="0"></pre></section>
