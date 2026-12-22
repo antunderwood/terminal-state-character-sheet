@@ -2,6 +2,7 @@
 // throwaway D1 directory), put a small proxy in front of it that injects a probe script into
 // the served page, and run that page in headless Chrome. No Cloudflare login is needed.
 import http from "node:http";
+import { createHash } from "node:crypto";
 import { spawn, execFile, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -15,6 +16,7 @@ const appDir = join(here, "..", "..", "app");
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 export const UP = "http://localhost:8799";
 const PROXY_PORT = 8800;
+export const OWNER_KEY = "e2e-owner-key"; // only this local Worker accepts it
 
 let wrangler = null;
 let proxy = null;
@@ -29,7 +31,7 @@ export async function start() {
   state = mkdtempSync(join(tmpdir(), "ts-e2e-"));
   const migrate = spawnSync("npx", ["wrangler", "d1", "migrations", "apply", "terminal-state", "--local", "--persist-to", state], { cwd: appDir, encoding: "utf8" });
   if (migrate.status !== 0) throw new Error("migrations failed: " + migrate.stderr + migrate.stdout);
-  wrangler = spawn("npx", ["wrangler", "dev", "--port", "8799", "--local", "--persist-to", state], { cwd: appDir, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  wrangler = spawn("npx", ["wrangler", "dev", "--port", "8799", "--local", "--persist-to", state, "--var", "OWNER_KEY_HASH:" + createHash("sha256").update(OWNER_KEY).digest("hex")], { cwd: appDir, stdio: ["ignore", "pipe", "pipe"], detached: true });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("wrangler dev did not become ready")), 60000);
     const onData = (d) => { if (/Ready on/.test(String(d))) { clearTimeout(timer); resolve(); } };
@@ -41,9 +43,9 @@ export async function start() {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     if (req.url === "/__result") { res.end(); onResult?.(JSON.parse(Buffer.concat(chunks).toString())); return; }
-    const r = await fetch(UP + req.url, { method: req.method, headers: { "x-link-token": req.headers["x-link-token"] ?? "", "content-type": "application/json" }, body: chunks.length ? Buffer.concat(chunks) : undefined });
+    const r = await fetch(UP + req.url, { method: req.method, headers: { "x-link-token": req.headers["x-link-token"] ?? "", "x-owner-key": req.headers["x-owner-key"] ?? "", "content-type": "application/json" }, body: chunks.length ? Buffer.concat(chunks) : undefined });
     let body = Buffer.from(await r.arrayBuffer());
-    if (req.url === "/") {
+    if (req.url === "/" || req.url === "/solo") {
       let html = body.toString();
       if (head) html = html.replace("<head>", () => "<head>" + head);
       if (beforeHost) html = html.replace("<script>\n(function () {\n  var SAVE_DELAY_MS", (m) => beforeHost + m);
@@ -62,8 +64,8 @@ export function stop() {
   if (state) rmSync(state, { recursive: true, force: true });
 }
 
-async function realTime(hash, profile) {
-  const chrome = spawn(CHROME, ["--headless=new", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox", "--user-data-dir=" + profile, `http://localhost:${PROXY_PORT}/${hash}`], { stdio: "ignore", detached: true });
+async function realTime(url, profile) {
+  const chrome = spawn(CHROME, ["--headless=new", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox", "--user-data-dir=" + profile, url], { stdio: "ignore", detached: true });
   const closed = new Promise((resolve) => chrome.on("close", resolve));
   let timer;
   try {
@@ -82,16 +84,17 @@ async function realTime(hash, profile) {
 // Loads http://localhost:8800/<hash> in headless Chrome, runs `code` (async, with `o` as the result
 // object) 1.5 s after load, and returns `o`. opts.head is a script injected into <head>, before the sheet runs;
 // opts.beforeHost runs after the sheet but before the host script. The clock is virtual and WebGL is off, so rolls
-// show as words only; opts.webgl runs in real time with software WebGL instead, for the 3D dice.
+// show as words only; opts.page is another page, such as "solo"; opts.webgl runs in real time with software WebGL instead, for the 3D dice.
 export async function dump(hash, code, opts = {}) {
   head = opts.head ? `<script>${opts.head}</script>` : "";
   beforeHost = opts.beforeHost ? `<script>${opts.beforeHost}</script>` : "";
   probe = `<script>setTimeout(async()=>{const o={};try{${code}}catch(e){o.err=String(e)};{const pe=document.createElement("pre");pe.id="out";pe.textContent=JSON.stringify(o);document.body.appendChild(pe)}},1500)</script>`;
   if (opts.webgl) probe = probe.replace('const pe=', 'await fetch("/__result",{method:"POST",body:JSON.stringify(o)});const pe=');
+  const url = `http://localhost:${PROXY_PORT}/${opts.page ?? ""}${hash}`;
   const profile = mkdtempSync(join(tmpdir(), "ts-chrome-"));
   try {
-    if (opts.webgl) return await realTime(hash, profile);
-    const r = await run(CHROME, ["--headless=new", "--disable-gpu", "--disable-3d-apis", "--no-sandbox", "--user-data-dir=" + profile, "--virtual-time-budget=" + (opts.budget ?? 60000), "--dump-dom", `http://localhost:${PROXY_PORT}/${hash}`], { maxBuffer: 1 << 27 }).catch((e) => e);
+    if (opts.webgl) return await realTime(url, profile);
+    const r = await run(CHROME, ["--headless=new", "--disable-gpu", "--disable-3d-apis", "--no-sandbox", "--user-data-dir=" + profile, "--virtual-time-budget=" + (opts.budget ?? 60000), "--dump-dom", url], { maxBuffer: 1 << 27 }).catch((e) => e);
     const m = /<pre id="out">([\s\S]*?)<\/pre>/.exec(r.stdout || "");
     return m ? JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")) : { error: (r.stderr || "").slice(0, 500) };
   } finally {
