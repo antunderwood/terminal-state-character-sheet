@@ -101,9 +101,10 @@ id('log').lastElementChild.click();type('Next');await w(1500);o.notes=(await ser
   check("a meter move does not interrupt a sentence, and the story goes on after it", typing.text === "Half a sentence" && typing.last === "Go on writing" && /Half a sentence/.test(typing.notes[0]) && /Next/.test(typing.notes[1]), typing);
 
   // The crew: two saved sheets, one opened and rolled from the journal, and an armed system that spends.
+  // Chrome's virtual clock does not wait for a file to be read, only for the network, so add() waits on requests.
   const crew = await dump(made.hash, PRE + `
 const state=()=>document.querySelectorAll('.member').length;
-const add=async(name,style)=>{const d=new DataTransfer();const s={_v:1,name,co:'Ghost',pr:'Courier',hp:'5',hpt0:true,rs:'4',fw:'5',body:'D8',melee:'D8'};for(let i=0;i<10;i++)s['st'+i]=i<style;d.items.add(new File([JSON.stringify(s)],'a.json'));id('crew-pick').files=d.files;const n=state();id('crew-pick').dispatchEvent(new Event('change'));for(let i=0;i<50&&state()===n;i++)await w(100)};
+const add=async(name,style)=>{const d=new DataTransfer();const s={_v:1,name,co:'Ghost',pr:'Courier',hp:'5',hpt0:true,rs:'4',fw:'5',body:'D8',melee:'D8'};for(let i=0;i<10;i++)s['st'+i]=i<style;d.items.add(new File([JSON.stringify(s)],'a.json'));id('crew-pick').files=d.files;const n=state();id('crew-pick').dispatchEvent(new Event('change'));for(let i=0;i<100&&state()===n;i++){await server('GET','');await w(20)}};
 o.none=!id('crew-none').hidden;await add('<b>Vesper</b>',2);await add('Okoro',0);
 const cardOf=i=>document.querySelectorAll('.member')[i];o.first=cardOf(0).innerText;o.html=cardOf(0).innerHTML;o.links=[...document.querySelectorAll('.member .open')].map(a=>a.getAttribute('href'));
 id('by').selectedIndex=1;id('by').dispatchEvent(new Event('change'));o.noStyle=id('styled').disabled;id('by').selectedIndex=0;id('by').dispatchEvent(new Event('change'));
