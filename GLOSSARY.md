@@ -208,14 +208,14 @@ The combined cost of the chosen lifestyle level, dress code and accommodation. I
 One play session. Resets Credit checks and grants some Style.
 
 **Adventure**:
-A solo game run with PROXIE: a campaign row with both Game Meters and its own log, opened by one secret link. It has no GM and no Join link.
+A solo game run with PROXIE: a campaign row with both Game Meters and its own log, opened by one secret link. It has a Crew, but no GM and no Join link.
 _Avoid_: Solo campaign
 
 **Query**:
 A yes or no question put to PROXIE at a stated confidence, worded so that YES is the good answer for the player. A NO that can be pushed is open until it is accepted or pushed; every other answer stands at once.
 
 **Journal**:
-An Adventure's story in order: its scenes, answers and meter changes, with the player's notes between them. Downloads as Markdown.
+An Adventure's story in order: its scenes, answers, sheet rolls and meter changes, with the player's notes between them. Downloads as Markdown.
 _Avoid_: Log (for the whole story)
 
 **Check**:
@@ -223,6 +223,16 @@ The one Query every scene starts with: does it begin the way the player expects?
 
 **Threads and Cast**:
 An Adventure's two lists: open questions and debts, and the people met.
+
+**Crew**:
+The characters of an Adventure, all played by one person. They share its Game Meters and System Edge; each has their own sheet, Style and Conditions.
+_Avoid_: Party (a group's characters)
+
+**System Edge**:
+The pool PROXIE spends against the crew. Every Style spent on anything adds 1. At 3 or more the system is armed, and it spends after each scene's Check and after each later Twist.
+
+**Styled query**:
+A Query on which 1 Style was spent: one Step up, and no push.
 
 **Twist**:
 An event from the relevant Game Meter's D10 table, when the die read for the final answer is equal to or under that meter.

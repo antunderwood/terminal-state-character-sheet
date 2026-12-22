@@ -39,6 +39,12 @@ main{padding:16px}#notice{max-width:1400px;margin:0 auto 12px;background:#fff;bo
 .bars{display:flex;gap:3px}.bars i{flex:1;height:14px;background:#fff;box-shadow:inset 0 0 0 1px var(--ink);transform:skewX(-20deg)}.bars i.on{background:var(--ink)}.bars.high i.on{background:var(--red)}
 #scenes{margin:0;padding:0;list-style:none}#scenes button{width:100%;border:0;border-bottom:1px solid #ccc;padding:8px 0;text-align:left;overflow-wrap:anywhere}
 #keep button{width:100%}#keep section{display:flex;flex-direction:column;gap:10px}#keep p{font:400 13px/1.45 var(--mono);letter-spacing:0}form.ts-signin{display:flex;flex-direction:column;gap:8px}
+/* Crew: one panel with Pressure where they stand together */
+#crew{margin-top:-16px;border-top:0;padding-top:4px}#members{display:flex;flex-direction:column}.member{display:flex;flex-direction:column;gap:10px;padding:0 0 14px}.member+.member{border-top:1px solid #ccc;padding-top:14px}
+.member>div:first-child{display:flex;gap:8px;align-items:center;justify-content:space-between}.member b{display:block;font-size:16px;font-weight:800;line-height:1.3}.member>div:first-child>div{min-width:0;overflow-wrap:anywhere}
+.open{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--ink);color:var(--ink);font-weight:600;font-size:12px;text-decoration:none}.open:hover{background:var(--pale)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin:0;text-align:center}.stats div{display:flex;flex-direction:column-reverse;align-items:center;gap:4px;font-size:11px}.stats dd{margin:0;width:50px;height:56px;background:var(--ink);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:grid;place-items:center;position:relative;font-size:17px;font-weight:800}.stats dd::before{content:"";position:absolute;inset:3px;background:#fff;clip-path:inherit}.stats dd span{position:relative}
+.member .row button,#crew-add button,#edge-empty{min-height:36px;font-size:11px}
 /* Story */
 #story{padding:20px 28px 28px}
 #steps{list-style:none;margin:0;padding:0;display:flex;gap:4px}#steps li{flex:1;text-align:center;padding:9px 4px;font-weight:600;font-size:12px;background:var(--grey);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}#steps li.done{background:#ccc}#steps li[aria-current]{background:var(--ink);color:#fff}
@@ -49,7 +55,7 @@ main{padding:16px}#notice{max-width:1400px;margin:0 auto 12px;background:#fff;bo
 .scene{font-size:19px;font-weight:800;font-style:italic;text-transform:uppercase;border-bottom:2px solid var(--ink);padding:14px 0 6px;overflow-wrap:anywhere}
 .card{background:var(--pale);padding:14px 16px;display:flex;gap:14px;align-items:flex-start}.card>div:not(.die){flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}
 .die{flex:none;width:46px;height:53px;background:var(--cyan);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:grid;place-items:center;font-size:18px;font-weight:800}
-.card button{align-self:flex-start}.meta{font-size:11px}.a{font-size:16px;font-weight:800}.q,.dice,.say{font:400 14px/1.45 var(--mono);letter-spacing:0}.dice{font-size:12px;color:#333}
+.card button{align-self:flex-start}.card.sheet-roll{background:#fff;box-shadow:inset 0 0 0 2px var(--ink)}.sheet-roll .die,.system .die{background:var(--ink);color:#fff}.card.system{background:var(--grey)}.meta{font-size:11px}.a{font-size:16px;font-weight:800}.q,.dice,.say{font:400 14px/1.45 var(--mono);letter-spacing:0}.dice{font-size:12px;color:#333}
 .twist{border-top:1px solid #8fcfe8;padding-top:8px;margin-top:4px;font:400 14px/1.45 var(--mono);letter-spacing:0}.twist b{display:block;font:800 14px Orbitron,sans-serif}
 .move{font:400 13px/1.45 var(--mono);letter-spacing:0;border-left:4px solid #ccc;padding:2px 0 2px 12px}
 .note,.ProseMirror{font:400 16px/1.65 var(--mono);letter-spacing:0;overflow-wrap:anywhere}
@@ -62,7 +68,8 @@ main{padding:16px}#notice{max-width:1400px;margin:0 auto 12px;background:#fff;bo
 #writer{border:1px solid var(--ink);padding:14px 16px;cursor:text}#writer:focus-within{outline:3px solid var(--cyan)}
 .ProseMirror{outline:0;min-height:80px;white-space:pre-wrap}.ProseMirror .is-empty:first-child::before{content:attr(data-placeholder);color:#666;float:left;height:0;pointer-events:none}
 .clash{border:2px solid var(--red);padding:12px 14px;display:flex;flex-direction:column;gap:10px;margin-top:10px;cursor:default}.clash .note{background:var(--grey);padding:10px}
-#next{border:1px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:12px}#check-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}#check-now p{flex:1 1 260px}
+#next{border:1px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:12px}#spend-now{background:var(--ink);color:#fff;padding:16px;display:flex;flex-direction:column;gap:12px}#spend-now .pick>div{display:flex;gap:3px}#spend-now .pick label{flex:1 1 0;justify-content:center;background:#fff;color:var(--ink);margin:0;min-height:44px}#spend-now .pick label:has(:checked){background:var(--cyan)}#spend-now legend{color:#fff}#spend-now select{width:auto}
+#check-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}#check-now p{flex:1 1 260px}
 #next ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0}
 /* Ask */
 fieldset{border:0;padding:0;margin:0;min-width:0}legend,.label{padding:0;font-size:12px;font-weight:600;margin-bottom:6px}
@@ -81,15 +88,15 @@ dialog{border:0;border-top:6px solid var(--cyan);padding:20px 24px 24px;width:mi
 dialog>div{display:flex;flex-direction:column;gap:12px}#box{height:190px;overflow:hidden;position:relative;border:1px solid #ccc}#box canvas{display:block}#said{font-size:24px;line-height:1.25;font-weight:800;min-height:30px}
 #preview pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:400 14px/1.6 var(--mono);letter-spacing:0;background:var(--grey);padding:18px}#preview{max-width:900px;margin:0 auto}
 @media(hover:none){.written>button,.gap button{opacity:1}.written{padding-right:64px}.gap{height:32px;margin:-10px 0}.gap button{border:0;color:#555;background:none}}
-@media(max-width:1180px){#play{grid-template-columns:minmax(0,1fr) minmax(300px,340px)}#left{grid-column:1/-1;position:static;max-height:none;display:grid;grid-template-columns:1fr 1fr;align-items:start}#left .oncewide{grid-column:auto}}
+@media(max-width:1180px){#play{grid-template-columns:minmax(0,1fr) minmax(300px,340px)}#left{grid-column:1/-1;position:static;max-height:none;display:grid;grid-template-columns:1fr 1fr;align-items:start}#crew{margin:0;border-top:6px solid var(--ink);padding-top:20px}}
 @media(max-width:800px){:root{--bar:52px}
 header{gap:4px 8px;padding:4px 8px 8px;position:static}header>span{flex:1 0 70%}.views{flex:1}.views button{flex:1;padding:0 7px}header button,header button.main{padding:0 9px;font-size:11px}
 html{scroll-padding-top:60px}#tools{top:0;flex-wrap:wrap}#tools button{flex:1 0 auto;padding:0 6px;min-height:42px}#saved{flex:1 0 100%;padding:2px 8px;border-top:1px solid #ccc}
-main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:stretch;gap:8px}.side{position:static;max-height:none;overflow:visible;gap:8px}#left{display:contents}#pressure{order:0}#story{order:1;padding:16px}#right{order:2}#left>:not(#pressure){order:3}
+main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:stretch;gap:8px}.side{position:static;max-height:none;overflow:visible;gap:8px}#left{display:contents}#pressure{order:0}#story{order:1;padding:16px}#crew{order:2}#right{order:3}#left>:not(#pressure):not(#crew){order:4}
 .panel{padding:16px}h1{font-size:22px}#steps li{font-size:11px}.meters{display:grid;grid-template-columns:1fr 1fr;gap:16px}.meter>div{flex-wrap:wrap}.meter strong{flex:1 0 100%}.meter output{flex:1}
 #phone{display:block;position:fixed;inset:auto 0 0 0;z-index:6;background:#fff;border-top:2px solid var(--ink);padding:8px}#phone button{width:100%;min-height:52px}
-#asking{display:none}.sheet #asking{display:flex;position:fixed;inset:auto 0 0 0;z-index:7;max-height:92dvh;overflow-y:auto;box-shadow:0 0 0 100vh rgba(17,17,17,.55)}.sheet #sheet-close{display:block}.sheet{overflow:hidden}}
-@media print{header,.side,#tools,#steps,#next,#check-now,#phone,.gap,#notice,.written>button{display:none!important}#play{display:block}}
+#asking{display:none}.sheet #asking{display:flex;position:fixed;inset:auto 0 0 0;z-index:7;max-height:92dvh;overflow-y:auto;box-shadow:0 0 0 100vh rgba(17,17,17,.55)}.sheet #sheet-close{display:block}.sheet{overflow:hidden}#edge-meter{grid-column:1/-1}}
+@media print{header,.side,#tools,#steps,#next,#check-now,#spend-now,#phone,.gap,#notice,.written>button{display:none!important}#play{display:block}}
 </style>
 </head>
 <body>
@@ -110,9 +117,12 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
 <div id="play" hidden>
   <div class="side" id="left">
     <section class="panel" id="pressure" aria-label="Pressure"><h2>Pressure</h2>
-      <div class="meters stack" style="gap:16px"><div class="meter"><div><strong id="l-surveillance">Surveillance</strong><button type="button" data-m="surveillance" data-by="-1" aria-label="Lower surveillance">-</button><output id="surveillance" aria-labelledby="l-surveillance">0</output><button type="button" data-m="surveillance" data-by="1" aria-label="Raise surveillance">+</button></div><div class="bars" id="surveillance-bars" aria-hidden="true"></div><p class="hint" id="surveillance-is"></p></div><div class="meter"><div><strong id="l-survival">Survival</strong><button type="button" data-m="survival" data-by="-1" aria-label="Lower survival">-</button><output id="survival" aria-labelledby="l-survival">0</output><button type="button" data-m="survival" data-by="1" aria-label="Raise survival">+</button></div><div class="bars" id="survival-bars" aria-hidden="true"></div><p class="hint" id="survival-is"></p></div></div>
-      <form id="sector-form" class="stack"><label class="label" for="sector" style="margin:0">Set both from a sector (core p.172 to 215)</label><div class="row" style="flex-wrap:nowrap"><select id="sector"></select><button>Set</button></div></form>
+      <div class="meters stack" style="gap:16px"><div class="meter"><div><strong id="l-surveillance">Surveillance</strong><button type="button" data-m="surveillance" data-by="-1" aria-label="Lower surveillance">-</button><output id="surveillance" aria-labelledby="l-surveillance">0</output><button type="button" data-m="surveillance" data-by="1" aria-label="Raise surveillance">+</button></div><div class="bars" id="surveillance-bars" aria-hidden="true"></div><p class="hint" id="surveillance-is"></p></div><div class="meter"><div><strong id="l-survival">Survival</strong><button type="button" data-m="survival" data-by="-1" aria-label="Lower survival">-</button><output id="survival" aria-labelledby="l-survival">0</output><button type="button" data-m="survival" data-by="1" aria-label="Raise survival">+</button></div><div class="bars" id="survival-bars" aria-hidden="true"></div><p class="hint" id="survival-is"></p></div>
+      <div class="meter" id="edge-meter"><div><strong id="l-edge">System Edge</strong><button type="button" data-edge="-1" aria-label="Lower System Edge">-</button><output id="edge" aria-labelledby="l-edge">0</output><button type="button" data-edge="1" aria-label="Raise System Edge">+</button></div><div class="bars" id="edge-bars" aria-hidden="true"></div><p class="hint" id="edge-is"></p><button type="button" id="edge-empty">Job done, downtime taken: empty it</button></div></div>
+      <form id="sector-form" class="stack"><label class="label" for="sector" style="margin:0">Set both meters from a sector (core p.172 to 215)</label><div class="row" style="flex-wrap:nowrap"><select id="sector"></select><button>Set</button></div></form>
     </section>
+    <section class="panel" id="crew" aria-label="Crew"><h2>Crew</h2><p class="hint" id="crew-none">Add who you play. Their sheets open from here, and what they roll is told in the story.</p><div id="members"></div>
+      <div class="row" id="crew-add"><button type="button" id="crew-new">New character</button><button type="button" id="crew-file">From a saved file</button><input type="file" id="crew-pick" accept=".json,application/json" hidden></div><p class="warn" id="crew-said" role="alert" hidden></p></section>
     <section class="panel" id="so-far" aria-label="Story so far"><h2>Story so far</h2><ol id="scenes"></ol></section>
     <div class="panel" id="keep"></div>
   </div>
@@ -122,6 +132,12 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     <div id="tools" role="toolbar" aria-label="Formatting"><button type="button" data-format="heading" title="Heading" aria-label="Heading">H</button><button type="button" data-format="bold" title="Bold" aria-label="Bold" style="font-weight:800">B</button><button type="button" data-format="italic" title="Italic" aria-label="Italic" style="font-style:italic">I</button><button type="button" data-format="bullets" title="Bulleted list" aria-label="Bulleted list">&#9679; List</button><button type="button" data-format="numbers" title="Numbered list" aria-label="Numbered list">1. List</button><button type="button" data-format="quote" title="Quote" aria-label="Quote">Quote</button><span id="saved" role="status"></span></div>
     <div id="log"></div>
     <div id="check-now" hidden><p class="plain"><b>Next, the Check:</b> does the scene start the way you expect? It is the one roll every scene needs.</p><button type="button" id="check" class="main">Make the Check</button></div>
+    <form id="spend-now" hidden>
+      <p class="plain"><b>The system is armed, and it spends now.</b> One roll, paid from its <span id="spend-pool"></span> Edge.</p>
+      <fieldset class="pick"><legend>What is going on?</legend><div><label>Anything else<input type="radio" name="context" value="sprawl" checked></label><label>Combat<input type="radio" name="context" value="combat"></label><label>Hacking<input type="radio" name="context" value="system"></label></div></fieldset>
+      <div class="row" id="sentience-line" hidden><label for="sentience">AI sentience now</label><select id="sentience"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+      <div class="row"><button class="main" id="spend">Roll what it spends</button><span id="spend-typed"></span></div>
+    </form>
     <button type="button" id="close-scene">Close this scene</button>
     <form id="next" hidden>
       <h2 id="next-title">Close the scene</h2>
@@ -142,9 +158,12 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
         <fieldset class="pick" id="confidence"><legend>2. How likely is a YES?</legend></fieldset>
         <fieldset class="pick"><legend>3. What is it about?</legend><div id="meter"><label>People, systems<input type="radio" name="meter" value="surveillance" checked></label><label>Physical<input type="radio" name="meter" value="survival"></label><label>Could be either<input type="radio" name="meter" value="higher"></label></div><p class="hint" id="twist-at" style="margin-top:6px"></p></fieldset>
         <label class="tick" id="stranger-line" hidden><input type="checkbox" id="stranger">About whether a stranger trusts you: one die lower at surveillance 4 or more</label>
+        <div class="stack" id="by-line" hidden><label class="label" for="by" style="margin:0">Who asks? The Style is theirs</label><select id="by"></select></div>
+        <label class="tick"><input type="checkbox" id="styled"><span>Spend 1 Style: one step up, no push</span></label><p class="hint" id="styled-why" hidden></p>
         <label class="tick"><input type="checkbox" id="own">I roll my own dice</label>
         <div class="row" id="typed" hidden></div>
         <p id="again" class="warn" role="alert" hidden></p>
+        <p id="owed" class="warn" hidden>The system spends its Edge first. <button type="button" id="owed-go" style="min-height:32px">Go to it</button></p>
         <div class="row" style="flex-wrap:nowrap"><button class="main" id="go">ASK</button><button type="button" class="dark" id="keywords">Keywords</button></div>
         <button type="button" id="sheet-close">Back to the story</button>
       </form>
@@ -198,11 +217,13 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   /* account script */
   function notice(text, canRetry) { $("notice").textContent = text; $("notice").hidden = !text; $("retry").hidden = !canRetry; }
   function judged() { var c = document.querySelector("[name=confidence]:checked"); return CONFIDENCE.filter(function (x) { return x[0] === c.value; })[0]; }
-  // The confidence rolled: one lower for a stranger while surveillance is 4 or more. The Worker applies the same rule.
-  function rolled() {
+  // The confidence before Style: one lower for a stranger while surveillance is 4 or more. The Worker applies the same rules.
+  function unstyled() {
     var i = CONFIDENCE.indexOf(judged());
-    return $("stranger").checked && state.surveillance >= 4 ? CONFIDENCE[Math.max(i - 1, 0)] : CONFIDENCE[i];
+    return $("stranger").checked && state.surveillance >= 4 ? Math.max(i - 1, 0) : i;
   }
+  function rolled() { return CONFIDENCE[unstyled() + ($("styled").checked ? 1 : 0)]; }
+  function asker() { return state.crew.filter(function (c) { return c.id === $("by").value; })[0] || state.crew[0]; }
   function about() { return document.querySelector("[name=meter]:checked").value; }
   function eventOf(id) { return state.events.filter(function (e) { return e.id === id; })[0]; }
   function lastSeq() { return state.events.length ? state.events[state.events.length - 1].seq : 0; }
@@ -328,18 +349,67 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     var level = about() === "higher" ? Math.max(state.surveillance, state.survival) : state[about()];
     $("twist-at").textContent = level ? "A final roll of " + level + " or less also brings a twist." : "No twists while this meter is 0.";
   }
+  function showEdge() {
+    var left = 3 - state.edge;
+    $("edge").textContent = $("spend-pool").textContent = state.edge;
+    $("edge-bars").className = "bars" + (left <= 0 ? " high" : "");
+    $("edge-bars").replaceChildren.apply($("edge-bars"), [1, 2, 3].map(function (n) { return el("i", null, state.edge >= n ? { "class": "on" } : {}); }));
+    $("edge-is").textContent = left > 0 ? left + " more and the system is armed." : state.spendDue ? "Armed, and it spends now." : "Armed. It spends at the next scene or twist.";
+    $("edge-empty").hidden = !state.edge;
+  }
+  function memberName(c) { return (c.name || "").trim() || "(unnamed)"; }
+  function showCrew() {
+    var crew = state.crew, by = $("by").value;
+    $("crew-none").hidden = crew.length > 0;
+    $("members").replaceChildren.apply($("members"), crew.map(function (c) {
+      var box = el("div", null, { "class": "member", "data-member": c.id }), top = el("div"), who = el("div"), stats = el("dl", null, { "class": "stats" }), row = el("div", null, { "class": "row" });
+      who.append(el("b", memberName(c)), [c.concept, c.profession].filter(Boolean).join(" / "));
+      top.append(who, el("a", "Open sheet", { "class": "open", href: "/" + location.hash + "&character=" + c.id, "aria-label": "Open the sheet of " + memberName(c) }));
+      [["Health", c.health], ["Resolve", c.resolve], ["Firewall", c.firewall], ["Style", c.style]].forEach(function (s) {
+        var d = el("div"), value = el("dd");
+        value.append(el("span", s[1] == null ? "-" : s[1]));
+        d.append(el("dt", s[0]), value);
+        stats.append(d);
+      });
+      var spendOne = button("Spend 1 Style", function () { spendStyle(c); }, { title: "For a concept talent or anything else the app does not roll. The system gains 1 Edge." });
+      spendOne.disabled = busy || !c.style;
+      row.append(spendOne, button("Remove", function () { removeMember(c); }, { "aria-label": "Remove " + memberName(c) + " from the crew" }));
+      box.append(top, stats, row);
+      return box;
+    }));
+    $("by-line").hidden = crew.length < 2;
+    $("by").replaceChildren.apply($("by"), crew.map(function (c) { return el("option", memberName(c), { value: c.id }); }));
+    if (crew.some(function (c) { return c.id === by; })) $("by").value = by;
+    showStyled();
+  }
+  // Whether a Style can buy a better die for this question.
+  function showStyled() {
+    var c = asker(), why = unstyled() === CONFIDENCE.length - 1 ? "Near certain is already the best odds." : c && !c.style ? memberName(c) + " has no Style to spend." : "";
+    $("styled").disabled = !!why;
+    if (why) $("styled").checked = false;
+    $("styled-why").textContent = why || "The system gains 1 Edge.";
+    $("styled-why").hidden = !why && !$("styled").checked;
+    showTyped();
+  }
   function numberInputs(sizes) {
     return sizes.map(function (size, i) { return el("input", null, { type: "number", min: 1, max: size, required: "", inputmode: "numeric", "aria-label": "Your D" + size + (sizes.length > 1 ? ", die " + (i + 1) : ""), placeholder: "D" + size }); });
   }
+  // Redrawn only when the dice change, so a number already typed stays.
   function showTyped() {
     var own = $("own").checked;
     $("typed").hidden = !own;
-    $("typed").replaceChildren.apply($("typed"), own ? numberInputs(rolled()[2]) : []);
+    [["typed", rolled()[2]], ["spend-typed", [10]]].forEach(function (t) {
+      var sizes = own ? t[1].join() : "";
+      if ($(t[0]).dataset.sizes === sizes) return;
+      $(t[0]).dataset.sizes = sizes;
+      $(t[0]).replaceChildren.apply($(t[0]), own ? numberInputs(t[1]) : []);
+    });
   }
   function lock() {
-    $("go").disabled = $("close-scene").disabled = $("check").disabled = busy || !!state.openEventId;
-    $("keywords").disabled = busy;
-    document.querySelectorAll("[data-m],#sector-form button,#next button.main").forEach(function (b) { b.disabled = busy; });
+    $("go").disabled = $("close-scene").disabled = $("check").disabled = busy || !!state.openEventId || state.spendDue;
+    $("keywords").disabled = busy; $("spend").disabled = busy || !!state.openEventId;
+    $("owed").hidden = !state.spendDue;
+    document.querySelectorAll("[data-m],[data-edge],#edge-empty,#sector-form button,#next button.main").forEach(function (b) { b.disabled = busy; });
   }
   function diceText(dice) { return dice.map(function (d) { return "D" + d.size + " = " + d.value; }).join(", "); }
   function diceLine(data, extra) {
@@ -363,25 +433,42 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   function details(event) {
     var d = event.data, parts = [];
     if (event.kind === "keywords") parts.push(el("p", "D66 = " + d.action.dice.join("") + " and " + d.subject.dice.join("") + (d.rerollOf ? ". Second and last search." : "."), { "class": "dice" }));
-    if (event.kind === "query") parts.push(diceLine(d, d.judged !== d.confidence ? ["One die lower for a stranger"] : []));
+    if (event.kind === "query") parts.push(diceLine(d, [d.styled ? "1 Style spent: one step up, no push. The system gains 1 Edge" : "", stranger(d) ? "One die lower for a stranger" : ""].filter(Boolean)));
+    if (event.kind === "spend") parts.push(el("p", d.text, { "class": "say" }), el("p", "D10 = " + d.roll + (d.typed ? " (your die)" : "") + ". Edge " + d.from + " to " + d.to + (d.sentience ? ". AI sentience is now " + d.sentience : "") + ".", { "class": "dice" }));
     if (event.kind === "push") parts.push(diceLine(d, d.raised ? [METER[d.meter] + " +1"] : []));
     if (d.answer && ANSWER[d.answer][1]) parts.unshift(el("p", ANSWER[d.answer][1], { "class": "say" }));
     if (d.twist) parts.push(twistBlock(d.twist));
     return parts;
   }
+  function stranger(d) {
+    function at(name) { return CONFIDENCE.findIndex(function (c) { return c[0] === name; }); }
+    return at(d.confidence) - (d.styled ? 1 : 0) < at(d.judged);
+  }
   function headline(event) {
     var d = event.data;
+    if (event.kind === "spend") return d.held ? d.name + ": it holds" : d.name;
     if (event.kind === "keywords") return d.action.word + " / " + d.subject.word;
     return d.answer ? ANSWER[d.answer][0] : "NO stands";
   }
+  // A roll made on a crew sheet, in black and white so PROXIE's answers stand out.
+  function rollCard(event) {
+    var d = event.data, body = el("div"), box = el("div", null, { "class": "card sheet-roll", "data-event": event.seq });
+    function tell(r, first) { body.append(el("p", first + r.outcome, { "class": "a" }), el("p", [r.dice].concat(r.also).join(". ") + ".", { "class": "dice" })); }
+    body.append(el("p", d.by.name + " // " + d.label, { "class": "meta" }));
+    tell(d, "");
+    if (d.pushed) tell(d.pushed, "Pushed // ");
+    box.append(el("div", d.face, { "class": "die", "aria-hidden": "true" }), body);
+    return box;
+  }
   function card(event) {
     var d = event.data, body = el("div"), face = "//", meta = "Keyword search";
+    if (event.kind === "spend") { face = d.roll; meta = "The system spends // " + { sprawl: "Sprawl", combat: "Combat", system: "Hacking" }[d.context]; }
     if (event.kind === "query") {
       var c = CONFIDENCE.filter(function (x) { return x[0] === d.confidence; })[0];
       face = Math.max.apply(null, d.dice.map(function (x) { return x.value; }));
-      meta = (d.check ? "Check // " : "") + c[1] + " (" + (c[2].length > 1 ? "2D12" : "D" + c[2][0]) + ") // " + METER[d.meter];
+      meta = (d.by && state.crew.length > 1 ? d.by.name + " // " : "") + (d.check ? "Check // " : "") + c[1] + " (" + (c[2].length > 1 ? "2D12" : "D" + c[2][0]) + ") // " + METER[d.meter];
     }
-    body.append(el("p", meta, { "class": "meta" }), el("p", headline(event), { "class": "a" }), el("p", d.question, { "class": "q" }));
+    body.append(el("p", meta, { "class": "meta" }), el("p", headline(event), { "class": "a" }), d.question ? el("p", d.question, { "class": "q" }) : "");
     body.append.apply(body, details(event));
     state.events.filter(function (e) { return e.data.queryId === event.id; }).forEach(function (e) {
       if (e.kind === "push") { face = e.data.dice[0].value; body.append(el("p", "Pushed // " + headline(e), { "class": "a" })); }
@@ -389,7 +476,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     });
     if (state.openEventId === event.id) body.append(el("p", "Accept this NO, or push it with a smaller die.", { "class": "warn" }), choices(event));
     if (event.kind === "keywords" && canSearchAgain(event)) body.append(button("Nothing fits: search once more", function () { searchAgain(event.id); }));
-    var li = el("div", null, { "class": "card", "data-event": event.seq });
+    var li = el("div", null, { "class": event.kind === "spend" ? "card system" : "card", "data-event": event.seq });
     li.append(el("div", face, { "class": "die", "aria-hidden": "true" }), body);
     return li;
   }
@@ -400,6 +487,9 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
       var all = scenes(), n = all.indexOf(event) + 1;
       return el("div", "Scene " + n + ": " + d.title, { "class": "scene", id: "scene-" + n, role: "heading", "aria-level": "2" });
     }
+    if (event.kind === "roll") return rollCard(event);
+    if (event.kind === "style") return el("p", d.by.name + " spends 1 Style. System Edge " + d.edge + ".", { "class": "move" });
+    if (event.kind === "edge") return el("p", "System Edge " + d.from + " to " + d.to + ".", { "class": "move" });
     if (event.kind !== "meters") return card(event);
     var moves = METERS.filter(function (m) { return d.from[m] !== d.to[m]; }).map(function (m) { return METER[m] + " " + d.from[m] + " to " + d.to[m]; }).join(", ");
     return el("p", d.sector ? "Sector " + d.sector.number + ", " + d.sector.name + ". Surveillance " + d.to.surveillance + ", Survival " + d.to.survival + "." : moves || "Meters unchanged", { "class": "move" });
@@ -431,11 +521,12 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     var all = scenes(), now = all[all.length - 1];
     var checked = !!now && state.events.some(function (e) { return e.seq > now.seq && e.data.check; });
     $("title").textContent = now ? "Scene " + all.length + ": " + now.data.title : state.name;
-    var at = !now ? 0 : closing ? 3 : checked ? 2 : 1;
-    $("steps").replaceChildren.apply($("steps"), ["Frame", "Check", "Play", "Close"].map(function (s, i) {
+    var at = !now ? 0 : closing ? 4 : state.spendDue ? 2 : checked ? 3 : 1;
+    $("steps").replaceChildren.apply($("steps"), ["Frame", "Check", "Spend", "Play", "Close"].map(function (s, i) {
       return el("li", i + 1 + " " + s, i === at ? { "aria-current": "step" } : i < at ? { "class": "done" } : {});
     }));
     $("check-now").hidden = at !== 1;
+    $("spend-now").hidden = !state.spendDue || !!state.openEventId;
     $("close-scene").hidden = !now || closing;
     $("next").hidden = !!now && !closing;
     $("next-cancel").hidden = $("close-list").hidden = !now;
@@ -448,7 +539,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
       return li;
     }) : [el("li", "No scenes yet.", { "class": "plain" })]);
   }
-  function show() { showMeters(); showLog(); lock(); saved(); }
+  function show() { showMeters(); showEdge(); showCrew(); showLog(); lock(); saved(); }
 
   // ---- Threads and Cast ----
   function showItems() {
@@ -492,11 +583,12 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   }
   function diceOf(event) {
     var d = event.data;
+    if (event.kind === "spend") return [{ size: 10, value: d.roll, kind: "base" }];
     var base = (event.kind === "keywords" ? d.action.dice.concat(d.subject.dice).map(function (v) { return { size: 6, value: v }; }) : d.dice || []).map(function (x) { return { size: x.size, value: x.value, kind: "base" }; });
     return d.twist ? base.concat({ size: 10, value: d.twist.roll, kind: base.length ? "twist" : "base" }) : base;
   }
   function openRoll(event) {
-    var asked = event.data.question || eventOf(event.data.queryId).data.question;
+    var asked = event.kind === "spend" ? "The system spends" : event.data.question || eventOf(event.data.queryId).data.question;
     $("roll-question").textContent = asked;
     $("said").textContent = "Rolling";
     $("told").replaceChildren(); $("choice").hidden = $("continue").hidden = true;
@@ -534,8 +626,9 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   function add(out) {
     if (out.event.seq !== lastSeq() + 1) return load(); // another tab added something in between
     state.events.push(out.event);
-    METERS.concat("openEventId").forEach(function (k) { state[k] = out[k]; });
-    if (out.event.kind !== "meters" || !editor.hasFocus()) writeAt(out.event.seq); // a meter move must not interrupt a sentence
+    METERS.concat("openEventId", "edge", "spendDue").forEach(function (k) { state[k] = out[k]; });
+    if (out.crew) state.crew = out.crew;
+    if (["meters", "edge", "style"].indexOf(out.event.kind) < 0 || !editor.hasFocus()) writeAt(out.event.seq); // a meter move must not interrupt a sentence
     return Promise.resolve();
   }
   function run(promise) {
@@ -574,7 +667,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     $("question").value = on ? CHECK : ""; $("question").readOnly = on;
     $("checking").hidden = !on; $("open-question").hidden = $("again").hidden = true;
   }
-  function clear(done) { if (!done) return; setChecking(false); $("question").value = ""; $("stranger").checked = false; $("open-question").hidden = true; showTyped(); }
+  function clear(done) { if (!done) return; setChecking(false); $("question").value = ""; $("stranger").checked = $("styled").checked = false; $("open-question").hidden = true; $("typed").dataset.sizes = "-"; showStyled(); }
   function ask(changed) {
     var q = question();
     if (!q || busy) return;
@@ -583,6 +676,8 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     if ($("own").checked) body.typed = [].map.call($("typed").querySelectorAll("input"), function (i) { return Number(i.value); });
     if (changed) body.changed = true;
     if (checking) body.check = true;
+    if (asker()) body.by = asker().id;
+    if ($("styled").checked) body.styled = true;
     retry = function () { ask(true); };
     saveMeters().then(function () { return run(api("POST", "/api/solo/queries", body)); }).then(clear);
   }
@@ -595,10 +690,50 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   function searchAgain(id) { if (!busy) saveMeters().then(function () { return run(api("POST", "/api/solo/keywords/" + id + "/again")); }); }
   function settle(what, id, body) { if (!busy) saveMeters().then(function () { return run(api("POST", "/api/solo/queries/" + id + "/" + what, body)); }); }
   // Several clicks in a row are saved and logged as one move.
+  var moved = {}; // which of the meters and the Edge were clicked since the last save
   function saveMeters(sector) {
-    if (!meterTimer && !sector) return Promise.resolve();
-    clearTimeout(meterTimer); meterTimer = null;
-    return api("PUT", "/api/solo/meters", sector || { surveillance: state.surveillance, survival: state.survival }).then(add).then(show, function (e) { notice(e.message); return load().then(show); });
+    clearTimeout(meterTimer);
+    var meters = sector || (moved.meters && { surveillance: state.surveillance, survival: state.survival }), edge = moved.edge && { edge: state.edge };
+    moved = {};
+    if (!meters && !edge) return Promise.resolve();
+    return (meters ? api("PUT", "/api/solo/meters", meters).then(function (out) { if (edge) out.edge = edge.edge; return add(out); }) : Promise.resolve()).then(function () {
+      return edge && api("PUT", "/api/solo/edge", edge).then(add);
+    }).then(show, function (e) { notice(e.message); return load().then(show); });
+  }
+  function moveSoon(what) { moved[what] = true; clearTimeout(meterTimer); meterTimer = setTimeout(saveMeters, SAVE_DELAY_MS); }
+
+  // ---- Crew ----
+  function crewSaid(text) { $("crew-said").textContent = text; $("crew-said").hidden = !text; }
+  function addMember(sheet) {
+    crewSaid("");
+    return api("POST", "/api/solo/crew", sheet ? { sheet: sheet } : {}).then(function (out) {
+      state.crew = out.crew; show();
+      return out.id;
+    });
+  }
+  function removeMember(c) {
+    crewSaid("");
+    api("DELETE", "/api/solo/crew/" + c.id).then(function (out) {
+      state.crew = out.crew; show();
+      $("crew-said").replaceChildren(memberName(c) + " left the crew. ", button("Put back", function () {
+        api("POST", "/api/solo/crew/" + c.id + "/restore").then(function (back) { state.crew = back.crew; crewSaid(""); show(); }, function (e) { crewSaid(e.message); });
+      }));
+      $("crew-said").hidden = false;
+    }, function (e) { crewSaid(e.message); });
+  }
+  function spendStyle(c) {
+    if (busy) return;
+    busy = true; lock();
+    saveMeters().then(function () { return api("POST", "/api/solo/crew/" + c.id + "/style"); }).then(add).catch(function (e) { crewSaid(e.message); if (e.status === 409) return load(); }).then(function () { busy = false; show(); });
+  }
+  // Coming back from a sheet, or from another tab: take in what was rolled and changed there.
+  function refresh() {
+    if (!state || document.hidden || busy || $("roll").open || Object.keys(drafts).length || moved.meters || moved.edge) return;
+    api("GET", "/api/solo").then(function (now) {
+      if (busy || Object.keys(drafts).length || moved.meters || moved.edge || $("roll").open) return;
+      if (JSON.stringify(now.events) !== JSON.stringify(state.events)) return load().then(show);
+      if (JSON.stringify(now.crew) !== JSON.stringify(state.crew)) { state.crew = now.crew; showCrew(); }
+    }).catch(function () { /* the next action will tell */ });
   }
   function startScene(title) {
     if (busy) return;
@@ -638,9 +773,10 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     l.append(el("span", c[1]), el("span", (c[2].length > 1 ? "2D12" : "D" + c[2][0]) + " // " + c[3] + "%"), radio);
     $("confidence").append(l);
   });
-  $("confidence").addEventListener("change", showTyped);
+  $("confidence").addEventListener("change", showStyled);
+  ["by", "styled"].forEach(function (id) { $(id).addEventListener("change", showStyled); });
   $("meter").addEventListener("change", showMeters);
-  $("stranger").addEventListener("change", showTyped);
+  $("stranger").addEventListener("change", showStyled);
   $("own").addEventListener("change", function () { showTyped(); if (state.openEventId) showLog(); });
   $("question").addEventListener("input", function () { $("open-question").hidden = !/^ *(what|who|whose|whom|why|where|how|which)\b/i.test(this.value); $("again").hidden = true; });
   $("ask").addEventListener("submit", function (e) { e.preventDefault(); ask(false); });
@@ -661,10 +797,33 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     b.addEventListener("click", function () {
       var m = b.dataset.m;
       state[m] = Math.max(0, Math.min(12, state[m] + Number(b.dataset.by)));
-      showMeters(); showTyped();
-      clearTimeout(meterTimer); meterTimer = setTimeout(saveMeters, SAVE_DELAY_MS);
+      showMeters(); showStyled(); moveSoon("meters");
     });
   });
+  document.querySelectorAll("[data-edge]").forEach(function (b) {
+    b.addEventListener("click", function () { state.edge = Math.max(0, Math.min(99, state.edge + Number(b.dataset.edge))); showEdge(); moveSoon("edge"); });
+  });
+  $("edge-empty").addEventListener("click", function () { state.edge = 0; showEdge(); moved.edge = true; saveMeters(); });
+  document.querySelectorAll("[name=context]").forEach(function (r) { r.addEventListener("change", function () { $("sentience-line").hidden = r.value !== "system"; }); });
+  $("spend-now").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (busy) return;
+    var body = { context: document.querySelector("[name=context]:checked").value }, mine = $("spend-typed").querySelector("input");
+    if (body.context === "system") body.sentience = Number($("sentience").value);
+    if (mine) body.typed = [Number(mine.value)];
+    saveMeters().then(function () { return run(api("POST", "/api/solo/spends", body)); });
+  });
+  $("owed-go").addEventListener("click", function () { showSheet(false); $("spend-now").scrollIntoView({ block: "center" }); $("spend").focus(); });
+  $("crew-new").addEventListener("click", function () {
+    addMember().then(function (id) { saveNotes(); return notesSaved().then(function () { location.href = "/" + location.hash + "&character=" + id; }); }).catch(function (e) { crewSaid(e.message); });
+  });
+  $("crew-file").addEventListener("click", function () { $("crew-pick").click(); });
+  $("crew-pick").addEventListener("change", function () {
+    var f = this.files[0];
+    this.value = "";
+    if (f) f.text().then(JSON.parse).then(addMember, function () { throw new Error("That file could not be read as a character sheet."); }).catch(function (e) { crewSaid(e.message); });
+  });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) refresh(); });
   $("sector-form").addEventListener("submit", function (e) {
     e.preventDefault();
     if ($("sector").value !== "") saveMeters({ sector: Number($("sector").value) });
@@ -686,7 +845,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     }, function (e) { notice(e.message); });
   });
   window.addEventListener("online", function () { if (state) saveNotes(); });
-  document.addEventListener("visibilitychange", function () { if (document.hidden && state) saveNotes(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden && state) { saveNotes(); if (!busy) saveMeters(); } else refresh(); });
   $("copy").addEventListener("click", function () {
     navigator.clipboard.writeText(location.href).then(function () { $("copy").textContent = "Copied"; setTimeout(function () { $("copy").textContent = "Copy link"; }, 2000); }, function () { notice("Copy the address from your browser's address bar."); });
   });

@@ -1,17 +1,17 @@
 import sheet from "../../terminal-state-character-sheet.html";
 import { HOST_SCRIPT } from "./host-script";
+import { MAX_SHEET_CHARS, insertCharacter, readImport } from "./characters";
 import { summarise } from "./roster";
 import { sheetProblem } from "./sheet-validation";
 import { handlePush, handleRolls, purgeRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
-import { handleSolo, isSoloPath, serveSoloPage } from "./solo";
+import { handleSolo, isSoloPath, serveSoloPage, soloCharacter, tellRoll } from "./solo";
 import { handleAccount, purgeSignIn, savedCampaignId, saveStatement, sessionEmail } from "./account";
 import { hashToken, newToken } from "./tokens";
 import { DAY_MS, RETENTION_DAYS, handleTrash, isTrashRoute, purgeTrash } from "./trash";
 
 const MAX_BODY_CHARS = 4096;
 const MAX_NAME_CHARS = 100;
-const MAX_SHEET_CHARS = 1_000_000;
 
 function error(status: number, message: string): Response {
   return Response.json({ error: message }, { status });
@@ -61,12 +61,15 @@ async function createCampaign(request: Request, env: Env): Promise<Response> {
 type Caller =
   | { kind: "gm"; name: string; campaignId: string }
   | { kind: "join"; name: string; campaignId: string }
-  | { kind: "edit"; name: string; characterId: string; campaignId: string };
+  | { kind: "edit"; name: string; characterId: string; campaignId: string; solo?: true };
 
 // Looks up the token header. Returns who is calling, or the rejecting
 // response: 401 for a missing or unknown token. Without a token, a signed-in caller is the GM of a
 // Campaign saved to their address, named in x-campaign.
 async function identify(request: Request, env: Env): Promise<Caller | Response> {
+  // The sheet of a solo adventure's crew: the adventure opens it, so there is no Edit link to keep (ADR 0006).
+  const crew = request.headers.get("x-character");
+  if (crew) return (await soloCharacter(request, env, crew)) ?? error(401, "Unknown link token");
   const token = request.headers.get("x-link-token");
   if (!token) {
     const id = await savedCampaignId(request, env);
@@ -100,56 +103,6 @@ async function authorise<K extends Caller["kind"]>(
   if (caller instanceof Response) return caller;
   if (caller.kind !== kind) return error(403, "This link cannot do that");
   return caller as Extract<Caller, { kind: K }>;
-}
-
-// Optional import: an empty body means a blank character; otherwise the body is
-// {sheet} and the sheet is validated like a save (shape checked, size capped).
-async function readImport(request: Request): Promise<Record<string, unknown> | Response> {
-  const text = await request.text();
-  if (text.trim() === "") return {};
-  if (text.length > MAX_SHEET_CHARS + 100) return error(413, "Sheet too large");
-  let sheet: unknown;
-  try {
-    sheet = (JSON.parse(text) as { sheet?: unknown }).sheet;
-  } catch {
-    return error(400, "Body must be JSON");
-  }
-  if (sheet === undefined) return {};
-  if (JSON.stringify(sheet).length > MAX_SHEET_CHARS) return error(413, "Sheet too large");
-  const problem = sheetProblem(sheet);
-  if (problem) return error(400, problem);
-  return sheet as Record<string, unknown>;
-}
-
-// New character with the given sheet; schema version and Roster summary columns
-// are filled as a save does.
-function insertCharacter(env: Env, id: string, campaignId: string, tokenHash: string, sheet: Record<string, unknown>) {
-  const s = summarise(sheet);
-  const now = Date.now();
-  const version = sheet._v;
-  return env.DB.prepare(
-    "INSERT INTO character (id, campaign_id, edit_token_hash, sheet, schema_version, rev, created_at, updated_at, " +
-      "name, concept, profession, humanity_type, social_status, health, resolve, firewall, rep, cred) " +
-      "VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-  ).bind(
-    id,
-    campaignId,
-    tokenHash,
-    JSON.stringify(sheet),
-    Number.isInteger(version) ? version : null,
-    now,
-    now,
-    s.name,
-    s.concept,
-    s.profession,
-    s.humanityType,
-    s.socialStatus,
-    s.health,
-    s.resolve,
-    s.firewall,
-    s.rep,
-    s.cred,
-  );
 }
 
 // What any link may know about its Campaign. The id lets a browser match characters to Campaigns; it opens nothing.
@@ -454,13 +407,15 @@ export default {
     if (pathname === "/api/rolls") {
       const caller = await identify(request, env);
       if (caller instanceof Response) return caller;
-      return handleRolls(request, env, caller);
+      const response = await handleRolls(request, env, caller);
+      return caller.kind === "edit" && caller.solo && request.method === "POST" ? tellRoll(env, caller, response) : response;
     }
     const pushRoll = /^\/api\/rolls\/([A-Za-z0-9-]+)\/push$/.exec(pathname);
     if (pushRoll) {
       const caller = await identify(request, env);
       if (caller instanceof Response) return caller;
-      return handlePush(request, env, caller, pushRoll[1]);
+      const response = await handlePush(request, env, caller, pushRoll[1]);
+      return caller.kind === "edit" && caller.solo ? tellRoll(env, caller, response) : response;
     }
     if (pathname === "/api/reissue/gm" && request.method === "POST") return reissueGmLink(request, env);
     if (pathname === "/api/reissue/join" && request.method === "POST") return reissueJoinLink(request, env);

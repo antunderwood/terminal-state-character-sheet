@@ -1,6 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ACTIONS, SUBJECTS, TWISTS } from "../src/proxie-tables";
+import { systemSpend } from "../src/proxie";
 import { setRandomSource } from "../src/rolls";
 import { hashToken } from "../src/tokens";
 
@@ -286,5 +287,204 @@ describe("the log", () => {
     const { id } = (await ask("even", { typed: [3] })).body.event;
     const both = await Promise.all([api("POST", `/queries/${id}/push`), api("POST", `/queries/${id}/accept`)]);
     expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+  });
+});
+
+// A sheet with the given Style, as the sheet itself saves it.
+const sheetWith = (name: string, style: number, more: object = {}) => ({ _v: 1, name, co: "Ghost", pr: "Courier", hp: "5", rs: "4", rst0: true, fw: "5", ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`st${i}`, i < style])), ...more });
+
+async function crewed(...styles: number[]) {
+  const game = await adventure();
+  const ids: string[] = [];
+  for (const [i, style] of styles.entries()) ids.push((await game.api("POST", "/crew", { sheet: sheetWith(`Runner ${i + 1}`, style) })).body.id);
+  const as = (id: string, method: string, path: string, body?: object) => call(method, path, { "x-link-token": game.token, "x-character": id }, body);
+  const state = async () => (await game.api("GET", "")).body;
+  return { ...game, ids, as, state };
+}
+
+describe("styled questions (p.5)", () => {
+  it("the printed example: Unlikely steps up to a D10, a 9 is YES, and 1 Style becomes 1 Edge", async () => {
+    const { ask, ids, state } = await crewed(2);
+    fixed([9, 10]);
+    const { body } = await ask("unlikely", { by: ids[0], styled: true });
+    expect(body.event.data).toMatchObject({ dice: [{ size: 10, value: 9 }], answer: "yes", style: 0, by: { name: "Runner 1" } });
+    expect(body).toMatchObject({ edge: 1, crew: [{ style: 1 }] });
+    expect((await state()).crew[0].style).toBe(1);
+  });
+
+  it("cannot be pushed", async () => {
+    const { ask, api, ids } = await crewed(1);
+    fixed([3, 10]);
+    const { body } = await ask("unlikely", { by: ids[0], styled: true });
+    expect(body.openEventId).toBeNull();
+    expect((await api("POST", `/queries/${body.event.id}/push`)).status).toBe(409);
+  });
+
+  it("are refused above Near Certain, and without a Style to spend", async () => {
+    const { ask, ids, state } = await crewed(0, 1);
+    expect((await ask("near-certain", { by: ids[1], styled: true })).status).toBe(400);
+    expect((await ask("even", { by: ids[0], styled: true })).status).toBe(409);
+    expect((await ask("even", { styled: true })).status).toBe(400); // who spends it?
+    expect(await state()).toMatchObject({ edge: 0, seq: 0 });
+  });
+
+  it("a stranger's step down comes first, then the step up", async () => {
+    const { ask, api, ids } = await crewed(1);
+    await api("PUT", "/meters", { surveillance: 4 });
+    fixed([12, 12], [12, 12]);
+    expect((await ask("near-certain", { by: ids[0], styled: true, stranger: true })).body.event.data.confidence).toBe("near-certain");
+  });
+
+  it("a maximum roll pays 1 Style to whoever asked, pushed or not", async () => {
+    const { ask, api, ids, state } = await crewed(0, 10);
+    fixed([10, 10], [3, 10], [8, 8], [10, 10]);
+    await ask("even", { by: ids[0] });
+    const { id } = (await ask("even", { by: ids[0] })).body.event;
+    await api("POST", `/queries/${id}/push`);
+    await ask("even", { by: ids[1] }); // the sheet holds 10 at most
+    expect((await state()).crew.map((c: { style: number }) => c.style)).toEqual([2, 10]);
+  });
+
+  it("without a crew in the app, still count the Edge", async () => {
+    const { ask } = await adventure();
+    fixed([7, 12]);
+    expect((await ask("even", { styled: true })).body.edge).toBe(1);
+  });
+});
+
+describe("system Edge (pp.11 to 13)", () => {
+  it("the printed ledger: 2 Edge plus 1 Style arms it, then a 4 on Sprawl costs 3 and leaves 0", async () => {
+    const { api, ask, ids } = await crewed(1);
+    await api("PUT", "/edge", { edge: 2 });
+    await api("POST", "/scenes", { title: "The dock" });
+    fixed([7, 10], [4, 10]);
+    expect((await api("POST", `/crew/${ids[0]}/style`)).body).toMatchObject({ edge: 3, spendDue: false });
+    expect((await ask("even", { check: true })).body.spendDue).toBe(true);
+    expect((await ask("even")).status).toBe(409);
+    expect((await api("POST", "/scenes", { title: "Next" })).status).toBe(409);
+    const spent = await api("POST", "/spends", { context: "sprawl" });
+    expect(spent.body).toMatchObject({ edge: 0, spendDue: false, event: { data: { name: "ENVIRONMENTAL HAZARD", cost: 3 } } });
+    expect((await api("POST", "/spends", { context: "sprawl" })).status).toBe(409);
+  });
+
+  it("holds below 3", async () => {
+    const { api, ask } = await adventure();
+    await api("PUT", "/edge", { edge: 2 });
+    await api("POST", "/scenes", { title: "The dock" });
+    fixed([7, 10]);
+    expect((await ask("even", { check: true })).body.spendDue).toBe(false);
+  });
+
+  it("spends once at the scene start, even when the Check brings a twist, and after each later twist", async () => {
+    const { api, ask } = await adventure({ surveillance: 7 });
+    await api("PUT", "/edge", { edge: 9 });
+    await api("POST", "/scenes", { title: "The dock" });
+    fixed([7, 10], [5, 10], [1, 10], [9, 10], [7, 10], [2, 10]);
+    expect((await ask("even", { check: true })).body).toMatchObject({ spendDue: true, event: { data: { twist: { name: "POSTED" } } } });
+    expect((await api("POST", "/spends", { context: "sprawl" })).body).toMatchObject({ edge: 8, spendDue: false });
+    expect((await ask("even")).body.spendDue).toBe(false); // no twist, no spend
+    expect((await ask("even")).body.spendDue).toBe(true);
+  });
+
+  it("waits for a NO to be accepted or pushed", async () => {
+    const { api, ask } = await adventure();
+    await api("PUT", "/edge", { edge: 3 });
+    await api("POST", "/scenes", { title: "The dock" });
+    fixed([3, 10]);
+    const { body } = await ask("even", { check: true });
+    expect(body.spendDue).toBe(false);
+    expect((await api("POST", `/queries/${body.event.id}/accept`)).body.spendDue).toBe(true);
+    expect((await api("PUT", "/edge", { edge: 0 })).body).toMatchObject({ edge: 0, spendDue: false }); // emptied by hand
+  });
+
+  // Typed from the printed table, p.12. A 1-3 cost is paid as 3.
+  const TABLE: Record<string, string[]> = {
+    sprawl: ["ENCOUNTER 1", "ENCOUNTER 1", "ENCOUNTER 1", "ENVIRONMENTAL HAZARD 3", "ENVIRONMENTAL HAZARD 3", "INNOCENT IN DANGER 2", "PERSONAL PROBLEM 3", "LOST POSSESSION 3", "EDGE OF SANITY 3", "MALFUNCTION 3"],
+    combat: ["EMPTY CLIP 1", "EMPTY CLIP 1", "EMPTY CLIP 1", "TAKE THE INITIATIVE 1", "TAKE THE INITIATIVE 1", "REACTION 1", "REROLL 2", "REINFORCEMENTS 3", "REINFORCEMENTS 3", "MALFUNCTION 3"],
+    system: ["OVERNET/DEEP WEB ENCOUNTER 1", "OVERNET/DEEP WEB ENCOUNTER 1", "OVERNET SCRUTINY 3", "AI SENTIENCE +1 2", "AI SENTIENCE +1 2", "REROLL 2", "REROLL 2", "DAEMON SUMMONING 3", "DAEMON SUMMONING 3", "MALFUNCTION 3"],
+  };
+  it.each(Object.keys(TABLE))("reads every row of the %s column", (context) => {
+    const rows = TABLE[context].map((_, i) => systemSpend(context as "sprawl", i + 1, 5, 1));
+    expect(rows.map((r) => `${r.name} ${r.cost}`)).toEqual(TABLE[context]);
+  });
+
+  it("pays an AI's new level, and holds when that is more than the pool or past 5", () => {
+    expect(systemSpend("system", 4, 3, 2)).toMatchObject({ cost: 3, sentience: 3 });
+    expect(systemSpend("system", 5, 3, 3)).toMatchObject({ cost: 0, held: true });
+    expect(systemSpend("system", 5, 9, 5)).toMatchObject({ cost: 0, held: true });
+  });
+});
+
+describe("the crew", () => {
+  it("import a saved sheet with every field intact, and show what the journal needs", async () => {
+    const { api, token } = await adventure();
+    const sheet = sheetWith("Vesper", 3, { notes: "Owes Ilse", portrait: "data:image/png;base64,AAAA" });
+    const { status, body } = await api("POST", "/crew", { sheet });
+    expect(status).toBe(201);
+    expect(body.crew).toEqual([{ id: body.id, name: "Vesper", concept: "Ghost", profession: "Courier", health: 5, resolve: 3, firewall: 5, style: 3, rev: 1 }]);
+    const opened = await call("GET", "/api/character", { "x-link-token": token, "x-character": body.id });
+    expect(opened.body.sheet).toEqual(sheet);
+  });
+
+  it("save from the sheet, blank ones too, and only within their own adventure", async () => {
+    const one = await adventure();
+    const other = await crewed(1);
+    const { id } = (await one.api("POST", "/crew")).body;
+    const mine = { "x-link-token": one.token, "x-character": id };
+    expect((await call("PUT", "/api/character", mine, { sheet: sheetWith("Okoro", 1), baseRev: 1 })).body.rev).toBe(2);
+    expect((await one.api("GET", "")).body.crew[0]).toMatchObject({ name: "Okoro", style: 1 });
+    for (const headers of [{ "x-link-token": other.token, "x-character": id }, { "x-link-token": one.token, "x-character": other.ids[0] }, { "x-character": id }] as Record<string, string>[]) {
+      expect((await call("GET", "/api/character", headers)).status).toBe(401);
+      expect((await call("PUT", "/api/character", headers, { sheet: {}, overwrite: true })).status).toBe(401);
+    }
+    expect((await other.api("POST", `/crew/${id}/style`)).status).toBe(404);
+    expect((await other.api("DELETE", `/crew/${id}`)).status).toBe(404);
+    expect((await other.ask("even", { by: id })).status).toBe(400);
+  });
+
+  it("open for the signed-in owner without the link, and never through a group's GM link", async () => {
+    const { ids, state } = await crewed(1);
+    const id = (await state()).id;
+    expect((await call("GET", "/api/character", { ...SIGNED_IN, "x-campaign": id, "x-character": ids[0] })).status).toBe(200);
+    expect((await call("GET", "/api/character", { "x-campaign": id, "x-character": ids[0] })).status).toBe(401);
+    const group = await call("POST", "/api/campaigns", {}, { name: "Group" });
+    const gm = { "x-link-token": new URL(group.body.gmLink).hash.replace("#gm=", "") };
+    const member = (await call("POST", "/api/roster/characters", gm)).body.id;
+    expect((await call("GET", "/api/character", { ...gm, "x-character": member })).status).toBe(401);
+  });
+
+  it("can leave and be put back", async () => {
+    const { api, ids, as } = await crewed(1, 1);
+    expect((await api("DELETE", `/crew/${ids[0]}`)).body.crew).toHaveLength(1);
+    expect((await as(ids[0], "GET", "/api/character")).status).toBe(401);
+    expect((await api("POST", `/crew/${ids[0]}/restore`)).body.crew).toHaveLength(2);
+  });
+
+  it("have their sheet rolls and pushes told in the story, and Style spent on a roll goes to the system", async () => {
+    const { ids, as, state, api } = await crewed(2);
+    fixed([4, 10], [3, 8], [2, 10], [1, 8]);
+    const rolled = await as(ids[0], "POST", "/api/rolls", { label: "STEALTH", dice: [10, 8], modifier: 0, attribute: "flex" });
+    expect(rolled.status).toBe(201);
+    expect((await state()).events.at(-1)).toMatchObject({ kind: "roll", data: { by: { name: "Runner 1" }, label: "STEALTH", outcome: "Failed", dice: "D10 = 4, D8 = 3" } });
+    await as(ids[0], "POST", `/api/rolls/${rolled.body.id}/push`);
+    const { events } = await state();
+    expect(events).toHaveLength(1);
+    expect(events[0].data.pushed).toEqual({ outcome: "Failed", dice: "D10 = 2, D8 = 1", also: ["Take a physical Condition", "Gain 1 Style", "Fumble"] }); // core p.225
+    fixed([7, 10], [3, 8]);
+    await as(ids[0], "POST", "/api/rolls", { label: "SHOOT", dice: [10, 8], modifier: 0, styleSpent: 2 });
+    expect(await state()).toMatchObject({ edge: 2, seq: 2 });
+    const { markdown } = (await api("GET", "/markdown")).body;
+    expect(markdown).toContain("> **Runner 1, STEALTH: Failed.** (D10 = 4, D8 = 3)\n>\n> **Pushed: Failed.** (D10 = 2, D8 = 1. Take a physical Condition. Gain 1 Style. Fumble)");
+    expect(markdown).toContain("**Runner 1, SHOOT: 3 successes.** (D10 = 7, D8 = 3. 2 Style spent, the system gains 2 Edge)");
+    expect(markdown).toContain("System Edge 2");
+    expect(markdown).toContain("## Crew\n\n- Runner 1, Ghost, Courier");
+  });
+
+  it("keep rolling while the journal is written to at the same moment", async () => {
+    const { ids, as, api, state } = await crewed(1);
+    const all = await Promise.all([as(ids[0], "POST", "/api/rolls", { label: "MELEE", dice: [6, 6], modifier: 0 }), api("POST", "/keywords", { question: "Who?" }), as(ids[0], "POST", "/api/rolls", { label: "FIX", dice: [6, 6], modifier: 0 })]);
+    const kinds = (await state()).events.map((e: { kind: string }) => e.kind);
+    expect(kinds.filter((k: string) => k === "roll")).toHaveLength(2);
+    expect(all[0].status).toBe(201);
   });
 });

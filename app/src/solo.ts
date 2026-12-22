@@ -1,12 +1,14 @@
-// Solo adventures: PROXIE questions, both Game Meters, and the journal of events, scenes and notes. Only a signed-in address
+// Solo adventures: PROXIE questions, the Game Meters, system Edge, the crew, and the journal of events, scenes and notes. Only a signed-in address
 // in SOLO_EMAILS can create an adventure, because the rulebook's tables are sent to whoever plays one. Its
 // secret link opens it, or signing in with that address.
 import { ACCOUNT_SCRIPT } from "./account-script";
-import { isJournalDoc, storyMarkdown, type DocNode, type Item } from "./journal";
+import { addToCrew, crewMember, crewName, gained, listCrew, setRemoved, setStyle, type CrewMember } from "./crew";
+import { isJournalDoc, rollStory, storyMarkdown, type DocNode, type Item } from "./journal";
 import page from "./solo-page.html";
 import { SECTORS } from "./sectors";
-import { CONFIDENCES, MAX_METER, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, pushDie, readPush, readQuery, relevantMeter, rollDie, searchKeywords, stepDown, type Confidence, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
-import type { DieSize } from "./roll";
+import { ARMED_AT, CONFIDENCES, MAX_METER, MAX_SENTIENCE, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, pushDie, readPush, readQuery, relevantMeter, rollDie, searchKeywords, stepDown, stepUp, systemSpend, type Confidence, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
+import { EDGE_SPENDS, type SpendContext } from "./proxie-tables";
+import type { DieSize, RollRequest, RollResult } from "./roll";
 import { random } from "./rolls";
 import { maySolo, savedCampaignId, saveStatement, sessionEmail } from "./account";
 import { hashToken, newToken } from "./tokens";
@@ -17,11 +19,13 @@ const MAX_QUESTION_CHARS = 500;
 const MAX_NOTE_CHARS = 100_000;
 const MAX_ITEM_CHARS = 300;
 const MAX_ITEMS = 200;
+const MAX_EDGE = 99;
 const LOG_LIMIT = 2000; // the page shows this many events; Markdown has them all
 
-type Adventure = Meters & { id: string; name: string; openEventId: string | null; seq: number };
-type EventKind = "query" | "push" | "accept" | "meters" | "keywords" | "scene";
-type Query = QueryRoll & { question: string; confidence: Confidence; judged: Confidence; meter: Meter; typed: boolean; open: boolean; twist: TwistRoll | null; check?: true };
+type Adventure = Meters & { id: string; name: string; openEventId: string | null; seq: number; edge: number; spendDue: number };
+type EventKind = "query" | "push" | "accept" | "meters" | "keywords" | "scene" | "edge" | "spend" | "style" | "roll";
+type Who = { id: string; name: string };
+type Query = QueryRoll & { question: string; confidence: Confidence; judged: Confidence; meter: Meter; typed: boolean; open: boolean; twist: TwistRoll | null; check?: true; by?: Who; styled?: true };
 
 const error = (status: number, message: string) => Response.json({ error: message }, { status });
 
@@ -65,18 +69,44 @@ async function createAdventure(request: Request, env: Env): Promise<Response> {
   return Response.json({ name, link: `${new URL(request.url).origin}/solo#adventure=${token}` }, { status: 201 });
 }
 
+const ADVENTURE =
+  "SELECT campaign.id AS id, campaign.name AS name, surveillance, survival, open_event_id AS openEventId, seq, edge, spend_due AS spendDue " +
+  "FROM solo_adventure JOIN campaign ON campaign.id = solo_adventure.campaign_id WHERE ";
+
 async function identify(request: Request, env: Env): Promise<Adventure | Response> {
   const token = request.headers.get("x-link-token");
   // Without a link, a signed-in person opens an adventure saved to their address (see account.ts).
   const saved = token ? null : await savedCampaignId(request, env);
   if (!token && !saved) return error(401, "Missing link token");
-  const adventure = await env.DB.prepare(
-    "SELECT campaign.id AS id, campaign.name AS name, surveillance, survival, open_event_id AS openEventId, seq " +
-      "FROM solo_adventure JOIN campaign ON campaign.id = solo_adventure.campaign_id WHERE token_hash = ?1 OR campaign.id = ?2",
-  )
+  const adventure = await env.DB.prepare(ADVENTURE + "token_hash = ?1 OR campaign.id = ?2")
     .bind(token ? await hashToken(token) : null, saved)
     .first<Adventure>();
   return adventure ?? error(401, "Unknown link token");
+}
+
+// Who a sheet's calls speak for: the character named in x-character, if this adventure's link or owner may open it.
+export async function soloCharacter(request: Request, env: Env, characterId: string) {
+  const adventure = await identify(request, env);
+  if (adventure instanceof Response || !(await crewMember(env, adventure.id, characterId))) return null;
+  return { kind: "edit" as const, name: adventure.name, characterId, campaignId: adventure.id, solo: true as const };
+}
+
+// A roll or push made on a crew sheet is told in the story too, and the Style it spent goes to the system.
+export async function tellRoll(env: Env, caller: { campaignId: string; characterId: string }, response: Response): Promise<Response> {
+  if (!response.ok) return response;
+  const { id, roller, label, request, result } = (await response.clone().json()) as { id: string; roller: string; label: string; request: RollRequest; result: RollResult };
+  const data = { rollId: id, by: { id: caller.characterId, name: roller }, label, ...rollStory(request, result) };
+  if (result.push) {
+    await env.DB.prepare("UPDATE solo_event SET data = ? WHERE campaign_id = ? AND kind = 'roll' AND json_extract(data, '$.rollId') = ?").bind(JSON.stringify(data), caller.campaignId, id).run();
+    return response;
+  }
+  // The journal may be adding an event at the same moment, so a clash is tried again.
+  for (let tries = 0; tries < 5; tries++) {
+    const adventure = (await env.DB.prepare(ADVENTURE + "campaign.id = ?").bind(caller.campaignId).first<Adventure>())!;
+    const told = await record(env, adventure, "roll", data, { edge: adventure.edge + (request.styleSpent ?? 0) });
+    if (told.ok) break;
+  }
+  return response;
 }
 
 async function readStory(env: Env, adventure: Adventure, limit: number) {
@@ -93,31 +123,35 @@ async function readStory(env: Env, adventure: Adventure, limit: number) {
 }
 
 async function loadAdventure(env: Env, adventure: Adventure): Promise<Response> {
-  const { id, name, surveillance, survival, openEventId, seq } = adventure;
-  return Response.json({ id, name, surveillance, survival, openEventId, seq, sectors: SECTORS, ...(await readStory(env, adventure, LOG_LIMIT)) });
+  const crew = await listCrew(env, adventure.id);
+  return Response.json({ ...adventure, spendDue: adventure.spendDue === 1, sectors: SECTORS, crew, ...(await readStory(env, adventure, LOG_LIMIT)) });
 }
 
 async function markdown(env: Env, adventure: Adventure): Promise<Response> {
-  return Response.json({ markdown: storyMarkdown({ ...adventure, ...(await readStory(env, adventure, -1)) }) });
+  return Response.json({ markdown: storyMarkdown({ ...adventure, crew: await listCrew(env, adventure.id), ...(await readStory(env, adventure, -1)) }) });
 }
 
 // Writes the event and the state after it together, so the meters always match the log.
-async function record(env: Env, adventure: Adventure, kind: EventKind, data: object, change: { meters?: Meters; open?: boolean } = {}): Promise<Response> {
+// spends: this is a moment when an armed system spends (p.12); false once it has. style: a sheet's Style afterwards.
+async function record(env: Env, adventure: Adventure, kind: EventKind, data: object, change: { meters?: Meters; open?: boolean; edge?: number; spends?: boolean; style?: { id: string; now: number } } = {}): Promise<Response> {
   const id = crypto.randomUUID();
   const seq = adventure.seq + 1;
   const createdAt = Date.now();
   const { surveillance, survival } = change.meters ?? adventure;
   const openEventId = change.open === undefined ? adventure.openEventId : change.open ? id : null;
+  const edge = Math.min(change.edge ?? adventure.edge, MAX_EDGE);
+  const spendDue = edge >= ARMED_AT && (change.spends ?? adventure.spendDue === 1);
   try {
     await env.DB.batch([
       env.DB.prepare("INSERT INTO solo_event (id, campaign_id, seq, kind, data, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(id, adventure.id, seq, kind, JSON.stringify(data), createdAt),
-      env.DB.prepare("UPDATE solo_adventure SET surveillance = ?, survival = ?, open_event_id = ?, seq = ? WHERE campaign_id = ?").bind(surveillance, survival, openEventId, seq, adventure.id),
+      env.DB.prepare("UPDATE solo_adventure SET surveillance = ?, survival = ?, open_event_id = ?, seq = ?, edge = ?, spend_due = ? WHERE campaign_id = ?").bind(surveillance, survival, openEventId, seq, edge, Number(spendDue), adventure.id),
+      ...(change.style ? [setStyle(env, change.style.id, change.style.now)] : []),
     ]);
   } catch (e) {
     if (/UNIQUE constraint failed: solo_event/.test(String(e))) return error(409, "The adventure changed in another tab");
     throw e;
   }
-  return Response.json({ event: { id, seq, kind, data, createdAt }, surveillance, survival, openEventId }, { status: 201 });
+  return Response.json({ event: { id, seq, kind, data, createdAt }, surveillance, survival, openEventId, edge, spendDue, ...(change.style && { crew: await listCrew(env, adventure.id) }) }, { status: 201 });
 }
 
 // Dice rolled here, or typed in from the table.
@@ -142,6 +176,19 @@ async function alreadyAsked(env: Env, adventure: Adventure, kind: "query" | "key
 }
 const repeated = () => Response.json({ error: "You already asked this, and the answer stands", repeated: true }, { status: 409 });
 
+// The character a request names in "by", or null when it names none.
+async function readWho(env: Env, adventure: Adventure, by: unknown): Promise<CrewMember | null | Response> {
+  if (by == null) return null;
+  return (typeof by === "string" && (await crewMember(env, adventure.id, by))) || error(400, "by must be one of the crew");
+}
+const who = (member: CrewMember): Who => ({ id: member.id, name: crewName(member) });
+
+// What stops the next question or scene: an answer still open, or a spend the system makes first (p.12).
+function blocked(adventure: Adventure): Response | null {
+  if (adventure.openEventId) return error(409, "Accept or push the last answer first");
+  return adventure.spendDue ? error(409, "The system is armed. Roll what it spends first") : null;
+}
+
 // Each scene has one Check: does it start the way you expect? (p.17)
 async function needsCheck(env: Env, adventure: Adventure): Promise<boolean> {
   const row = await env.DB.prepare(
@@ -153,31 +200,46 @@ async function needsCheck(env: Env, adventure: Adventure): Promise<boolean> {
 }
 
 async function ask(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
-  if (adventure.openEventId) return error(409, "Accept or push the last answer first");
+  const stop = blocked(adventure);
+  if (stop) return stop;
   const question = readQuestion(body.question);
   if (question instanceof Response) return question;
   const judged = body.confidence as Confidence;
   if (!CONFIDENCES.includes(judged)) return error(400, `confidence must be one of ${CONFIDENCES.join(", ")}`);
   const choice = body.meter as Meter | "higher";
   if (choice !== "higher" && !METERS.includes(choice)) return error(400, "meter must be surveillance, survival or higher");
-  for (const flag of ["stranger", "changed", "check"]) {
+  for (const flag of ["stranger", "changed", "check", "styled"]) {
     if (body[flag] != null && typeof body[flag] !== "boolean") return error(400, `${flag} must be true or false`);
   }
   if (body.check === true) {
     if (!(await needsCheck(env, adventure))) return error(409, "This scene has had its Check");
   } else if (body.changed !== true && (await alreadyAsked(env, adventure, "query", question))) return repeated();
-  const confidence = body.stranger === true && adventure.surveillance >= STRANGER_LEVEL ? stepDown(judged) : judged;
+  const member = await readWho(env, adventure, body.by);
+  if (member instanceof Response) return member;
+  const plain = body.stranger === true && adventure.surveillance >= STRANGER_LEVEL ? stepDown(judged) : judged;
+  const styled = body.styled === true;
+  const confidence = styled ? stepUp(plain) : plain;
+  if (!confidence) return error(400, "Near certain is already the best odds");
+  if (styled) {
+    if (!member && (await listCrew(env, adventure.id)).length) return error(400, "Choose who spends the Style");
+    if (member && member.style < 1) return error(409, `${crewName(member)} has no Style to spend`);
+  }
   const sizes = diceFor(confidence);
   const values = rollOrTyped(sizes, body.typed);
   if (values instanceof Response) return values;
   const read = readQuery(sizes, values);
   const meter = relevantMeter(choice, adventure);
   // Only the final die is checked for a twist, so a NO that can be pushed waits (ruling in the spec).
-  const open = isNo(read.answer) && pushDie(confidence) !== null;
+  const open = isNo(read.answer) && pushDie(confidence) !== null && !styled;
   const twist = open ? null : checkTwist(read.value, meter, adventure, random);
-  const query: Query = { question, confidence, judged, meter, typed: body.typed != null, ...read, open, twist, ...(body.check === true ? { check: true as const } : {}) };
-  return record(env, adventure, "query", query, { open });
+  const query: Query = { question, confidence, judged, meter, typed: body.typed != null, ...read, open, twist, ...(body.check === true && { check: true as const }), ...(member && { by: who(member) }), ...(styled && { styled: true as const }) };
+  const left = member && member.style - Number(styled);
+  const now = left !== null && read.style ? gained(left) : left;
+  return record(env, adventure, "query", query, { open, edge: adventure.edge + Number(styled), ...(!open && spendsAfter(query, twist)), ...(member && now !== null && now !== member.style && { style: { id: member.id, now } }) });
 }
+
+// An armed system spends once at the start of a scene, after its Check, and after any twist (p.12).
+const spendsAfter = (query: Query, twist: TwistRoll | null) => (query.check || twist ? { spends: true } : {});
 
 async function openQuery(env: Env, adventure: Adventure, id: string): Promise<Query | Response> {
   const row = await env.DB.prepare("SELECT data FROM solo_event WHERE id = ? AND campaign_id = ? AND kind = 'query'").bind(id, adventure.id).first<{ data: string }>();
@@ -189,7 +251,8 @@ async function openQuery(env: Env, adventure: Adventure, id: string): Promise<Qu
 async function accept(env: Env, adventure: Adventure, id: string): Promise<Response> {
   const query = await openQuery(env, adventure, id);
   if (query instanceof Response) return query;
-  return record(env, adventure, "accept", { queryId: id, twist: checkTwist(query.value, query.meter, adventure, random) }, { open: false });
+  const twist = checkTwist(query.value, query.meter, adventure, random);
+  return record(env, adventure, "accept", { queryId: id, twist }, { open: false, ...spendsAfter(query, twist) });
 }
 
 async function pushQuery(env: Env, adventure: Adventure, id: string, body: Record<string, unknown>): Promise<Response> {
@@ -204,7 +267,8 @@ async function pushQuery(env: Env, adventure: Adventure, id: string, body: Recor
   const meters = { surveillance: adventure.surveillance, survival: adventure.survival };
   const raised = read.value === 1 && meters[query.meter] < MAX_METER;
   if (raised) meters[query.meter]++;
-  return record(env, adventure, "push", { queryId: id, meter: query.meter, typed: body.typed != null, ...read, twist, raised }, { meters, open: false });
+  const member = read.style && query.by ? await crewMember(env, adventure.id, query.by.id) : null; // null too if they have left the crew
+  return record(env, adventure, "push", { queryId: id, meter: query.meter, typed: body.typed != null, ...read, twist, raised }, { meters, open: false, ...spendsAfter(query, twist), ...(member && { style: { id: member.id, now: gained(member.style) } }) });
 }
 
 async function setMeters(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
@@ -220,6 +284,36 @@ async function setMeters(env: Env, adventure: Adventure, body: Record<string, un
     return error(400, `Meters must be whole numbers from 0 to ${MAX_METER}`);
   }
   return record(env, adventure, "meters", { from: before, to }, { meters: to as Meters });
+}
+
+// Edge set by hand: Style spent away from the app, or an empty pool after the job and a downtime scene (p.13).
+async function setEdge(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
+  const { edge } = body;
+  if (!Number.isInteger(edge) || (edge as number) < 0 || (edge as number) > MAX_EDGE) return error(400, `edge must be a whole number from 0 to ${MAX_EDGE}`);
+  return record(env, adventure, "edge", { from: adventure.edge, to: edge }, { edge: edge as number });
+}
+
+// The system's own turn: a D10 on the column for what is going on, paid from the pool (p.12).
+async function spend(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
+  if (adventure.openEventId) return error(409, "Accept or push the last answer first");
+  if (!adventure.spendDue) return error(409, "The system has nothing to spend now");
+  const context = body.context as SpendContext;
+  if (!Object.hasOwn(EDGE_SPENDS, String(context))) return error(400, "context must be sprawl, combat or system");
+  const sentience = context === "system" ? body.sentience : 0;
+  if (!Number.isInteger(sentience) || (sentience as number) < 0 || (sentience as number) > MAX_SENTIENCE) return error(400, `sentience must be the AI's level now, 0 to ${MAX_SENTIENCE}`);
+  const values = rollOrTyped([10], body.typed);
+  if (values instanceof Response) return values;
+  const spent = systemSpend(context, values[0], adventure.edge, sentience as number);
+  const edge = adventure.edge - spent.cost;
+  return record(env, adventure, "spend", { ...spent, typed: body.typed != null, from: adventure.edge, to: edge }, { edge, spends: false });
+}
+
+// 1 Style spent on anything the app does not roll, such as a concept talent. The system gains 1 Edge (p.12).
+async function spendStyle(env: Env, adventure: Adventure, id: string): Promise<Response> {
+  const member = await crewMember(env, adventure.id, id);
+  if (!member) return error(404, "Not found");
+  if (member.style < 1) return error(409, `${crewName(member)} has no Style to spend`);
+  return record(env, adventure, "style", { by: who(member), edge: adventure.edge + 1 }, { edge: adventure.edge + 1, style: { id, now: member.style - 1 } });
 }
 
 async function search(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
@@ -245,7 +339,8 @@ function readText(value: unknown, field: string, max: number): string | Response
 }
 
 async function startScene(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
-  if (adventure.openEventId) return error(409, "Accept or push the last answer first");
+  const stop = blocked(adventure);
+  if (stop) return stop;
   const title = readText(body.title, "title", MAX_NAME_CHARS);
   return title instanceof Response ? title : record(env, adventure, "scene", { title });
 }
@@ -300,12 +395,18 @@ export async function handleSolo(request: Request, env: Env, pathname: string): 
   if (adventure instanceof Response) return adventure;
   if (pathname === "/api/solo" && method === "GET") return loadAdventure(env, adventure);
   if (pathname === "/api/solo/markdown" && method === "GET") return markdown(env, adventure);
+  if (pathname === "/api/solo/crew" && method === "POST") return addToCrew(request, env, adventure.id); // a sheet is larger than other bodies
   const [, part, id = "", verb = ""] = /^\/api\/solo\/([a-z]+)(?:\/([A-Za-z0-9-]+))?(?:\/([a-z]+))?$/.exec(pathname) ?? [];
   const handlers: Record<string, ((body: Record<string, unknown>) => Promise<Response>) | undefined> = {
     "POST queries": (body) => ask(env, adventure, body),
     "POST queries/id/push": (body) => pushQuery(env, adventure, id, body),
     "POST queries/id/accept": () => accept(env, adventure, id),
     "PUT meters": (body) => setMeters(env, adventure, body),
+    "PUT edge": (body) => setEdge(env, adventure, body),
+    "POST spends": (body) => spend(env, adventure, body),
+    "POST crew/id/style": () => spendStyle(env, adventure, id),
+    "DELETE crew/id": () => setRemoved(env, adventure.id, id, true),
+    "POST crew/id/restore": () => setRemoved(env, adventure.id, id, false),
     "POST keywords": (body) => search(env, adventure, body),
     "POST keywords/id/again": () => searchAgain(env, adventure, id),
     "POST scenes": (body) => startScene(env, adventure, body),

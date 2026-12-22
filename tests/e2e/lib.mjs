@@ -43,7 +43,7 @@ export async function start(vars = {}) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     if (req.url === "/__result") { res.end(); onResult?.(JSON.parse(Buffer.concat(chunks).toString())); return; }
-    const r = await fetch(UP + req.url, { method: req.method, headers: { "x-link-token": req.headers["x-link-token"] ?? "", "x-campaign": req.headers["x-campaign"] ?? "", cookie, "content-type": "application/json" }, body: chunks.length ? Buffer.concat(chunks) : undefined });
+    const r = await fetch(UP + req.url, { method: req.method, headers: { "x-link-token": req.headers["x-link-token"] ?? "", "x-campaign": req.headers["x-campaign"] ?? "", "x-character": req.headers["x-character"] ?? "", cookie, "content-type": "application/json" }, body: chunks.length ? Buffer.concat(chunks) : undefined });
     if (r.headers.has("set-cookie")) cookie = r.headers.get("set-cookie").split(";")[0];
     let body = Buffer.from(await r.arrayBuffer());
     if (req.url === "/" || req.url === "/solo") {

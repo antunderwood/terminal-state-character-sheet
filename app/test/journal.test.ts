@@ -153,7 +153,7 @@ Vesper has the badge.
 
 ---
 
-Surveillance 0, Survival 2
+Surveillance 0, Survival 2, System Edge 0
 
 ## Threads
 

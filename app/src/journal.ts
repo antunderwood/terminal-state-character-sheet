@@ -1,4 +1,6 @@
-// Notes in the solo journal: which editor documents are accepted, and the whole story as Markdown.
+// The solo journal: which editor documents are accepted as notes, how a sheet roll is told, and the whole story as Markdown.
+import type { DieResult, RollRequest, RollResult } from "./roll";
+
 export type DocNode = { type: string; attrs?: Record<string, unknown>; content?: DocNode[]; marks?: { type: string }[]; text?: string };
 export type StoryEvent = { id: string; seq: number; kind: string; data: any };
 export type Item = { list: "thread" | "cast"; text: string; done: boolean };
@@ -31,6 +33,44 @@ function validNode(node: unknown, depth: number): boolean {
   return content === undefined || (Array.isArray(content) && content.every((c) => isObject(c) && holds.includes(c.type as string) && validNode(c, depth + 1)));
 }
 export const isJournalDoc = (value: unknown): value is DocNode => isObject(value) && value.type === "doc" && validNode(value, 0);
+
+// ---- Rolls made on a crew sheet ----
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const steps = (n: number) => count(n, "Step", "Steps");
+const outcome = (r: { success: boolean; successes: number }) => (r.success ? count(r.successes, "success", "successes") : "Failed");
+const faces = (dice: DieResult[]) => dice.map((d) => `D${d.size} = ${d.value}${d.kind === "base" ? "" : ` (${d.kind})`}`).join(", ");
+
+function checkOutcome(request: RollRequest, r: RollResult): string {
+  const drop = r.drop ?? 0;
+  if (request.check === "armor") return (r.successes ? `Stops ${r.successes} damage` : "Stops no damage") + (drop ? `, armor drops ${steps(drop)} if any gets through` : "");
+  if (request.check === "firewall") return `Cancels ${r.successes || "none"} of the hack` + (drop ? `, ${drop} Breach if it gets through` : "");
+  const name = request.check === "ammo" ? "Ammo die" : "Cred";
+  return drop ? `${name} drops ${steps(drop)}` : `${name} holds`;
+}
+
+// The outcome in words, and what came with it. Kept with the event, so the page and the Markdown say the same.
+export function rollStory(request: RollRequest, r: RollResult): { face: number; outcome: string; dice: string; also: string[]; pushed?: { outcome: string; dice: string; also: string[] } } {
+  const face = Math.max(...(r.push?.after ?? r.dice).map((d) => d.value));
+  if (request.check) return { face, outcome: checkOutcome(request, r), dice: faces(r.dice), also: [] };
+  const also = [
+    r.mishap && "Mishap",
+    request.styleSpent && `${request.styleSpent} Style spent, the system gains ${request.styleSpent} Edge`,
+    r.style > 0 && `Gain ${r.style} Style`,
+    r.ammo && (r.ammo.empty ? "The weapon is empty" : "Ammo holds"),
+  ].filter((line): line is string => !!line);
+  const told = { face, outcome: outcome(r), dice: faces(r.dice), also };
+  const p = r.push;
+  if (!p) return told;
+  const after = [
+    p.condition && `Take a ${p.condition} Condition`,
+    p.styleGained > 0 && `Gain ${p.styleGained} Style`,
+    p.fumble && "Fumble",
+    p.jam && "Jam",
+    p.glitch && "Glitch",
+    p.reliability?.drops && "Reliability drops 1 Step",
+  ].filter((line): line is string => !!line);
+  return { ...told, pushed: { outcome: outcome(p), dice: faces(p.after), also: after } };
+}
 
 // ---- Markdown ----
 // Characters that would start formatting are escaped, so the file shows what was typed.
@@ -85,17 +125,24 @@ function eventMarkdown(event: StoryEvent, events: StoryEvent[]): string {
     return quote([d.sector ? `**Sector ${d.sector.number}, ${plainMarkdown(d.sector.name)}.** Surveillance ${d.to.surveillance}, Survival ${d.to.survival}.` : moves.length ? moves.join(", ") + "." : null]);
   }
   if (event.kind === "keywords") return quote([`**${d.action.word} / ${d.subject.word}.** ${plainMarkdown(d.question)}`]);
+  if (event.kind === "edge") return quote([`System Edge ${d.from} to ${d.to}.`]);
+  if (event.kind === "style") return quote([`${plainMarkdown(d.by.name)} spends 1 Style. System Edge ${d.edge}.`]);
+  if (event.kind === "spend") return quote([`**The system spends: ${d.name}.** ${plainMarkdown(d.text)} (D10 = ${d.roll}, Edge ${d.from} to ${d.to})`]);
+  if (event.kind === "roll") {
+    const line = (r: { outcome: string; dice: string; also: string[] }, first: string) => `**${first}${r.outcome}.** (${[r.dice, ...r.also].join(". ")})`;
+    return quote([line(d, `${plainMarkdown(d.by.name)}, ${plainMarkdown(d.label)}: `), d.pushed && line(d.pushed, "Pushed: ")]);
+  }
   if (event.kind !== "query") return ""; // a push or accepted NO is told with its question
   const after = events.find((e) => (e.kind === "push" || e.kind === "accept") && e.data.queryId === event.id);
   return quote([
-    `**${ANSWERS[d.answer]}.** ${plainMarkdown(d.question)} (${d.check ? "Check, " : ""}${sentence(d.confidence)}, ${diceText(d.dice)})`,
+    `**${ANSWERS[d.answer]}.** ${plainMarkdown(d.question)} (${d.by ? plainMarkdown(d.by.name) + ", " : ""}${d.check ? "Check, " : ""}${sentence(d.confidence)}, ${diceText(d.dice)}${d.styled ? ", 1 Style spent" : ""})`,
     d.twist && twistText(d.twist),
     after?.kind === "push" && `**Pushed: ${ANSWERS[after.data.answer]}.** (${diceText(after.data.dice)}${after.data.raised ? `, ${METER[after.data.meter]} +1` : ""})`,
     after?.data.twist && twistText(after.data.twist),
   ]);
 }
 
-export function storyMarkdown(story: { name: string; surveillance: number; survival: number; events: StoryEvent[]; notes: { afterSeq: number; content: DocNode }[]; items: Item[] }): string {
+export function storyMarkdown(story: { name: string; surveillance: number; survival: number; edge: number; crew: { name: string | null; concept: string | null; profession: string | null }[]; events: StoryEvent[]; notes: { afterSeq: number; content: DocNode }[]; items: Item[] }): string {
   const notes = new Map(story.notes.map((n) => [n.afterSeq, noteMarkdown(n.content)]));
   const list = (title: string, items: string[]) => (items.length ? [`## ${title}`, items.join("\n")] : []);
   return (
@@ -104,7 +151,8 @@ export function storyMarkdown(story: { name: string; surveillance: number; survi
       notes.get(0),
       ...story.events.flatMap((e) => [eventMarkdown(e, story.events), notes.get(e.seq)]),
       "---",
-      `Surveillance ${story.surveillance}, Survival ${story.survival}`,
+      `Surveillance ${story.surveillance}, Survival ${story.survival}, System Edge ${story.edge}`,
+      ...list("Crew", story.crew.map((c) => `- ${[c.name?.trim() || "(unnamed)", ...[c.concept, c.profession].filter(Boolean)].map((t) => plainMarkdown(t!)).join(", ")}`)),
       ...list("Threads", story.items.filter((i) => i.list === "thread").map((i) => `- [${i.done ? "x" : " "}] ${plainMarkdown(i.text)}`)),
       ...list("Cast", story.items.filter((i) => i.list === "cast").map((i) => `- ${plainMarkdown(i.text)}`)),
     ]

@@ -85,7 +85,7 @@ id('check').click();o.checkQuestion=id('question').value;pick('likely');id('go')
 o.after=document.querySelector('[aria-current]').textContent;o.log=id('log').textContent;o.empty=id('question').value==='';
 document.querySelector('[data-view="markdown"]').click();await w(800);o.md=id('markdown').textContent;`, page);
   check("the writing is there after coming back", /<strong>Vesper runs now<\/strong>/.test(scene.back), scene);
-  check("a scene is named, checked and played", scene.title === "Scene 1: The dock" && scene.step === "2 Check" && /start the way I expect/.test(scene.checkQuestion) && scene.after === "3 Play" && scene.empty, scene);
+  check("a scene is named, checked and played", scene.title === "Scene 1: The dock" && scene.step === "2 Check" && /start the way I expect/.test(scene.checkQuestion) && scene.after === "4 Play" && scene.empty, scene);
   check("the story and its Markdown have the scene, the list and the Check", /Alarm/.test(scene.log) && /## Scene 1: The dock\n\n1\. Alarm\n\n> \*\*/.test(scene.md) && /\(Check, Likely/.test(scene.md), scene);
 
   const lists = await dump(made.hash, PRE + `
@@ -99,6 +99,38 @@ id('thread').querySelector('[type=checkbox]').click();await w(500);o.items=(awai
 type('Half a ');await meter('survival',-1,1);type('sentence');await w(50);o.text=document.querySelector('.ProseMirror').textContent;o.last=id('log').lastElementChild.textContent;
 id('log').lastElementChild.click();type('Next');await w(1500);o.notes=(await server('GET','')).notes.slice(-2).map(words);`, page);
   check("a meter move does not interrupt a sentence, and the story goes on after it", typing.text === "Half a sentence" && typing.last === "Go on writing" && /Half a sentence/.test(typing.notes[0]) && /Next/.test(typing.notes[1]), typing);
+
+  // The crew: two saved sheets, one opened and rolled from the journal, and an armed system that spends.
+  const crew = await dump(made.hash, PRE + `
+const state=()=>document.querySelectorAll('.member').length;
+const add=async(name,style)=>{const d=new DataTransfer();const s={_v:1,name,co:'Ghost',pr:'Courier',hp:'5',hpt0:true,rs:'4',fw:'5',body:'D8',melee:'D8'};for(let i=0;i<10;i++)s['st'+i]=i<style;d.items.add(new File([JSON.stringify(s)],'a.json'));id('crew-pick').files=d.files;const n=state();id('crew-pick').dispatchEvent(new Event('change'));for(let i=0;i<50&&state()===n;i++)await w(100)};
+o.none=!id('crew-none').hidden;await add('<b>Vesper</b>',2);await add('Okoro',0);
+const cardOf=i=>document.querySelectorAll('.member')[i];o.first=cardOf(0).innerText;o.html=cardOf(0).innerHTML;o.links=[...document.querySelectorAll('.member .open')].map(a=>a.getAttribute('href'));
+id('by').selectedIndex=1;id('by').dispatchEvent(new Event('change'));o.noStyle=id('styled').disabled;id('by').selectedIndex=0;id('by').dispatchEvent(new Event('change'));
+document.querySelector('[data-edge="1"]').click();document.querySelector('[data-edge="1"]').click();await w(1500);o.edgeLog=newest();
+id('styled').click();await ask('Is the badge good?','unlikely',9);o.styled=newest();o.edge=id('edge').textContent;o.edgeIs=id('edge-is').textContent;id('continue').click();
+id('scene-name').value='The van';id('close-scene').click();document.querySelector('#next button.main').click();await w(800);
+id('check').click();await ask(id('question').value,'near-certain',12,9);id('continue').click();await w(100);
+o.step=document.querySelector('[aria-current]').textContent;o.locked=id('go').disabled&&!id('owed').hidden;o.box=!id('spend-now').hidden;
+id('spend-typed').querySelector('input').value=4;id('spend').click();await w(50);await settled();o.spent=newest();o.left=id('edge').textContent;o.after=id('spend-now').hidden&&!id('go').disabled;
+document.querySelector('.member .row button').click();await w(600);o.spendOne=newest();o.style=cardOf(0).querySelector('.stats').innerText;`, page);
+  check("saved sheets join the crew, with their names as text", crew.none && crew.links.length === 2 && /<b>Vesper<\/b>/.test(crew.first) && !/<b><b>/.test(crew.html), crew);
+  check("a styled question steps up, needs a Style, and arms the system", crew.noStyle && /D10 = 9/.test(crew.styled) && /1 Style spent/.test(crew.styled) && crew.edge === "3" && /Armed/.test(crew.edgeIs) && /System Edge 0 to 2/.test(crew.edgeLog), crew);
+  check("after the Check the armed system spends before anything else is asked", crew.step === "3 Spend" && crew.locked && crew.box && /ENVIRONMENTAL HAZARD/.test(crew.spent) && crew.left === "0" && crew.after, crew);
+  check("Style spent elsewhere leaves the sheet and becomes Edge", /spends 1 Style. System Edge 1/.test(crew.spendOne), crew);
+
+  const SHEET = "const w=ms=>new Promise(r=>setTimeout(r,ms));const id=x=>document.getElementById(x);";
+  const sheet = await dump(crew.links[0].slice(1), SHEET + `
+await w(1500);o.name=document.querySelector('[data-k=name]').value;o.title=document.title;o.myLink=!!id('ts-mylink-btn');o.recent=localStorage.getItem('ts-recent');
+document.querySelector('[data-ts-roll="melee"]').click();await w(4000);o.rolled=id('ts-dice-detail').textContent;
+const box=document.querySelector('[data-k="hpt1"]');box.click();await w(2000);o.saved=id('ts-host-status').textContent;o.back=!!id('ts-journal-btn');`);
+  check("a crew sheet opens from the journal, with no link to keep", sheet.name === "<b>Vesper</b>" && /Hollows/.test(sheet.title) && !sheet.myLink && sheet.back && !/Vesper/.test(sheet.recent ?? ""), sheet);
+  const second = await dump(crew.links[1].slice(1), SHEET + "await w(1500);o.name=document.querySelector('[data-k=name]').value;");
+  check("so does the second character", second.name === "Okoro", second);
+  const back = await dump(made.hash, PRE + `o.last=newest();o.first=document.querySelector('.member .stats').innerText.replace(/\\s+/g,' ');`, page);
+  check("its roll and its damage are in the journal", /Health 3|3 Health/.test(back.first) && /MELEE/.test(back.last) && /D8 = \d, D8 = \d/.test(back.last), { back, sheet });
+  const gone = await dump(crew.links[0].slice(1).replace(/character=.*/, "character=nobody"), SHEET + "await w(1500);o.text=id('ts-host-dialog').textContent;");
+  check("a sheet that is not in the crew points back to the journal", /Back to the journal/.test(gone.text), gone);
 
   // Another tab saves the same note first: nothing is overwritten until the player chooses.
   const other = `const n=t=>({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:t}]}]});const s0=await server('GET','');`;
