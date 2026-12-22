@@ -74,6 +74,11 @@
       }, colours(OWN)));
       await box.initialize();
       neon(box);
+      // The library works a throw out first, one step at a time, and swaps faces so the replay ends on the given
+      // values. It stops resting dice after every step the first time but once a frame in the replay, so on a slow
+      // frame a die could be knocked onto another face. This stops them after every step in both.
+      var step = box.world.step.bind(box.world);
+      box.world.step = function (dt) { step(dt); if (box.animstate === "throw") box.throwFinished(); };
       return {
         // dice: [{size, value, kind}]. Resolves when they have landed.
         roll: async function (dice) {
