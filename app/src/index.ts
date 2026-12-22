@@ -4,6 +4,7 @@ import { summarise } from "./roster";
 import { sheetProblem } from "./sheet-validation";
 import { handlePush, handleRolls, purgeRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
+import { handleSolo, isSoloPath, serveSoloPage } from "./solo";
 import { handleRecovery, handleRecoveryEmail, purgeRecovery } from "./recovery";
 import { hashToken, newToken } from "./tokens";
 import { DAY_MS, RETENTION_DAYS, handleTrash, isTrashRoute, purgeTrash } from "./trash";
@@ -372,6 +373,8 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/" && request.method === "GET") return servePage();
+    if (pathname === "/solo" && request.method === "GET") return serveSoloPage();
+    if (isSoloPath(pathname)) return handleSolo(request, env, pathname);
     if (pathname === "/api/campaigns" && request.method === "POST") return createCampaign(request, env);
     if (request.method === "GET" && pathname === "/api/campaign") {
       const result = await authorise(request, env, "gm");

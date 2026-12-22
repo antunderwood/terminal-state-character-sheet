@@ -108,13 +108,19 @@ describe("successes and mishaps", () => {
     expect((await rollAs(c.edit, { label: "", dice: [6, 8], modifier: 0 })).rolled.result.successes).toBe(2);
   });
 
-  it("a 1 on any die is a mishap, even on a roll that succeeded", async () => {
+  // Core p.224: "If both base dice in your skill roll show a 1, or if you are rolling one die and roll a 1".
+  it.each<[string, number[], [number, number][], boolean]>([
+    ["both base dice show 1", [6, 12], [[1, 12], [1, 6]], true],
+    ["one of two base dice shows 1", [6, 12], [[12, 12], [1, 6]], false],
+    ["one of two base dice shows 1 on a failed roll", [6, 8], [[1, 8], [3, 6]], false],
+    ["a lone die shows 1", [8], [[1, 8]], true],
+    ["a lone die shows 2", [8], [[2, 8]], false],
+    ["zero dice: both D6 show 1", [], [[1, 6], [1, 6]], true],
+    ["zero dice: one D6 shows 1", [], [[1, 6], [6, 6]], false],
+  ])("mishap (core p.224): %s", async (_name, dice, faces, mishap) => {
     const { gm } = await newCampaign();
-    const c = await newCharacter(gm, "Vex");
-    fixed([12, 12], [1, 6]);
-    expect((await rollAs(c.edit, { label: "", dice: [6, 12], modifier: 0 })).rolled.result).toMatchObject({ mishap: true, success: true });
-    fixed([2, 12], [6, 6]);
-    expect((await rollAs(c.edit, { label: "", dice: [6, 12], modifier: 0 })).rolled.result.mishap).toBe(false);
+    fixed(...faces);
+    expect((await rollAs(gm, { label: "x", dice, modifier: 0 })).rolled.result.mishap).toBe(mishap);
   });
 });
 
@@ -301,12 +307,12 @@ describe("the roll log", () => {
   it("shows who, what for, dice, successes and outcome", async () => {
     const { gm } = await newCampaign();
     const c = await newCharacter(gm, "Vex");
-    fixed([7, 8], [1, 6]);
+    fixed([1, 8], [1, 6]);
     await rollAs(c.edit, { label: "SHOOT", dice: [6, 8], modifier: 0 });
     const [entry] = (await log(gm)).rolls;
     expect(entry.roller).toBe("Vex");
     expect(entry.label).toBe("SHOOT");
-    expect(entry.result).toMatchObject({ successes: 1, success: true, mishap: true });
+    expect(entry.result).toMatchObject({ successes: 0, success: false, mishap: true });
     expect(entry.result.dice).toHaveLength(2);
   });
 

@@ -135,7 +135,7 @@ describe("pushing a roll", () => {
     expect(body.result.push).toMatchObject({ fumble: false, jam: true, reliability: null }); // success: no reliability roll
   });
 
-  it("a 1 on a kept accuracy die is not a fumble, a jam or an ill effect for the roller", async () => {
+  it("a 1 on a kept accuracy die jams, even on a success (core p.225)", async () => {
     const { gm } = await newCampaign();
     fixed([3, 8], [1, 8]); // base fails; accuracy shows 1
     const r = await rollAs(gm, { label: "x", dice: [8], modifier: 0, attribute: "body", accuracyDie: 8, gear: true });
@@ -143,7 +143,36 @@ describe("pushing a roll", () => {
     fixed([7, 8]);
     const { status, body } = await pushAs(gm, r.id);
     expect(status).toBe(200);
-    expect(body.result.push).toMatchObject({ success: true, anyOne: false, noIllEffect: true, fumble: false, jam: false });
+    expect(body.result.push).toMatchObject({ success: true, anyOne: true, noIllEffect: false, fumble: false, jam: true });
+  });
+
+  it("a 1 on a helper's die is not a fumble for the roller", async () => {
+    const { gm } = await newCampaign();
+    fixed([3, 8], [1, 8]);
+    const r = await rollAs(gm, { label: "x", dice: [8], modifier: 0, attribute: "body", helpers: [8] });
+    fixed([7, 8]);
+    expect((await pushAs(gm, r.id)).body.result.push).toMatchObject({ anyOne: false, noIllEffect: true, fumble: false });
+  });
+
+  it("a Fabricant cannot push a skill below D8 (core p.58)", async () => {
+    const { gm } = await newCampaign();
+    fixed([3, 8], [4, 6]);
+    const r = await rollAs(gm, { label: "FIX", dice: [8, 6], modifier: 0, attribute: "tech", fabricantLowSkill: true });
+    const { status, body } = await pushAs(gm, r.id);
+    expect(status).toBe(409);
+    expect(body.error).toMatch(/Fabricant/);
+  });
+
+  it("a 1 after pushing a hack is a Glitch, +1 for each further 1 (core p.124)", async () => {
+    const { gm } = await newCampaign();
+    fixed([3, 8], [4, 8], [1, 6]);
+    const hack = await rollAs(gm, { label: "DATAMINE", dice: [8, 8], modifier: 0, attribute: "tech", datalinkDie: 6 });
+    fixed([1, 8], [1, 8]);
+    expect((await pushAs(gm, hack.id)).body.result.push).toMatchObject({ glitch: { bonus: 2 } });
+    fixed([3, 8], [4, 8]);
+    const plain = await rollAs(gm, { label: "DATAMINE", dice: [8, 8], modifier: 0, attribute: "tech" });
+    fixed([1, 8], [7, 8]);
+    expect((await pushAs(gm, plain.id)).body.result.push).not.toHaveProperty("glitch");
   });
 
   it("a deleted character's roll cannot be pushed", async () => {
@@ -222,11 +251,21 @@ describe("pushing a roll", () => {
 describe("push refusals", () => {
   it("is refused after a mishap on the base dice", async () => {
     const { gm } = await newCampaign();
-    fixed([1, 8], [7, 8]);
+    fixed([1, 8], [1, 8]);
     const r = await rollAs(gm, { label: "x", dice: [8, 8], modifier: 0 });
     const { status, body } = await pushAs(gm, r.id);
     expect(status).toBe(409);
     expect(body.error).toMatch(/mishap/i);
+  });
+
+  it("is allowed when only one of two base dice shows a 1 (core p.224)", async () => {
+    const { gm } = await newCampaign();
+    fixed([1, 8], [4, 8]);
+    const r = await rollAs(gm, { label: "x", dice: [8, 8], modifier: 0 });
+    fixed([6, 8], [2, 8]);
+    const { status, body } = await pushAs(gm, r.id);
+    expect(status).toBe(200);
+    expect(body.result.push).toMatchObject({ success: true, successes: 1, anyOne: false });
   });
 
   it("is refused on a passive roll", async () => {

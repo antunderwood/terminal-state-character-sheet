@@ -45,7 +45,7 @@ The campaign link that lets a Player create their own character and receive its 
 The app's sheet mode in which every field is editable, as the standalone sheet always is. A new character and the builder open in it. The mode is shown and switched by an Edit | Play toggle that the app adds, never printed and absent from the standalone sheet. Saved character data does not record it. It has no roll controls.
 
 **Play mode**:
-The app's sheet mode in which the text, number, select and dice fields are locked (read-only, or disabled for selects, and announced as such) so a stray click cannot change the character. Tick boxes and toggles stay clickable and still autosave: the Health, Resolve and Firewall tracks (Crits/Damage, Trauma/Stress, Glitches/Breach), Style, the four Conditions (Wounded, Fatigued, Confused, Unnerved), Credit checks, Radiation, Dependency / tolerance and Overdose, the Hazards, Wrecked? (drone and vehicle), Broken? and the reliability track (weapons), On the NOR, and the Contacts and Rivals tick boxes. An existing character opens in it (from an Edit link or the GM dashboard). Nothing is remembered between characters; opening the builder or loading a file switches to Edit mode first. Clear sheet, New session and Re-run auto-fill are hidden in Play mode. Each of the four attributes and twelve skills (not Drive or weapons) is a click target that opens the Roll panel, by mouse or by Enter or Space; there are no Roll buttons.
+The app's sheet mode in which the text, number, select and dice fields are locked (read-only, or disabled for selects, and announced as such) so a stray click cannot change the character. Tick boxes and toggles stay clickable and still autosave: the Health, Resolve and Firewall tracks (Crits/Damage, Trauma/Stress, Glitches/Breach), Style, the four Conditions (Wounded, Fatigued, Confused, Unnerved), Credit checks, Radiation, Dependency / tolerance and Overdose, the Hazards, Wrecked? (drone and vehicle), Broken? and the reliability track (weapons), On the NOR, and the Contacts and Rivals tick boxes. An existing character opens in it (from an Edit link or the GM dashboard). Nothing is remembered between characters; opening the builder or loading a file switches to Edit mode first. Clear sheet, New session and Re-run auto-fill are hidden in Play mode. Each of the four attributes and twelve skills (not Drive), and the armor, Firewall, ammo and credit boxes, is a click target that rolls at once in the Dice panel, by mouse or by Enter or Space; there are no Roll buttons.
 
 **Roster**:
 The GM's list of a Campaign's characters with a summary row each.
@@ -123,14 +123,14 @@ One move up or down the die ladder D6, D8, D10, D12. On a Roll, a Step up raises
 A lasting penalty tied to one attribute (Wounded, Fatigued, Confused, Unnerved). Steps down that attribute's die, not its skills.
 
 **Roll**:
-Rolling the attribute die and the skill die (the base dice) for an action. A 6 or higher is a success, a 10 or higher on a single die is two, and a 1 is a mishap. A Step modifier changes the dice first; with no dice left it rolls 2D6 and both must show a success. The app rolls on the Worker and writes the Roll to the Roll log. It never changes the sheet.
+Rolling the attribute die and the skill die (the base dice) for an action. A 6 or higher is a success, a 10 or higher on a single die is two, and a 1 on every base die is a Mishap. A Step modifier changes the dice first; with no dice left it rolls 2D6 and both must show a success. The app rolls on the Worker and writes the Roll to the Roll log. It never changes the sheet.
 _Avoid_: Check, throw
 
 **Push**:
-Re-rolling every base die (all dice except accuracy, datalink and helper dice), once, after a Roll that had no mishap on the base dice. Not allowed on a passive roll. All dice count after the Push. Success with no 1s has no ill effect and its surplus successes can buy Style. Failure costs a Condition (physical for BODY and FLEX, mental for TECH and COOL) and gives 1 Style; with gear, a reliability die is rolled and a 1 lowers reliability one Step. Any 1 after the Push is a fumble, or a jam with gear. The app records the outcome on the same Roll log entry and never changes the sheet; the word is the rulebook's (pushing your roll).
+Re-rolling every base die (all dice except accuracy, datalink and helper dice), once, after a Roll that had no mishap on the base dice. Not allowed on a passive roll, or for a Fabricant on a skill below D8. All dice count after the Push. Success with no 1s has no ill effect and its surplus successes can buy Style. Failure costs a Condition (physical for BODY and FLEX, mental for TECH and COOL) and gives 1 Style; with gear, a reliability die is rolled and a 1 lowers reliability one Step. A 1 on any of the roller's own dice after the Push, re-rolled or not, is a fumble, or a jam with gear, and on a hack also a Glitch. The app records the outcome on the same Roll log entry and never changes the sheet; the word is the rulebook's (pushing your roll).
 
 **Accuracy die** and **Datalink die**:
-An extra die added to a Roll for a weapon (accuracy) or for hacking (datalink). It is rolled and its successes count, a Step modifier never changes it, and a Push never re-rolls it. A 1 on it is not a Mishap.
+An extra die added to a Roll for a weapon (accuracy; two for a rare weapon, a burst or a called shot, none for a quick shot) or for hacking (datalink). It is rolled and its successes count, a Step modifier never changes it, and a Push never re-rolls it. A 1 on it is not a Mishap, but after a Push it is a fumble or a jam.
 
 **Helper**:
 Another character who helps a Roll. Each helper rolls only their skill die, their successes are added to the roller's, and a 1 on a helper die is not a Mishap for the roller. At most three helpers on one Roll.
@@ -138,11 +138,18 @@ Another character who helps a Roll. Each helper rolls only their skill die, thei
 **Passive roll**:
 A Roll marked passive, such as one made without actively acting. It cannot be Pushed.
 
+**Dice panel**:
+The small panel in the corner of the sheet, in Play mode, that shows the dice landing in 3D and the result in words. Its "Next roll" line holds what one Roll adds: Steps, how a weapon is used, a Datalink die, helpers and Style. The Worker decides every Roll; the 3D dice only show it.
+_Avoid_: Roll panel
+
+**Check**:
+A throw of dice from the sheet that is not a skill Roll: armor, Firewall, ammo or credit. It is written to the Roll log and cannot be Pushed. The app says what it means and never changes the sheet.
+
 **Free roll**:
 A Roll the GM makes with no character: the roller is shown as GM, the dice are entered by hand and a label is required. Player links cannot make one.
 
 **Mishap**:
-A 1 on a base die. It stops a Push. After a failed Push it costs a Condition and, with gear, may lower the gear's reliability one Step.
+A 1 on every base die: on both, or on the only one. It stops a Push. A single 1 beside another base die is not a Mishap.
 _Avoid_: Fumble (a fumble is a 1 after a Push, or a jam when using gear)
 
 **Roll log**:
@@ -150,7 +157,7 @@ The Campaign's record of Rolls, newest first, readable with any of its three lin
 _Avoid_: History, chat
 
 **Broken**:
-The state of being unable to act, reached when Health or Resolve hits zero or when all four Conditions are held.
+The state of being unable to act, reached when Health or Resolve hits zero or when all four Conditions are held. On the sheet it stops every skill Roll except ENDURE; a Broken Fabricant keeps operating.
 
 ### Derived values
 
@@ -195,3 +202,19 @@ The combined cost of the chosen lifestyle level, dress code and accommodation. I
 
 **Session**:
 One play session. Resets Credit checks and grants some Style.
+
+**Adventure**:
+A solo game run with PROXIE: a campaign row with both Game Meters and its own log, opened by one secret link. It has no GM and no Join link.
+_Avoid_: Solo campaign
+
+**Owner key**:
+The long random key that creates Adventures. The rulebook's tables are sent only to Adventure links, so only its holder can hand out access to them.
+
+**Query**:
+A yes or no question put to PROXIE at a stated confidence, worded so that YES is the good answer for the player. A NO that can be pushed is open until it is accepted or pushed; every other answer stands at once.
+
+**Twist**:
+An event from the relevant Game Meter's D10 table, when the die read for the final answer is equal to or under that meter.
+
+**Game Meters**:
+Surveillance and survival, from 0. PROXIE reads them for Twists.
