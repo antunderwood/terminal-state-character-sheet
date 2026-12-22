@@ -17,7 +17,7 @@
       "name": "terminal-state-staging",
       "routes": [{ "pattern": "terminal-state-staging.flying-ant.uk", "custom_domain": true }],
       "d1_databases": [
-        { "binding": "DB", "database_name": "terminal-state-staging", "migrations_dir": "migrations" }
+        { "binding": "DB", "database_name": "terminal-state-staging", "database_id": "3ebd0fde-e27b-486e-8d09-1d3bae0c5717", "migrations_dir": "migrations" }
       ]
     }
   }
