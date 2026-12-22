@@ -95,7 +95,9 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     "#ts-host-dialog input{width:100%;box-sizing:border-box;min-height:40px;padding:4px 8px;border:1px solid #111;font:13px monospace;margin:4px 0 8px}#ts-host-dialog h2,#ts-party-dialog h2,#ts-roll-log h2{margin-top:0;white-space:normal}" +
     "#ts-host-dialog button,#ts-party-dialog button,#ts-roll-log button,#ts-host-conflict button,#ts-host-problem button{min-height:40px;margin:0 8px 8px 0;padding:4px 14px;border:1px solid #111;border-radius:0;background:#fff;color:#111;font:600 13px Orbitron,sans-serif;cursor:pointer}" +
     "#ts-host-dialog button.ts-main{background:#111;color:#fff}#ts-host-dialog button:disabled{opacity:.4}" +
-    "html.ts-starting #ts-bar{display:none}@media(max-width:760px){#ts-bar{background:#e8e8e8;border-top:1px solid #111}}@media (pointer:coarse){#ts-bar button{min-height:40px}#ts-host-dialog input{font-size:16px}}";
+    "html.ts-starting #ts-bar{display:none}@media(max-width:760px){#ts-bar{background:#e8e8e8;border-top:1px solid #111}" +
+    // One set of buttons that fills each row from edge to edge, however many there are.
+    "#ts-bar>div{display:contents}#ts-bar button{flex:1 1 auto;padding:4px 8px;white-space:nowrap}#ts-mode{flex:1 1 auto}#ts-bar #ts-host-status{min-width:72px}}@media (pointer:coarse){#ts-bar button{min-height:40px}#ts-host-dialog input{font-size:16px}}";
   document.head.appendChild(noPrint);
   barRight.appendChild(status);
   document.body.appendChild(bar);
@@ -220,7 +222,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   function scheduleSave() {
     clearTimeout(timer);
     if (conflicted) return; // local edits stay in the sheet; the banner is the way forward
-    setStatus("Unsaved changes", "saving");
+    setStatus("Unsaved", "saving");
     timer = setTimeout(save, SAVE_DELAY_MS);
   }
   status.addEventListener("click", function () {
@@ -595,7 +597,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   }
   // A solo character has no link of its own, only the way back. Changes still being saved go first.
   function addJournalButton() {
-    barButton("ts-journal-btn", "Back to the journal", function () {
+    barButton("ts-journal-btn", "Journal", function () {
       if (loadedPath === null || status.dataset.state === "saved") { location.href = link.journal; return; }
       afterSave = function () { location.href = link.journal; };
       clearTimeout(timer); save();
