@@ -4,50 +4,103 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Terminal State solo</title>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:ital,wght@0,400;0,600;0,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,600;1,400;1,600&family=Orbitron:ital,wght@0,400;0,600;0,800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--ink:#111;--cyan:#00aeef;--deep:#006d96;--red:#a00}
+:root{color-scheme:light;--ink:#111;--cyan:#00aeef;--pale:#e3f5fd;--grey:#f2f2f2;--red:#c8102e;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--bar:60px}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:#e8e8e8;color:var(--ink);font:400 14px/1.5 Orbitron,Eurostile,"Segoe UI",Arial,sans-serif}
-header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;display:flex;gap:12px;align-items:center;padding:8px 16px}
-header b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;font-style:italic}
-main{max-width:1000px;margin:12px auto;background:#fff;padding:16px 24px 32px}
-#play{display:grid;grid-template-columns:340px minmax(0,1fr);gap:0 32px;align-items:start}
-h2{font:italic 800 14px Orbitron,sans-serif;text-transform:uppercase;margin:20px 0 8px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+html{scroll-padding-top:calc(var(--bar) + 72px)}
+body{margin:0;background:#e8e8e8;color:var(--ink);font:400 13px/1.5 Orbitron,Eurostile,"Segoe UI",Arial,sans-serif;letter-spacing:.02em}
+a{color:#005f86}
+header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px 20px;min-height:var(--bar)}
+header>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}#name{font-size:16px;font-weight:800}
+header a{color:#fff;font-size:12px;min-height:44px;display:inline-flex;align-items:center}
+h1{margin:0;font-size:28px;line-height:1.2;font-style:italic;font-weight:800;text-transform:uppercase;overflow-wrap:anywhere}
+h2{margin:0;font-size:15px;line-height:1.4;font-style:italic;font-weight:800;text-transform:uppercase;display:flex;align-items:center;gap:8px;white-space:nowrap}
 h2::after{content:"";flex:1;height:2px;background:var(--ink);transform:skewX(-35deg)}
-h2:first-child{margin-top:4px}
-p{margin:8px 0}.hint{font-size:12px;color:#444}.warn{color:var(--red);font-size:12px}
-button,input,textarea,select{font:600 13px Orbitron,sans-serif;color:var(--ink);background:#fff;border:1px solid var(--ink);border-radius:0;min-height:44px;padding:4px 10px}
-textarea,input[type=text]{width:100%;font-weight:400;padding:8px 10px}textarea{min-height:64px;resize:vertical}
-input[type=checkbox]{min-height:0;width:20px;height:20px;margin:0;flex:none;accent-color:var(--ink)}input[type=number]{width:72px}
-button{cursor:pointer}button:hover{background:#e3f5fd}button:disabled{opacity:.35;cursor:default}
-button.main{background:var(--ink);color:#fff}button.main:hover{background:#333}
-:focus-visible{outline:3px solid var(--cyan);outline-offset:1px}
-header button{min-height:36px;border:0}header a{color:#fff;font-size:12px}
-.ts-signin{display:flex;flex-wrap:wrap;gap:8px}.ts-signin input{flex:1 1 12rem;min-width:0;font-weight:400}.ts-signin p{flex-basis:100%;margin:0}
-label.tick{display:flex;gap:10px;align-items:center;min-height:36px;font-size:12px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-.meters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.meter{border:1px solid var(--ink);padding:8px;text-align:center}.meter span{display:block;font-size:12px;font-weight:600}
-.meter div{display:flex;align-items:center;justify-content:space-between}.meter button{min-width:44px}.meter output{font-size:22px;font-weight:800}
-.meter small{display:block;min-height:32px;font-size:11px;line-height:16px}
-fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:12px;font-weight:600;margin-bottom:4px}
-.pick label{display:grid;grid-template-columns:24px 1fr auto auto;gap:8px;align-items:center;min-height:36px;border-bottom:1px solid #ccc;cursor:pointer}
-.pick input{min-height:0;width:18px;height:18px;margin:0;accent-color:var(--ink)}.pick i{font-style:normal;font-size:12px;color:#444;width:36px;text-align:right}
-#tray{border:1px solid var(--ink);margin-top:8px;padding:8px}#box{height:140px;overflow:hidden;position:relative}#box canvas{display:block}
-#said{min-height:24px;font-weight:600}
-#log{list-style:none;margin:0;padding:0}#log>li{padding:12px 0;border-bottom:1px solid #ccc;overflow-wrap:anywhere}
-.q{font-weight:600}.a{color:var(--deep);font-weight:800}.dice{font-size:12px;color:#444}
-.twist{border-left:4px solid var(--cyan);padding:2px 0 2px 12px;margin:8px 0}.twist b{color:var(--deep)}
-@media(max-width:760px){main{margin:0;padding:12px 16px 32px}#play{display:block}}
+p{margin:0}.hint,.plain{font:400 13px/1.45 var(--mono);letter-spacing:0}.warn{font:600 13px/1.45 var(--mono);letter-spacing:0;color:var(--red)}
+button,input,textarea,select{font:600 12px Orbitron,sans-serif;letter-spacing:.02em;color:var(--ink);background:#fff;border:1px solid var(--ink);border-radius:0;min-height:44px;padding:4px 12px}
+input[type=text],input[type=password],input[type=email],textarea{width:100%;font:400 15px/1.45 var(--mono);letter-spacing:0;background:var(--grey);border:0;border-bottom:2px solid var(--ink);padding:10px}
+textarea{min-height:68px;resize:vertical;display:block}select{width:100%;min-width:0}
+input[type=checkbox]{min-height:0;width:20px;height:20px;margin:0;flex:none;accent-color:var(--ink)}input[type=number]{width:76px}
+button{cursor:pointer}button:hover{background:var(--pale)}button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--cyan);border:0;font-weight:800;font-size:14px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}button.main:hover{background:#4cc8f7}
+button.dark{background:var(--ink);color:#fff;border:0;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}button.dark:hover{background:#333}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}.main:focus-visible,.dark:focus-visible{outline-offset:-5px;outline-color:#fff;box-shadow:inset 0 0 0 2px var(--ink)}
+.views{display:flex}.views button{background:var(--ink);color:#fff;border-color:#fff;padding:0 16px}.views button+button{border-left:0}.views button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.panel{background:#fff;border-top:6px solid var(--ink);padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}.panel.oracle{border-color:var(--cyan)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.stack{display:flex;flex-direction:column;gap:6px}
+main{padding:16px}#notice{max-width:1400px;margin:0 auto 12px;background:#fff;border-left:6px solid var(--cyan);padding:12px 16px}#retry{display:block;margin:0 auto 12px}
+#create,#sign-in{max-width:560px;margin:0 auto}
+#play{display:grid;grid-template-columns:minmax(280px,340px) minmax(0,1fr) minmax(300px,340px);gap:16px;max-width:1480px;margin:0 auto;align-items:start}
+.side{display:flex;flex-direction:column;gap:16px;position:sticky;top:calc(var(--bar) + 16px);max-height:calc(100vh - var(--bar) - 32px);overflow-y:auto;min-width:0}
+/* Meters */
+.meter{display:flex;flex-direction:column;gap:6px}.meter>div{display:flex;align-items:center;gap:8px}.meter strong{flex:1;font-size:13px}
+.meter output{font-size:19px;font-weight:800;min-width:26px;text-align:center}.meter button{min-width:44px;padding:0;font-size:16px}
+.bars{display:flex;gap:3px}.bars i{flex:1;height:14px;background:#fff;box-shadow:inset 0 0 0 1px var(--ink);transform:skewX(-20deg)}.bars i.on{background:var(--ink)}.bars.high i.on{background:var(--red)}
+#scenes{margin:0;padding:0;list-style:none}#scenes button{width:100%;border:0;border-bottom:1px solid #ccc;padding:8px 0;text-align:left;overflow-wrap:anywhere}
+#keep button{width:100%}#keep section{display:flex;flex-direction:column;gap:10px}#keep p{font:400 13px/1.45 var(--mono);letter-spacing:0}form.ts-signin{display:flex;flex-direction:column;gap:8px}
+/* Story */
+#story{padding:20px 28px 28px}
+#steps{list-style:none;margin:0;padding:0;display:flex;gap:4px}#steps li{flex:1;text-align:center;padding:9px 4px;font-weight:600;font-size:12px;background:var(--grey);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}#steps li.done{background:#ccc}#steps li[aria-current]{background:var(--ink);color:#fff}
+#tools{position:sticky;top:var(--bar);z-index:2;display:flex;align-items:stretch;border:1px solid var(--ink);background:#fff}
+#tools button{border:0;border-right:1px solid #ccc;min-width:44px;padding:0 11px;font-size:13px}#tools button[aria-pressed=true]{background:var(--ink);color:#fff}
+#saved{flex:1;align-self:center;text-align:right;padding:0 12px;font:400 12px var(--mono);letter-spacing:0;white-space:nowrap}
+#log{display:flex;flex-direction:column;gap:14px}
+.scene{font-size:19px;font-weight:800;font-style:italic;text-transform:uppercase;border-bottom:2px solid var(--ink);padding:14px 0 6px;overflow-wrap:anywhere}
+.card{background:var(--pale);padding:14px 16px;display:flex;gap:14px;align-items:flex-start}.card>div:not(.die){flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}
+.die{flex:none;width:46px;height:53px;background:var(--cyan);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:grid;place-items:center;font-size:18px;font-weight:800}
+.card button{align-self:flex-start}.meta{font-size:11px}.a{font-size:16px;font-weight:800}.q,.dice,.say{font:400 14px/1.45 var(--mono);letter-spacing:0}.dice{font-size:12px;color:#333}
+.twist{border-top:1px solid #8fcfe8;padding-top:8px;margin-top:4px;font:400 14px/1.45 var(--mono);letter-spacing:0}.twist b{display:block;font:800 14px Orbitron,sans-serif}
+.move{font:400 13px/1.45 var(--mono);letter-spacing:0;border-left:4px solid #ccc;padding:2px 0 2px 12px}
+.note,.ProseMirror{font:400 16px/1.65 var(--mono);letter-spacing:0;overflow-wrap:anywhere}
+.note>*,.ProseMirror>*{margin:0 0 .8em}.note>:last-child,.ProseMirror>:last-child{margin-bottom:0}
+.note h3,.ProseMirror h3{font:800 17px/1.3 Orbitron,sans-serif}.note li p,.ProseMirror li p{margin:0}.note ul,.note ol,.ProseMirror ul,.ProseMirror ol{padding-left:1.6em}
+.note blockquote,.ProseMirror blockquote{border-left:4px solid var(--ink);padding-left:14px;margin-left:0;margin-right:0;font-style:italic}
+.written{position:relative}.written .note{cursor:text}.written>button,.gap button{min-height:32px;font-size:11px;padding:0 10px}
+.written>button{position:absolute;right:0;top:0;opacity:0}.written:hover>button,.written>button:focus-visible{opacity:1}
+.gap{height:14px;margin:-14px 0;position:relative;z-index:1;display:flex;justify-content:center;align-items:center}.gap button{opacity:0}.gap:hover button,.gap button:focus-visible{opacity:1}
+#writer{border:1px solid var(--ink);padding:14px 16px;cursor:text}#writer:focus-within{outline:3px solid var(--cyan)}
+.ProseMirror{outline:0;min-height:80px;white-space:pre-wrap}.ProseMirror .is-empty:first-child::before{content:attr(data-placeholder);color:#666;float:left;height:0;pointer-events:none}
+.clash{border:2px solid var(--red);padding:12px 14px;display:flex;flex-direction:column;gap:10px;margin-top:10px;cursor:default}.clash .note{background:var(--grey);padding:10px}
+#next{border:1px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:12px}#check-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}#check-now p{flex:1 1 260px}
+#next ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0}
+/* Ask */
+fieldset{border:0;padding:0;margin:0;min-width:0}legend,.label{padding:0;font-size:12px;font-weight:600;margin-bottom:6px}
+.pick label{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid var(--ink);margin-bottom:3px;font-weight:600;font-size:12px;cursor:pointer}
+.pick label:hover{background:var(--pale)}.pick input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;min-height:0;cursor:pointer}
+.pick label:has(:checked){background:var(--ink);color:#fff}.pick label:has(:focus-visible){outline:3px solid var(--cyan);outline-offset:1px;z-index:1}
+#meter{display:flex;gap:3px}#meter label{flex:1 1 0;justify-content:center;text-align:center;min-height:46px;padding:4px;line-height:1.25;margin:0}
+label.tick{display:flex;gap:10px;align-items:center;min-height:32px;font-size:12px}
+#go{flex:2;min-height:48px}#keywords{flex:1.4;min-height:48px;padding:0 10px}
+.items{list-style:none;margin:0;padding:0}.items li{display:flex;align-items:center;gap:8px;border-bottom:1px solid #ccc}.items textarea{background:transparent;border:0;font-size:14px;padding:11px 0;min-width:0;min-height:0;resize:none;field-sizing:content}.items textarea:focus{background:var(--grey)}
+.items .done textarea{text-decoration:line-through;color:#555}.items button{border:0;min-width:36px;padding:0;font-size:16px}
+.add{display:flex;gap:6px}.add button{flex:none}
+#sheet-close,#phone{display:none}
+/* The roll, over the page */
+dialog{border:0;border-top:6px solid var(--cyan);padding:20px 24px 24px;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:#fff;color:var(--ink)}dialog::backdrop{background:rgba(17,17,17,.55)}
+dialog>div{display:flex;flex-direction:column;gap:12px}#box{height:190px;overflow:hidden;position:relative;border:1px solid #ccc}#box canvas{display:block}#said{font-size:24px;line-height:1.25;font-weight:800;min-height:30px}
+#preview pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:400 14px/1.6 var(--mono);letter-spacing:0;background:var(--grey);padding:18px}#preview{max-width:900px;margin:0 auto}
+@media(hover:none){.written>button,.gap button{opacity:1}.written{padding-right:64px}.gap{height:32px;margin:-10px 0}.gap button{border:0;color:#555;background:none}}
+@media(max-width:1180px){#play{grid-template-columns:minmax(0,1fr) minmax(300px,340px)}#left{grid-column:1/-1;position:static;max-height:none;display:grid;grid-template-columns:1fr 1fr;align-items:start}#left .oncewide{grid-column:auto}}
+@media(max-width:800px){:root{--bar:52px}
+header{gap:4px 8px;padding:4px 8px 8px;position:static}header>span{flex:1 0 70%}.views{flex:1}.views button{flex:1;padding:0 7px}header button,header button.main{padding:0 9px;font-size:11px}
+html{scroll-padding-top:60px}#tools{top:0;flex-wrap:wrap}#tools button{flex:1 0 auto;padding:0 6px;min-height:42px}#saved{flex:1 0 100%;padding:2px 8px;border-top:1px solid #ccc}
+main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:stretch;gap:8px}.side{position:static;max-height:none;overflow:visible;gap:8px}#left{display:contents}#pressure{order:0}#story{order:1;padding:16px}#right{order:2}#left>:not(#pressure){order:3}
+.panel{padding:16px}h1{font-size:22px}#steps li{font-size:11px}.meters{display:grid;grid-template-columns:1fr 1fr;gap:16px}.meter>div{flex-wrap:wrap}.meter strong{flex:1 0 100%}.meter output{flex:1}
+#phone{display:block;position:fixed;inset:auto 0 0 0;z-index:6;background:#fff;border-top:2px solid var(--ink);padding:8px}#phone button{width:100%;min-height:52px}
+#asking{display:none}.sheet #asking{display:flex;position:fixed;inset:auto 0 0 0;z-index:7;max-height:92dvh;overflow-y:auto;box-shadow:0 0 0 100vh rgba(17,17,17,.55)}.sheet #sheet-close{display:block}.sheet{overflow:hidden}}
+@media print{header,.side,#tools,#steps,#next,#check-now,#phone,.gap,#notice,.written>button{display:none!important}#play{display:block}}
 </style>
 </head>
 <body>
-<header><a href="/">Start page</a><b id="name">Terminal State solo</b><button id="copy" type="button" hidden>Copy link</button></header>
+<header><a href="/">Start page</a><span>ADVENTURE // <b id="name">Terminal State solo</b></span>
+<div class="views" id="views" role="group" aria-label="View" hidden><button type="button" data-view="journal" aria-pressed="true">Journal</button><button type="button" data-view="markdown" aria-pressed="false">Markdown</button></div>
+<button id="copy" type="button" hidden>Copy link</button><button id="download" type="button" class="main" hidden>Download .md</button></header>
 <main>
-<p id="notice" role="status"></p>
-<div id="sign-in" hidden></div>
-<form id="create" hidden>
+<p id="notice" class="plain" role="status" hidden></p>
+<button id="retry" type="button" hidden>Try again</button>
+<div id="sign-in" class="panel" hidden></div>
+<form id="create" class="panel" hidden>
   <h2>New adventure</h2>
   <label for="new-name">Adventure name</label>
   <input id="new-name" type="text" maxlength="100" required>
@@ -55,48 +108,73 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
   <p class="hint" id="keep-hint"></p>
 </form>
 <div id="play" hidden>
-  <div>
-    <h2>Game meters</h2>
-    <div class="meters">
-      <div class="meter"><span id="l-surveillance">Surveillance</span><div><button type="button" data-m="surveillance" data-by="-1" aria-label="Lower surveillance">-</button><output id="surveillance" aria-labelledby="l-surveillance">0</output><button type="button" data-m="surveillance" data-by="1" aria-label="Raise surveillance">+</button></div><small id="surveillance-is"></small></div>
-      <div class="meter"><span id="l-survival">Survival</span><div><button type="button" data-m="survival" data-by="-1" aria-label="Lower survival">-</button><output id="survival" aria-labelledby="l-survival">0</output><button type="button" data-m="survival" data-by="1" aria-label="Raise survival">+</button></div><small id="survival-is"></small></div>
-    </div>
-    <h2>Ask PROXIE</h2>
-    <label for="question" class="hint">Word it so YES is good for you: "Does the guard let me pass?", not "Is the guard hostile?" If only one answer is possible, decide it without dice.</label>
-    <textarea id="question" maxlength="500" placeholder="Is the way clear?"></textarea>
-    <p id="open-question" class="warn" hidden>That looks like an open question. Search keywords instead, or ask it as yes or no.</p>
-    <form id="ask">
-      <fieldset class="pick" id="confidence"><legend>How likely is the good answer?</legend></fieldset>
-      <fieldset><legend>What is it about?</legend>
-        <select id="meter" aria-label="What is it about?">
-          <option value="surveillance">People, systems or signals (surveillance)</option>
-          <option value="survival">Physical things or places (survival)</option>
-          <option value="higher">Could be either (higher meter)</option>
-        </select>
-      </fieldset>
-      <label class="tick" id="stranger-line" hidden><input type="checkbox" id="stranger">About whether a stranger trusts you: one die lower at surveillance 4 or more</label>
-      <label class="tick"><input type="checkbox" id="own">I roll my own dice</label>
-      <div class="row" id="typed" hidden></div>
-      <div class="row"><button class="main" id="go">Ask</button><button type="button" id="keywords">Search keywords</button></div>
-    </form>
-    <p id="again" class="warn" role="alert" hidden></p>
-    <div id="tray" hidden>
-      <div id="box" aria-hidden="true"></div>
-      <div id="said" role="status"></div>
-      <div id="choice" class="row" hidden></div>
-    </div>
+  <div class="side" id="left">
+    <section class="panel" id="pressure" aria-label="Pressure"><h2>Pressure</h2>
+      <div class="meters stack" style="gap:16px"><div class="meter"><div><strong id="l-surveillance">Surveillance</strong><button type="button" data-m="surveillance" data-by="-1" aria-label="Lower surveillance">-</button><output id="surveillance" aria-labelledby="l-surveillance">0</output><button type="button" data-m="surveillance" data-by="1" aria-label="Raise surveillance">+</button></div><div class="bars" id="surveillance-bars" aria-hidden="true"></div><p class="hint" id="surveillance-is"></p></div><div class="meter"><div><strong id="l-survival">Survival</strong><button type="button" data-m="survival" data-by="-1" aria-label="Lower survival">-</button><output id="survival" aria-labelledby="l-survival">0</output><button type="button" data-m="survival" data-by="1" aria-label="Raise survival">+</button></div><div class="bars" id="survival-bars" aria-hidden="true"></div><p class="hint" id="survival-is"></p></div></div>
+      <form id="sector-form" class="stack"><label class="label" for="sector" style="margin:0">Set both from a sector (core p.172 to 215)</label><div class="row" style="flex-wrap:nowrap"><select id="sector"></select><button>Set</button></div></form>
+    </section>
+    <section class="panel" id="so-far" aria-label="Story so far"><h2>Story so far</h2><ol id="scenes"></ol></section>
+    <div class="panel" id="keep"></div>
   </div>
-  <section aria-label="Log"><h2>Log</h2><ol id="log"></ol><div id="keep"></div></section>
+  <section class="panel" id="story" aria-label="Journal">
+    <h1 id="title"></h1>
+    <ol id="steps" aria-label="Where you are in this scene"></ol>
+    <div id="tools" role="toolbar" aria-label="Formatting"><button type="button" data-format="heading" title="Heading" aria-label="Heading">H</button><button type="button" data-format="bold" title="Bold" aria-label="Bold" style="font-weight:800">B</button><button type="button" data-format="italic" title="Italic" aria-label="Italic" style="font-style:italic">I</button><button type="button" data-format="bullets" title="Bulleted list" aria-label="Bulleted list">&#9679; List</button><button type="button" data-format="numbers" title="Numbered list" aria-label="Numbered list">1. List</button><button type="button" data-format="quote" title="Quote" aria-label="Quote">Quote</button><span id="saved" role="status"></span></div>
+    <div id="log"></div>
+    <div id="check-now" hidden><p class="plain"><b>Next, the Check:</b> does the scene start the way you expect? It is the one roll every scene needs.</p><button type="button" id="check" class="main">Make the Check</button></div>
+    <button type="button" id="close-scene">Close this scene</button>
+    <form id="next" hidden>
+      <h2 id="next-title">Close the scene</h2>
+      <ul id="first-steps"><li>Set your starting meters: pick a sector, or use - and +.</li><li>Write who your crew is and what they want.</li><li>Name the first scene. Then make its Check, ask PROXIE questions, and write what the answers mean.</li></ul>
+      <ul id="close-list"><li>Move the meters for what happened (core p.258 and 259).</li><li>Tick off finished threads and add new ones.</li><li>Add anyone new to the cast.</li></ul>
+      <label class="label" for="scene-name" style="margin:0" id="scene-label">Name the next scene</label>
+      <input type="text" id="scene-name" maxlength="100" required placeholder="The loading dock">
+      <div class="row"><button class="main">Start the scene</button><button type="button" id="next-cancel">Not yet</button></div>
+    </form>
+  </section>
+  <div class="side" id="right">
+    <section class="panel oracle" id="asking" aria-label="Ask PROXIE"><h2>Ask PROXIE</h2>
+      <form id="ask" class="stack" style="gap:14px">
+        <div class="stack"><label class="label" for="question" style="margin:0">1. Ask it so that YES is good for you</label>
+        <textarea id="question" maxlength="500" placeholder="Does the guard let me pass?"></textarea>
+        <p id="checking" class="hint" hidden>This is the scene's Check. <button type="button" id="check-cancel" style="min-height:32px">Ask something else</button></p>
+        <p id="open-question" class="warn" hidden>That looks like an open question. Use Keywords, or ask it as yes or no.</p></div>
+        <fieldset class="pick" id="confidence"><legend>2. How likely is a YES?</legend></fieldset>
+        <fieldset class="pick"><legend>3. What is it about?</legend><div id="meter"><label>People, systems<input type="radio" name="meter" value="surveillance" checked></label><label>Physical<input type="radio" name="meter" value="survival"></label><label>Could be either<input type="radio" name="meter" value="higher"></label></div><p class="hint" id="twist-at" style="margin-top:6px"></p></fieldset>
+        <label class="tick" id="stranger-line" hidden><input type="checkbox" id="stranger">About whether a stranger trusts you: one die lower at surveillance 4 or more</label>
+        <label class="tick"><input type="checkbox" id="own">I roll my own dice</label>
+        <div class="row" id="typed" hidden></div>
+        <p id="again" class="warn" role="alert" hidden></p>
+        <div class="row" style="flex-wrap:nowrap"><button class="main" id="go">ASK</button><button type="button" class="dark" id="keywords">Keywords</button></div>
+        <button type="button" id="sheet-close">Back to the story</button>
+      </form>
+    </section>
+    <section class="panel" aria-label="Threads and Cast"><h2>Threads</h2><ul class="items" id="thread"></ul><form class="add" data-list="thread"><input type="text" maxlength="300" required aria-label="An open question or a debt" placeholder="An open question or a debt"><button>Add</button></form><h2>Cast</h2><ul class="items" id="cast"></ul><form class="add" data-list="cast"><input type="text" maxlength="300" required aria-label="A name, and where they stand" placeholder="A name, and where they stand"><button>Add</button></form></section>
+  </div>
 </div>
+<section id="preview" class="panel" aria-label="Markdown preview" hidden><pre id="markdown" tabindex="0"></pre></section>
 </main>
+<div id="phone" hidden><button type="button" class="main" id="phone-ask">Ask PROXIE</button></div>
+<dialog id="roll" aria-labelledby="roll-question"><div>
+  <p class="q" id="roll-question"></p>
+  <div id="box" aria-hidden="true"></div>
+  <div id="said" role="status"></div>
+  <div id="told"></div>
+  <div id="choice" class="row" hidden></div>
+  <button type="button" class="main" id="continue" hidden>Write what it means</button>
+</div></dialog>
+<script src="/journal-editor.js"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var CONFIDENCE = [["near-certain", "Near certain", [12, 12], 83], ["likely", "Likely", [12], 58], ["even", "Even odds", [10], 50], ["unlikely", "Unlikely", [8], 38], ["very-unlikely", "Very unlikely", [6], 17]];
+  var CONFIDENCE = [["very-unlikely", "Very unlikely", [6], 17], ["unlikely", "Unlikely", [8], 38], ["even", "Even odds", [10], 50], ["likely", "Likely", [12], 58], ["near-certain", "Near certain", [12, 12], 83]];
   var SMALLER = { likely: 10, even: 8, unlikely: 6 };
   var ANSWER = { "yes-and": ["YES, AND", "You get it, and something extra."], yes: ["YES", ""], no: ["NO", ""], "no-but": ["NO, BUT", "You don't get it, but you get a scrap."], "no-and": ["NO, AND", "You don't get it, and there is a complication."] };
-  var METER = { surveillance: "Surveillance", survival: "Survival" };
-  var access = null, state = null, busy = false, meterTimer = null;
+  var METERS = ["surveillance", "survival"], METER = { surveillance: "Surveillance", survival: "Survival" };
+  var LEVEL = { surveillance: ["Watch", "Warning", "Alert"], survival: ["Benign", "Stressful", "Harsh"] };
+  var CHECK = "Does the scene start the way I expect?";
+  var SAVE_DELAY_MS = 800, RETRY_MS = 5000;
+  var access = null, state = null, busy = false, checking = false, closing = false, meterTimer = null;
 
   function el(tag, text, attrs) {
     var e = document.createElement(tag);
@@ -104,36 +182,151 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
     Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
     return e;
   }
+  function button(text, run, attrs) {
+    var b = el("button", text, Object.assign({ type: "button" }, attrs));
+    b.addEventListener("click", run);
+    return b;
+  }
   function api(method, path, body, headers) {
     return fetch(path, { method: method, headers: Object.assign({ "content-type": "application/json" }, headers || access), body: body === undefined ? undefined : JSON.stringify(body) }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (res.ok) return data;
-        throw Object.assign(new Error(data.error || "Something went wrong. Try again."), { status: res.status, repeated: data.repeated });
+        throw Object.assign(new Error(data.error || "Something went wrong. Try again."), { status: res.status, repeated: data.repeated, current: data.current });
       });
     }, function () { throw new Error("No connection. Try again."); });
   }
   /* account script */
-  function notice(text) { $("notice").textContent = text; $("notice").hidden = !text; }
+  function notice(text, canRetry) { $("notice").textContent = text; $("notice").hidden = !text; $("retry").hidden = !canRetry; }
   function judged() { var c = document.querySelector("[name=confidence]:checked"); return CONFIDENCE.filter(function (x) { return x[0] === c.value; })[0]; }
   // The confidence rolled: one lower for a stranger while surveillance is 4 or more. The Worker applies the same rule.
   function rolled() {
     var i = CONFIDENCE.indexOf(judged());
-    return $("stranger").checked && state.surveillance >= 4 ? CONFIDENCE[Math.min(i + 1, CONFIDENCE.length - 1)] : CONFIDENCE[i];
+    return $("stranger").checked && state.surveillance >= 4 ? CONFIDENCE[Math.max(i - 1, 0)] : CONFIDENCE[i];
   }
+  function about() { return document.querySelector("[name=meter]:checked").value; }
   function eventOf(id) { return state.events.filter(function (e) { return e.id === id; })[0]; }
+  function lastSeq() { return state.events.length ? state.events[state.events.length - 1].seq : 0; }
+  function scenes() { return state.events.filter(function (e) { return e.kind === "scene"; }); }
+
+  // ---- Notes ----
+  // notes: what the server holds. drafts: what is not saved yet, also kept in this browser until it is.
+  // clashes: notes that another tab saved first, waiting for a choice.
+  var notes = {}, drafts = {}, clashes = {}, saving = {}, editor = null, active = null, noteTimer = null;
+  function draftKey(seq) { return "ts-solo-draft:" + state.id + ":" + seq; }
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function isBlank(doc) { return !doc || !/"type":"text"/.test(JSON.stringify(doc)); }
+  function contentOf(seq) { return drafts[seq] ? drafts[seq].content : notes[seq] && notes[seq].content; }
+  function revOf(seq) { return notes[seq] ? notes[seq].rev : 0; }
+  function keepDraft(seq, draft) {
+    drafts[seq] = draft;
+    try { localStorage.setItem(draftKey(seq), JSON.stringify(draft)); } catch (e) { /* it is still kept while the page is open */ }
+  }
+  function dropDraft(seq) {
+    delete drafts[seq]; delete clashes[seq];
+    try { localStorage.removeItem(draftKey(seq)); } catch (e) { /* nothing was kept */ }
+  }
+  function findDrafts() {
+    var start = "ts-solo-draft:" + state.id + ":";
+    try {
+      Object.keys(localStorage).filter(function (k) { return k.indexOf(start) === 0; }).forEach(function (k) {
+        var seq = Number(k.slice(start.length)), draft = JSON.parse(localStorage.getItem(k));
+        if (notes[seq] && same(notes[seq].content, draft.content)) return dropDraft(seq);
+        drafts[seq] = draft;
+        if (draft.rev !== revOf(seq)) clashes[seq] = notes[seq];
+      });
+    } catch (e) { /* no storage in this browser */ }
+  }
+  function saved() {
+    var left = Object.keys(drafts).length;
+    $("saved").textContent = Object.keys(clashes).length ? "Changed in another tab" : !left ? "Saved" : navigator.onLine === false || saved.failed ? "Not saved yet" : "Saving";
+    $("saved").title = left ? "Kept in this browser until it is saved" : "";
+  }
+  function saveNote(seq) {
+    var draft = drafts[seq];
+    if (!draft || clashes[seq] || saving[seq]) return;
+    saving[seq] = true;
+    api("PUT", "/api/solo/notes", { afterSeq: seq, content: draft.content, rev: draft.rev }).then(function (out) {
+      done(out.rev);
+    }, function (e) {
+      if (e.status === 409 && e.current && same(e.current.content, draft.content)) return done(e.current.rev); // saved before, and the answer was lost
+      saving[seq] = false;
+      if (e.status === 409) { clashes[seq] = e.current; showLog(); return saved(); }
+      saved.failed = true; saved();
+      if (e.status && e.status < 500) return notice("Your writing is not saved: " + e.message + ". It is kept in this browser.");
+      clearTimeout(noteTimer); noteTimer = setTimeout(saveNotes, RETRY_MS);
+    });
+    function done(rev) {
+      saving[seq] = false; saved.failed = false;
+      notes[seq] = { content: draft.content, rev: rev };
+      if (drafts[seq] === draft) dropDraft(seq);
+      else { keepDraft(seq, { content: drafts[seq].content, rev: rev }); saveNote(seq); }
+      saved();
+    }
+  }
+  function saveNotes() { clearTimeout(noteTimer); Object.keys(drafts).forEach(function (seq) { saveNote(Number(seq)); }); }
+  function wrote(doc) {
+    keepDraft(active, { content: doc, rev: drafts[active] ? drafts[active].rev : revOf(active) });
+    clearTimeout(noteTimer); noteTimer = setTimeout(saveNotes, SAVE_DELAY_MS);
+    saved();
+  }
+  var writer = el("div", null, { id: "writer" });
+  writer.addEventListener("click", function (e) { if (e.target === writer) editor.focus(); });
+  // Moves the writing box to the place after event number seq.
+  function writeAt(seq) {
+    saveNotes();
+    if (editor) editor.destroy();
+    active = seq;
+    editor = window.TSJournalEditor.create({
+      element: writer, content: contentOf(seq) || "", label: "Your story", placeholder: "Write what happens next...", onChange: wrote,
+      onFormat: function (on) { document.querySelectorAll("[data-format]").forEach(function (b) { b.setAttribute("aria-pressed", !!on[b.dataset.format]); }); },
+    });
+  }
+  function goWrite(seq) { writeAt(seq); showLog(); editor.focus(); writer.scrollIntoView({ block: "center" }); }
+  function noteView(doc) { var d = el("div", null, { "class": "note" }); d.innerHTML = window.TSJournalEditor.html(doc); return d; }
+  function clashBox(seq) {
+    var other = clashes[seq], box = el("div", null, { "class": "clash", role: "alert" });
+    box.append(el("p", "This note was also changed in another tab. The other version:", { "class": "warn" }), other && !isBlank(other.content) ? noteView(other.content) : el("p", "(empty)", { "class": "plain" }));
+    function settleClash(mine) {
+      notes[seq] = other;
+      if (mine) { delete clashes[seq]; keepDraft(seq, { content: drafts[seq].content, rev: other ? other.rev : 0 }); saveNote(seq); }
+      else { dropDraft(seq); if (seq === active) writeAt(seq); }
+      showLog(); saved();
+    }
+    var row = el("div", null, { "class": "row" });
+    row.append(button("Keep mine", function () { settleClash(true); }, { "data-keep": "mine" }), button("Use the other", function () { settleClash(false); }, { "data-keep": "other" }));
+    box.append(row);
+    return box;
+  }
+  // What is written after event number seq: the writing box, a note, or nothing.
+  function written(seq) {
+    var parts = [];
+    if (seq === active) parts.push(writer);
+    else if (!isBlank(contentOf(seq))) {
+      var d = el("div", null, { "class": "written", "data-note": seq }), note = noteView(contentOf(seq));
+      note.addEventListener("click", function () { if (!String(getSelection())) goWrite(seq); });
+      d.append(note, button("Edit", function () { goWrite(seq); }, { "aria-label": "Edit this note" }));
+      parts.push(d);
+    }
+    if (seq in clashes) parts.push(clashBox(seq));
+    return parts;
+  }
 
   // ---- Showing things ----
   function meterMeans(meter, level) {
-    if (level >= 6) return meter === "surveillance" ? "Lockdown" : "Collapse";
-    if (level < 3) return "No effect on attributes";
-    return (meter === "surveillance" ? "TECH and COOL" : "BODY and FLEX") + " " + (level - 2) + (level === 3 ? " Step" : " Steps") + " down";
+    if (level >= 6) return meter === "surveillance" ? "Lockdown." : "Collapse.";
+    if (level < 3) return LEVEL[meter][level] + ".";
+    return (meter === "surveillance" ? "TECH and COOL" : "BODY and FLEX") + " " + (level - 2) + (level === 3 ? " Step" : " Steps") + " down.";
   }
   function showMeters() {
-    ["surveillance", "survival"].forEach(function (m) {
+    METERS.forEach(function (m) {
       $(m).textContent = state[m];
       $(m + "-is").textContent = meterMeans(m, state[m]);
+      $(m + "-bars").className = "bars" + (state[m] >= 3 ? " high" : "");
+      $(m + "-bars").replaceChildren.apply($(m + "-bars"), [1, 2, 3, 4, 5, 6].map(function (n) { return el("i", null, state[m] >= n ? { "class": "on" } : {}); }));
     });
     $("stranger-line").hidden = state.surveillance < 4;
+    var level = about() === "higher" ? Math.max(state.surveillance, state.survival) : state[about()];
+    $("twist-at").textContent = level ? "A final roll of " + level + " or less also brings a twist." : "No twists while this meter is 0.";
   }
   function numberInputs(sizes) {
     return sizes.map(function (size, i) { return el("input", null, { type: "number", min: 1, max: size, required: "", inputmode: "numeric", "aria-label": "Your D" + size + (sizes.length > 1 ? ", die " + (i + 1) : ""), placeholder: "D" + size }); });
@@ -144,73 +337,146 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
     $("typed").replaceChildren.apply($("typed"), own ? numberInputs(rolled()[2]) : []);
   }
   function lock() {
-    $("go").disabled = busy || !!state.openEventId;
+    $("go").disabled = $("close-scene").disabled = $("check").disabled = busy || !!state.openEventId;
     $("keywords").disabled = busy;
-    document.querySelectorAll("[data-m]").forEach(function (b) { b.disabled = busy; });
+    document.querySelectorAll("[data-m],#sector-form button,#next button.main").forEach(function (b) { b.disabled = busy; });
   }
   function diceText(dice) { return dice.map(function (d) { return "D" + d.size + " = " + d.value; }).join(", "); }
-  function answerLine(data) {
-    var a = ANSWER[data.answer], p = el("p");
-    p.append(el("span", a[0], { "class": "a" }), a[1] ? " " + a[1] : "");
-    return p;
-  }
   function diceLine(data, extra) {
     return el("p", [diceText(data.dice) + (data.typed ? " (your dice)" : "")].concat(extra, data.style ? "Highest roll: gain 1 Style" : []).join(". ") + ".", { "class": "dice" });
   }
   function twistBlock(twist) {
     var d = el("div", null, { "class": "twist" });
-    d.append(el("b", twist.name), " " + twist.text, el("div", METER[twist.meter] + " twist, D10 = " + twist.roll, { "class": "dice" }));
+    d.append(el("b", "Twist: " + twist.name), twist.text, el("div", METER[twist.meter] + " twist, D10 = " + twist.roll, { "class": "dice" }));
     return d;
   }
   function choices(query) {
     var row = el("div", null, { "class": "row" }), size = SMALLER[query.data.confidence];
-    var accept = el("button", "Accept the NO", { type: "button", "data-do": "accept" });
-    var push = el("button", "Push with a D" + size, { type: "button", "class": "main", "data-do": "push" });
     var input = $("own").checked ? numberInputs([size])[0] : null;
-    accept.addEventListener("click", function () { settle("accept", query.id, {}); });
-    push.addEventListener("click", function () {
+    row.append(button("Push with a D" + size, function () {
       if (input && !input.reportValidity()) return;
       settle("push", query.id, input ? { typed: [Number(input.value)] } : {});
-    });
-    row.append(push, input || "", accept);
+    }, { "class": "main", "data-do": "push" }), input || "", button("Accept the NO", function () { settle("accept", query.id, {}); }, { "data-do": "accept" }));
     return row;
   }
-  function entry(event) {
-    var li = el("li"), d = event.data;
-    if (event.kind === "meters") {
-      var moves = ["surveillance", "survival"].filter(function (m) { return d.from[m] !== d.to[m]; }).map(function (m) { return METER[m] + " " + d.from[m] + " to " + d.to[m]; });
-      li.append(el("span", moves.join(", ") || "Meters unchanged", { "class": "dice" }));
-    } else if (event.kind === "keywords") {
-      li.append(el("div", d.question, { "class": "q" }), el("p", d.action.word + " / " + d.subject.word, { "class": "a" }), el("p", "D66 = " + d.action.dice.join("") + " and " + d.subject.dice.join("") + (d.rerollOf ? ". Second and last search." : "."), { "class": "dice" }));
-      if (!d.rerollOf && !state.events.some(function (e) { return e.kind === "keywords" && e.data.rerollOf === event.id; })) {
-        var b = el("button", "Nothing fits: search once more", { type: "button" });
-        b.addEventListener("click", function () { searchAgain(event.id); });
-        li.append(b);
-      }
-    } else {
-      var name = CONFIDENCE.filter(function (c) { return c[0] === d.confidence; })[0][1];
-      li.append(el("div", d.question, { "class": "q" }), answerLine(d), diceLine(d, [name + (d.judged !== d.confidence ? ", one die lower for a stranger" : ""), METER[d.meter] + " question"]));
-      if (d.twist) li.append(twistBlock(d.twist));
-      state.events.filter(function (e) { return e.data.queryId === event.id; }).forEach(function (e) {
-        if (e.kind === "push") li.append(answerLine(e.data), diceLine(e.data, ["Pushed"].concat(e.data.raised ? METER[e.data.meter] + " +1" : [])));
-        if (e.data.twist) li.append(twistBlock(e.data.twist));
-      });
-      if (state.openEventId === event.id) li.append(el("p", "Waiting: accept or push this NO.", { "class": "warn" }));
+  // What an event says beyond its headline, in the story and over the page.
+  function details(event) {
+    var d = event.data, parts = [];
+    if (event.kind === "keywords") parts.push(el("p", "D66 = " + d.action.dice.join("") + " and " + d.subject.dice.join("") + (d.rerollOf ? ". Second and last search." : "."), { "class": "dice" }));
+    if (event.kind === "query") parts.push(diceLine(d, d.judged !== d.confidence ? ["One die lower for a stranger"] : []));
+    if (event.kind === "push") parts.push(diceLine(d, d.raised ? [METER[d.meter] + " +1"] : []));
+    if (d.answer && ANSWER[d.answer][1]) parts.unshift(el("p", ANSWER[d.answer][1], { "class": "say" }));
+    if (d.twist) parts.push(twistBlock(d.twist));
+    return parts;
+  }
+  function headline(event) {
+    var d = event.data;
+    if (event.kind === "keywords") return d.action.word + " / " + d.subject.word;
+    return d.answer ? ANSWER[d.answer][0] : "NO stands";
+  }
+  function card(event) {
+    var d = event.data, body = el("div"), face = "//", meta = "Keyword search";
+    if (event.kind === "query") {
+      var c = CONFIDENCE.filter(function (x) { return x[0] === d.confidence; })[0];
+      face = Math.max.apply(null, d.dice.map(function (x) { return x.value; }));
+      meta = (d.check ? "Check // " : "") + c[1] + " (" + (c[2].length > 1 ? "2D12" : "D" + c[2][0]) + ") // " + METER[d.meter];
     }
+    body.append(el("p", meta, { "class": "meta" }), el("p", headline(event), { "class": "a" }), el("p", d.question, { "class": "q" }));
+    body.append.apply(body, details(event));
+    state.events.filter(function (e) { return e.data.queryId === event.id; }).forEach(function (e) {
+      if (e.kind === "push") { face = e.data.dice[0].value; body.append(el("p", "Pushed // " + headline(e), { "class": "a" })); }
+      body.append.apply(body, details(e));
+    });
+    if (state.openEventId === event.id) body.append(el("p", "Accept this NO, or push it with a smaller die.", { "class": "warn" }), choices(event));
+    if (event.kind === "keywords" && canSearchAgain(event)) body.append(button("Nothing fits: search once more", function () { searchAgain(event.id); }));
+    var li = el("div", null, { "class": "card", "data-event": event.seq });
+    li.append(el("div", face, { "class": "die", "aria-hidden": "true" }), body);
     return li;
   }
+  function canSearchAgain(event) { return !event.data.rerollOf && !state.events.some(function (e) { return e.kind === "keywords" && e.data.rerollOf === event.id; }); }
+  function entry(event) {
+    var d = event.data;
+    if (event.kind === "scene") {
+      var all = scenes(), n = all.indexOf(event) + 1;
+      return el("div", "Scene " + n + ": " + d.title, { "class": "scene", id: "scene-" + n, role: "heading", "aria-level": "2" });
+    }
+    if (event.kind !== "meters") return card(event);
+    var moves = METERS.filter(function (m) { return d.from[m] !== d.to[m]; }).map(function (m) { return METER[m] + " " + d.from[m] + " to " + d.to[m]; }).join(", ");
+    return el("p", d.sector ? "Sector " + d.sector.number + ", " + d.sector.name + ". Surveillance " + d.to.surveillance + ", Survival " + d.to.survival + "." : moves || "Meters unchanged", { "class": "move" });
+  }
   function showLog() {
-    var shown = state.events.filter(function (e) { return e.kind !== "push" && e.kind !== "accept"; }).map(entry).reverse();
-    $("log").replaceChildren.apply($("log"), shown.length ? shown : [el("li", "Nothing yet. Set the meters from your sector, then ask PROXIE a question.")]);
+    var focused = editor.hasFocus(), out = [], events = state.events;
+    // A push or an accepted NO is told in its question's card, so nothing goes between them.
+    function folded(e) { return e && (e.kind === "push" || e.kind === "accept"); }
+    function after(seq, next) {
+      var parts = written(seq);
+      if (!parts.length && !folded(next)) {
+        var here = button(next ? "+ Write here" : "Go on writing", function () { goWrite(seq); });
+        parts = [next ? el("div", null, { "class": "gap" }) : here];
+        if (next) parts[0].append(here);
+      }
+      out.push.apply(out, parts);
+    }
+    if (events.length && events[0].seq > 1) out.push(el("p", "The start of this long story is in the Markdown.", { "class": "plain" }));
+    else after(0, events[0]);
+    events.forEach(function (e, i) {
+      if (!folded(e)) out.push(entry(e));
+      after(e.seq, events[i + 1]);
+    });
+    $("log").replaceChildren.apply($("log"), out);
+    if (focused) editor.refocus();
+    showScenes();
   }
-  function showOpen() {
-    var query = state.openEventId && eventOf(state.openEventId);
-    $("choice").hidden = !query;
-    if (query) { $("tray").hidden = false; $("choice").replaceChildren(choices(query)); }
+  function showScenes() {
+    var all = scenes(), now = all[all.length - 1];
+    var checked = !!now && state.events.some(function (e) { return e.seq > now.seq && e.data.check; });
+    $("title").textContent = now ? "Scene " + all.length + ": " + now.data.title : state.name;
+    var at = !now ? 0 : closing ? 3 : checked ? 2 : 1;
+    $("steps").replaceChildren.apply($("steps"), ["Frame", "Check", "Play", "Close"].map(function (s, i) {
+      return el("li", i + 1 + " " + s, i === at ? { "aria-current": "step" } : i < at ? { "class": "done" } : {});
+    }));
+    $("check-now").hidden = at !== 1;
+    $("close-scene").hidden = !now || closing;
+    $("next").hidden = !!now && !closing;
+    $("next-cancel").hidden = $("close-list").hidden = !now;
+    $("first-steps").hidden = !!now;
+    $("next-title").textContent = now ? "Close the scene" : "Frame the first scene";
+    $("scene-label").textContent = now ? "Name the next scene" : "Name the scene";
+    $("scenes").replaceChildren.apply($("scenes"), all.length ? all.map(function (s, i) {
+      var li = el("li");
+      li.append(button(i + 1 + ". " + s.data.title, function () { $("scene-" + (i + 1)).scrollIntoView(); }));
+      return li;
+    }) : [el("li", "No scenes yet.", { "class": "plain" })]);
   }
-  function show() { showMeters(); showLog(); showOpen(); lock(); }
+  function show() { showMeters(); showLog(); lock(); saved(); }
 
-  // ---- Dice ----
+  // ---- Threads and Cast ----
+  function showItems() {
+    ["thread", "cast"].forEach(function (list) {
+      $(list).replaceChildren.apply($(list), state.items.filter(function (i) { return i.list === list; }).map(function (item) {
+        var li = el("li", null, item.done ? { "class": "done" } : {});
+        var text = el("textarea", null, { rows: "1", maxlength: "300", "aria-label": list === "thread" ? "Thread" : "Cast member" });
+        text.value = item.text;
+        function change(body) {
+          api("PATCH", "/api/solo/items/" + item.id, body).then(function (out) { Object.assign(item, out.item); li.className = item.done ? "done" : ""; }, function (e) { notice(e.message); showItems(); });
+        }
+        text.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); text.blur(); } });
+        text.addEventListener("change", function () { if (text.value.trim()) change({ text: text.value }); else text.value = item.text; });
+        if (list === "thread") {
+          var tick = el("input", null, { type: "checkbox", "aria-label": "Finished: " + item.text });
+          tick.checked = item.done;
+          tick.addEventListener("change", function () { change({ done: tick.checked }); });
+          li.append(tick);
+        }
+        li.append(text, button("\u00d7", function () {
+          api("DELETE", "/api/solo/items/" + item.id).then(function () { state.items.splice(state.items.indexOf(item), 1); showItems(); }, function (e) { notice(e.message); });
+        }, { "aria-label": "Remove " + item.text }));
+        return li;
+      }));
+    });
+  }
+
+  // ---- Dice, over the page ----
   var trayReady = null;
   function script(src) { return new Promise(function (ok, no) { var s = el("script", null, { src: src }); s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
   function loadTray() {
@@ -229,38 +495,72 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
     var base = (event.kind === "keywords" ? d.action.dice.concat(d.subject.dice).map(function (v) { return { size: 6, value: v }; }) : d.dice || []).map(function (x) { return { size: x.size, value: x.value, kind: "base" }; });
     return d.twist ? base.concat({ size: 10, value: d.twist.roll, kind: base.length ? "twist" : "base" }) : base;
   }
-  function headline(event) {
-    var d = event.data;
-    if (event.kind === "keywords") return d.action.word + " / " + d.subject.word;
-    var twist = d.twist ? "Twist: " + d.twist.name : "";
-    return [d.answer ? ANSWER[d.answer][0] : "", twist].filter(Boolean).join(". ") || "NO stands";
+  function openRoll(event) {
+    var asked = event.data.question || eventOf(event.data.queryId).data.question;
+    $("roll-question").textContent = asked;
+    $("said").textContent = "Rolling";
+    $("told").replaceChildren(); $("choice").hidden = $("continue").hidden = true;
+    if (!$("roll").open) $("roll").showModal(); // before the dice: the tray needs a size
   }
+  function told(event) {
+    var open = state.openEventId === event.id;
+    $("said").textContent = headline(event);
+    $("told").replaceChildren.apply($("told"), details(event));
+    $("choice").hidden = !open;
+    $("choice").replaceChildren(open ? choices(event) : "");
+    $("continue").textContent = open ? "Decide later" : "Write what it means";
+    $("continue").className = open ? "" : "main";
+    $("continue").hidden = false;
+    if ($("roll").open) (open ? $("choice").querySelector("button") : $("continue")).focus();
+  }
+  $("roll").addEventListener("cancel", function (e) { if (busy) e.preventDefault(); });
+  $("roll").addEventListener("close", function () { if (!state.openEventId && !editor.hasFocus()) toWriter(); }); // closed with Escape
+  $("continue").addEventListener("click", function () { $("roll").close(); if (!state.openEventId) toWriter(); });
+  function toWriter() { editor.focus(); writer.scrollIntoView({ block: "center" }); }
 
   // ---- Doing things ----
-  function load() { return api("GET", "/api/solo").then(function (data) { state = data; $("name").textContent = data.name; document.title = data.name; }); }
+  function load() {
+    return api("GET", "/api/solo").then(function (data) {
+      state = data;
+      notes = {}; drafts = {}; clashes = {};
+      data.notes.forEach(function (n) { notes[n.afterSeq] = { content: n.content, rev: n.rev }; });
+      findDrafts();
+      $("name").textContent = data.name; document.title = data.name;
+      writeAt(lastSeq());
+      showItems();
+    });
+  }
+  // Puts a recorded event in the story, and a fresh writing place after it.
+  function add(out) {
+    if (out.event.seq !== lastSeq() + 1) return load(); // another tab added something in between
+    state.events.push(out.event);
+    METERS.concat("openEventId").forEach(function (k) { state[k] = out[k]; });
+    if (out.event.kind !== "meters" || !editor.hasFocus()) writeAt(out.event.seq); // a meter move must not interrupt a sentence
+    return Promise.resolve();
+  }
   function run(promise) {
     busy = true; lock(); $("again").hidden = true;
-    $("tray").hidden = false; $("choice").hidden = true; $("said").textContent = "Rolling";
+    saveNotes();
     return promise.then(function (out) {
-      var dice = diceOf(out.event);
-      return (dice.length ? throwDice(dice, out.event.data.answer === "no-and") : Promise.resolve()).then(function () {
-        state.events.push(out.event);
-        ["surveillance", "survival", "openEventId"].forEach(function (k) { state[k] = out[k]; });
-        $("said").textContent = headline(out.event);
+      var dice = diceOf(out.event), landed = Promise.resolve();
+      document.body.classList.remove("sheet");
+      if (dice.length) { openRoll(out.event); landed = throwDice(dice, out.event.data.answer === "no-and"); }
+      return landed.then(function () { return add(out); }).then(function () {
+        if (dice.length) told(out.event);
+        else if ($("roll").open) $("roll").close();
+        else toWriter();
         return true;
       });
     }).catch(function (e) {
-      $("said").textContent = "Not rolled";
       if (e.repeated) return askAgain(e);
+      if ($("roll").open) $("roll").close();
       $("again").replaceChildren(e.message); $("again").hidden = false;
       return e.status === 409 ? load().catch(function () {}) : null;
     }).then(function (done) { busy = false; show(); return done === true; });
   }
   var retry = null;
   function askAgain(e) {
-    var b = el("button", "The situation changed: ask", { type: "button", id: "changed" });
-    b.addEventListener("click", function () { retry(); });
-    $("again").replaceChildren(e.message + ". ", b);
+    $("again").replaceChildren(e.message + ". ", button("The situation changed: ask", function () { retry(); }, { id: "changed" }));
     $("again").hidden = false;
   }
   function question() {
@@ -268,14 +568,21 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
     if (!q) { $("again").replaceChildren("Write the question first."); $("again").hidden = false; $("question").focus(); }
     return q;
   }
-  function clear(done) { if (!done) return; $("question").value = ""; $("stranger").checked = false; $("open-question").hidden = true; showTyped(); }
+  function setChecking(on) {
+    if (on === checking) return;
+    checking = on;
+    $("question").value = on ? CHECK : ""; $("question").readOnly = on;
+    $("checking").hidden = !on; $("open-question").hidden = $("again").hidden = true;
+  }
+  function clear(done) { if (!done) return; setChecking(false); $("question").value = ""; $("stranger").checked = false; $("open-question").hidden = true; showTyped(); }
   function ask(changed) {
     var q = question();
     if (!q || busy) return;
-    var body = { question: q, confidence: judged()[0], meter: $("meter").value };
+    var body = { question: q, confidence: judged()[0], meter: about() };
     if ($("stranger").checked && state.surveillance >= 4) body.stranger = true;
     if ($("own").checked) body.typed = [].map.call($("typed").querySelectorAll("input"), function (i) { return Number(i.value); });
     if (changed) body.changed = true;
+    if (checking) body.check = true;
     retry = function () { ask(true); };
     saveMeters().then(function () { return run(api("POST", "/api/solo/queries", body)); }).then(clear);
   }
@@ -283,46 +590,120 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
     var q = question();
     if (!q || busy) return;
     retry = function () { search(true); };
-    run(api("POST", "/api/solo/keywords", changed ? { question: q, changed: true } : { question: q })).then(clear);
+    saveMeters().then(function () { return run(api("POST", "/api/solo/keywords", changed ? { question: q, changed: true } : { question: q })); }).then(clear);
   }
-  function searchAgain(id) { if (!busy) run(api("POST", "/api/solo/keywords/" + id + "/again")); }
+  function searchAgain(id) { if (!busy) saveMeters().then(function () { return run(api("POST", "/api/solo/keywords/" + id + "/again")); }); }
   function settle(what, id, body) { if (!busy) saveMeters().then(function () { return run(api("POST", "/api/solo/queries/" + id + "/" + what, body)); }); }
   // Several clicks in a row are saved and logged as one move.
-  function saveMeters() {
-    if (!meterTimer) return Promise.resolve();
+  function saveMeters(sector) {
+    if (!meterTimer && !sector) return Promise.resolve();
     clearTimeout(meterTimer); meterTimer = null;
-    return api("PUT", "/api/solo/meters", { surveillance: state.surveillance, survival: state.survival }).then(function (out) {
-      state.events.push(out.event); showLog();
-    }, function (e) { notice(e.message); return load().then(show); });
+    return api("PUT", "/api/solo/meters", sector || { surveillance: state.surveillance, survival: state.survival }).then(add).then(show, function (e) { notice(e.message); return load().then(show); });
+  }
+  function startScene(title) {
+    if (busy) return;
+    saveMeters().then(function () { return run(api("POST", "/api/solo/scenes", { title: title })); }).then(function (done) {
+      if (!done) { notice($("again").textContent); return; }
+      closing = false; $("scene-name").value = ""; showScenes();
+    });
+  }
+  function showSheet(on) { document.body.classList.toggle("sheet", on); if (on) (checking ? $("go") : $("question")).focus(); }
+
+  function markdown() { saveNotes(); return saveMeters().then(notesSaved).then(function () { return api("GET", "/api/solo/markdown"); }).then(function (out) { return out.markdown; }); }
+  // Waits a few seconds for writing that is still on its way, so the file has it.
+  function notesSaved() {
+    var tries = 0;
+    return new Promise(function (ok, no) {
+      (function look() {
+        if (!Object.keys(drafts).length) return ok();
+        if (Object.keys(clashes).length) return no(new Error("A note was changed in another tab. Choose which version to keep first."));
+        if (++tries > 30) return no(new Error("Your latest writing is not saved yet. Try again when you are connected."));
+        setTimeout(look, 100);
+      })();
+    });
+  }
+  function view(name) {
+    document.querySelectorAll("[data-view]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.view === name); });
+    $("play").hidden = $("phone").hidden = name !== "journal";
+    $("preview").hidden = name !== "markdown";
+    if (name === "markdown") {
+      $("markdown").textContent = "Loading";
+      markdown().then(function (text) { $("markdown").textContent = text; }, function (e) { $("markdown").textContent = e.message; });
+    }
   }
 
   CONFIDENCE.forEach(function (c) {
     var l = el("label"), radio = el("input", null, { type: "radio", name: "confidence", value: c[0] });
     radio.checked = c[0] === "even";
-    l.append(radio, el("span", c[1]), el("b", c[2].length > 1 ? "2D12" : "D" + c[2][0]), el("i", c[3] + "%"));
+    l.append(el("span", c[1]), el("span", (c[2].length > 1 ? "2D12" : "D" + c[2][0]) + " // " + c[3] + "%"), radio);
     $("confidence").append(l);
   });
   $("confidence").addEventListener("change", showTyped);
+  $("meter").addEventListener("change", showMeters);
   $("stranger").addEventListener("change", showTyped);
-  $("own").addEventListener("change", function () { showTyped(); showOpen(); });
+  $("own").addEventListener("change", function () { showTyped(); if (state.openEventId) showLog(); });
   $("question").addEventListener("input", function () { $("open-question").hidden = !/^ *(what|who|whose|whom|why|where|how|which)\b/i.test(this.value); $("again").hidden = true; });
   $("ask").addEventListener("submit", function (e) { e.preventDefault(); ask(false); });
   $("keywords").addEventListener("click", function () { search(false); });
+  $("check").addEventListener("click", function () { setChecking(true); showSheet(true); });
+  $("check-cancel").addEventListener("click", function () { setChecking(false); $("question").focus(); });
+  $("close-scene").addEventListener("click", function () { closing = true; showScenes(); $("next").scrollIntoView({ block: "nearest" }); });
+  $("next-cancel").addEventListener("click", function () { closing = false; showScenes(); });
+  $("next").addEventListener("submit", function (e) { e.preventDefault(); startScene($("scene-name").value); });
+  $("phone-ask").addEventListener("click", function () { showSheet(true); });
+  $("sheet-close").addEventListener("click", function () { showSheet(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("roll").open) showSheet(false); });
+  document.querySelectorAll("[data-format]").forEach(function (b) {
+    b.addEventListener("mousedown", function (e) { e.preventDefault(); }); // keeps the cursor in the writing
+    b.addEventListener("click", function () { editor.format(b.dataset.format); });
+  });
   document.querySelectorAll("[data-m]").forEach(function (b) {
     b.addEventListener("click", function () {
       var m = b.dataset.m;
       state[m] = Math.max(0, Math.min(12, state[m] + Number(b.dataset.by)));
       showMeters(); showTyped();
-      clearTimeout(meterTimer); meterTimer = setTimeout(saveMeters, 800);
+      clearTimeout(meterTimer); meterTimer = setTimeout(saveMeters, SAVE_DELAY_MS);
     });
   });
+  $("sector-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if ($("sector").value !== "") saveMeters({ sector: Number($("sector").value) });
+  });
+  document.querySelectorAll("form.add").forEach(function (f) {
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var input = f.querySelector("input");
+      api("POST", "/api/solo/items", { list: f.dataset.list, text: input.value }).then(function (out) { state.items.push(out.item); input.value = ""; showItems(); }, function (err) { notice(err.message); });
+    });
+  });
+  document.querySelectorAll("[data-view]").forEach(function (b) { b.addEventListener("click", function () { view(b.dataset.view); }); });
+  $("download").addEventListener("click", function () {
+    markdown().then(function (text) {
+      var url = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
+      var a = el("a", null, { href: url, download: (state.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "adventure") + ".md" });
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    }, function (e) { notice(e.message); });
+  });
+  window.addEventListener("online", function () { if (state) saveNotes(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden && state) saveNotes(); });
   $("copy").addEventListener("click", function () {
     navigator.clipboard.writeText(location.href).then(function () { $("copy").textContent = "Copied"; setTimeout(function () { $("copy").textContent = "Copy link"; }, 2000); }, function () { notice("Copy the address from your browser's address bar."); });
   });
+  $("retry").addEventListener("click", function () { start(); });
 
+  // Shows the loaded adventure, at the writing box when the story is longer than the screen.
+  function opened() {
+    $("sector").replaceChildren.apply($("sector"), [el("option", "Pick a sector", { value: "" })].concat(state.sectors.map(function (s) {
+      return el("option", s.number + " " + s.name + " (" + s.surveillance + " / " + s.survival + ")", { value: s.number });
+    })));
+    $("views").hidden = $("download").hidden = false;
+    view("journal"); show(); showTyped(); saveNotes();
+    if (state.events.length && writer.getBoundingClientRect().bottom > innerHeight) writer.scrollIntoView({ block: "center" });
+  }
   function start() {
     var part = /^#(adventure|id)=(.+)$/.exec(location.hash);
-    $("sign-in").hidden = $("create").hidden = $("play").hidden = $("copy").hidden = true;
+    ["sign-in", "create", "play", "copy", "views", "download", "phone", "preview"].forEach(function (id) { $(id).hidden = true; });
     notice("");
     if (!part) {
       accountCall("GET", "session").then(function (s) {
@@ -350,12 +731,11 @@ fieldset{border:0;padding:0;margin:8px 0;min-width:0}legend{padding:0;font-size:
       notice("");
       $("keep").replaceChildren(saveBox("adventure", function () { return access; }));
       if (!state.events.length && !signedIn) accountCall("GET", "saved", access).then(function (s) {
-        if (!s.savedTo) notice("Bookmark this page now, or save the adventure to your email under the log. Without either there is no way back to it.");
+        if (!s.savedTo) notice("Bookmark this page now, or save the adventure to your email under Keep this adventure. Without either there is no way back to it.");
       }, function () {});
-      $("play").hidden = false;
       $("copy").hidden = signedIn;
-      show(); showTyped();
-    }, function (e) { notice(e.status !== 401 ? e.message : signedIn ? "Sign in on the start page with the address this adventure is saved to, then open it from your list." : "This adventure link does not work. Check that you copied all of it."); });
+      opened();
+    }, function (e) { notice(e.status !== 401 ? e.message : signedIn ? "Sign in on the start page with the address this adventure is saved to, then open it from your list." : "This adventure link does not work. Check that you copied all of it.", !e.status || e.status >= 500); });
   }
   $("create").addEventListener("submit", function (e) {
     e.preventDefault();

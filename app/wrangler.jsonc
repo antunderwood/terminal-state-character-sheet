@@ -4,7 +4,9 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
-  // The dice library and tray script; every other path goes to the Worker.
+  // Bundles the solo journal's editor (client/) into public/ before every dev session and deploy (ADR 0005).
+  "build": { "command": "npm run build", "watch_dir": "client" },
+  // The dice library and tray script, and the journal editor; every other path goes to the Worker.
   "assets": { "directory": "./public" },
   "routes": [{ "pattern": "terminal-state.flying-ant.uk", "custom_domain": true }],
   "d1_databases": [

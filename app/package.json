@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "esbuild client/journal-editor.js --bundle --minify --target=es2022 --outfile=public/journal-editor.js",
     "dev": "wrangler d1 migrations apply terminal-state --local && wrangler dev",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -12,6 +13,11 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.2",
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extensions": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
+    "esbuild": "0.28.2",
     "typescript": "7.0.2",
     "vitest": "5.0.5",
     "wrangler": "4.176.2"

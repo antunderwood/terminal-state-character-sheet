@@ -214,6 +214,16 @@ _Avoid_: Solo campaign
 **Query**:
 A yes or no question put to PROXIE at a stated confidence, worded so that YES is the good answer for the player. A NO that can be pushed is open until it is accepted or pushed; every other answer stands at once.
 
+**Journal**:
+An Adventure's story in order: its scenes, answers and meter changes, with the player's notes between them. Downloads as Markdown.
+_Avoid_: Log (for the whole story)
+
+**Check**:
+The one Query every scene starts with: does it begin the way the player expects?
+
+**Threads and Cast**:
+An Adventure's two lists: open questions and debts, and the people met.
+
 **Twist**:
 An event from the relevant Game Meter's D10 table, when the die read for the final answer is equal to or under that meter.
 
