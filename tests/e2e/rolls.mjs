@@ -163,6 +163,13 @@ const tray=await window.TSDiceTray.create('#ts-dice-box');
 o.faces={};
 for(const size of [6,8,10,12]){const want=Array.from({length:size},(_,i)=>i+1);await tray.roll(want.map(value=>({size,value,kind:'base'})));
 o.faces[size]=tray.faces().map(f=>f.value).sort((a,b)=>a-b).join()===want.join()&&tray.faces().every(f=>f.size===size);}
+// On slow frames many steps run at once. After each, the dice at rest (sleepState 2), up to the first that
+// still moves, must be fixed in place (type 4), as they were when the throw was worked out, or the replay can end on another face.
+const real=Date.now,t0=real(),stepped=tray.box.world.step;let loose=0;o.steps=0;
+tray.box.world.step=dt=>{stepped.call(tray.box.world,dt);if(tray.box.animstate!=='throw')return;o.steps++;for(const {body} of tray.box.diceList){if(body.sleepState<2)break;if(body.type!==4)loose++;}};
+Date.now=()=>t0+(real()-t0)*20;
+for(let i=0;i<4;i++){const want=[1,2,3,4,5,6,7,8];await tray.roll(want.map(value=>({size:8,value,kind:'base'})));if(tray.faces().map(f=>f.value).join()!==want.join())loose++;}
+Date.now=real;tray.box.world.step=stepped;o.loose=loose;
 // Numerals: the drawn height of a 4 on its texture, times how large the die shows the texture.
 await tray.roll([6,8,10,12].map(size=>({size,value:4,kind:'base'})));
 o.numerals=tray.box.diceList.map(m=>{
@@ -174,6 +181,7 @@ const h=Math.max(...rows)-Math.min(...rows)+1,wd=Math.max(...cols)-Math.min(...c
 `, { webgl: true });
   check("with WebGL the roll shows in 3D with the same words", three.canvas && /MELEE: /.test(three.text || ""), three);
   check("every face of the D6, D8, D10 and D12 lands on the value it is given", three.faces && [6, 8, 10, 12].every((n) => three.faces[n]), three);
+  check("the dice land as worked out even when frames are slow", three.steps > 0 && three.loose === 0, three);
   check("the numerals are the same size on every die type", three.numerals && Math.max(...three.numerals) / Math.min(...three.numerals) < 1.1, three);
 
   const joinPage = await dump("#join=" + join, PRE + `
