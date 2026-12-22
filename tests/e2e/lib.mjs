@@ -22,6 +22,7 @@ let state = null;
 let probe = "";
 let head = "";
 let beforeHost = "";
+let onResult = null;
 
 // Starts wrangler dev and the proxy. Call stop() when done.
 export async function start() {
@@ -39,6 +40,7 @@ export async function start() {
   proxy = http.createServer(async (req, res) => {
     const chunks = [];
     for await (const c of req) chunks.push(c);
+    if (req.url === "/__result") { res.end(); onResult?.(JSON.parse(Buffer.concat(chunks).toString())); return; }
     const r = await fetch(UP + req.url, { method: req.method, headers: { "x-link-token": req.headers["x-link-token"] ?? "", "content-type": "application/json" }, body: chunks.length ? Buffer.concat(chunks) : undefined });
     let body = Buffer.from(await r.arrayBuffer());
     if (req.url === "/") {
@@ -60,20 +62,40 @@ export function stop() {
   if (state) rmSync(state, { recursive: true, force: true });
 }
 
+async function realTime(hash, profile) {
+  const chrome = spawn(CHROME, ["--headless=new", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox", "--user-data-dir=" + profile, `http://localhost:${PROXY_PORT}/${hash}`], { stdio: "ignore", detached: true });
+  const closed = new Promise((resolve) => chrome.on("close", resolve));
+  let timer;
+  try {
+    return await new Promise((resolve) => {
+      onResult = resolve;
+      timer = setTimeout(() => resolve({ error: "no result in 60 s" }), 60000);
+    });
+  } finally {
+    clearTimeout(timer);
+    onResult = null;
+    try { process.kill(-chrome.pid, "SIGKILL"); } catch { /* already gone */ } // its helper processes too
+    await closed;
+  }
+}
+
 // Loads http://localhost:8800/<hash> in headless Chrome, runs `code` (async, with `o` as the result
 // object) 1.5 s after load, and returns `o`. opts.head is a script injected into <head>, before the sheet runs;
-// opts.beforeHost runs after the sheet but before the host script.
+// opts.beforeHost runs after the sheet but before the host script. The clock is virtual and WebGL is off, so rolls
+// show as words only; opts.webgl runs in real time with software WebGL instead, for the 3D dice.
 export async function dump(hash, code, opts = {}) {
   head = opts.head ? `<script>${opts.head}</script>` : "";
   beforeHost = opts.beforeHost ? `<script>${opts.beforeHost}</script>` : "";
   probe = `<script>setTimeout(async()=>{const o={};try{${code}}catch(e){o.err=String(e)};{const pe=document.createElement("pre");pe.id="out";pe.textContent=JSON.stringify(o);document.body.appendChild(pe)}},1500)</script>`;
+  if (opts.webgl) probe = probe.replace('const pe=', 'await fetch("/__result",{method:"POST",body:JSON.stringify(o)});const pe=');
   const profile = mkdtempSync(join(tmpdir(), "ts-chrome-"));
   try {
-    const r = await run(CHROME, ["--headless=new", "--disable-gpu", "--no-sandbox", "--user-data-dir=" + profile, "--virtual-time-budget=" + (opts.budget ?? 60000), "--dump-dom", `http://localhost:${PROXY_PORT}/${hash}`], { maxBuffer: 1 << 27 }).catch((e) => e);
+    if (opts.webgl) return await realTime(hash, profile);
+    const r = await run(CHROME, ["--headless=new", "--disable-gpu", "--disable-3d-apis", "--no-sandbox", "--user-data-dir=" + profile, "--virtual-time-budget=" + (opts.budget ?? 60000), "--dump-dom", `http://localhost:${PROXY_PORT}/${hash}`], { maxBuffer: 1 << 27 }).catch((e) => e);
     const m = /<pre id="out">([\s\S]*?)<\/pre>/.exec(r.stdout || "");
     return m ? JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")) : { error: (r.stderr || "").slice(0, 500) };
   } finally {
-    rmSync(profile, { recursive: true, force: true });
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 }
 

@@ -2,161 +2,171 @@
 import { start, stop, dump, api, check, finish, campaign, character } from "./lib.mjs";
 
 const PRE = `const w=ms=>new Promise(r=>setTimeout(r,ms));
-const dlg=id=>document.getElementById(id);`;
+const id=x=>document.getElementById(x);
+const row=k=>document.querySelector('[data-ts-roll="'+k+'"]');
+const done=async()=>{for(let i=0;i<150;i++){await w(100);if(id('ts-dice-head')&&!/^(Rolling|)$/.test(id('ts-dice-head').textContent))break}};
+const roll=async k=>{row(k).click();await done();return id('ts-dice-head').textContent+' | '+id('ts-dice-detail').textContent};
+const pick=(x,v)=>{id(x).value=v;id(x).dispatchEvent(new Event('change',{bubbles:true}))};`;
 
 await start();
 try {
   const { gm, join } = await campaign("E2E rolls");
-  // BODY D10 with Wounded on rolls as D8; MELEE D10.
-  const vex = await character(gm, { _v: 1, name: "<b>Vex</b>", body: "D10", bodyc: true, melee: "D10" });
+  // BODY D10 with Wounded on rolls as D8; MELEE D10. Weapon and armor dice are typed by hand on the sheet.
+  const vex = await character(gm, { _v: 1, name: "<b>Vex</b>", body: "D10", bodyc: true, melee: "D10", mwa: "D8", rwa: "d10", rwam: "8", arr: "D8", fw: "4", fwt0: true, cred: "D6" });
+  const log = async () => (await api("GET", "/api/rolls", gm)).body.rolls;
 
   const page = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
 o.buttons=document.querySelectorAll('.ts-roll-btn').length;o.mode=document.querySelector('#ts-mode [aria-pressed="true"]').textContent;
-document.querySelector('[data-ts-roll="melee"]').click();await w(300);
-o.title=dlg('ts-roll-dialog').querySelector('h2').textContent;
-o.pool=dlg('ts-roll-dialog').querySelector('p').textContent;
-dlg('ts-roll-go').click();await w(1000);
-o.result=dlg('ts-roll-result').textContent;
-// A mishap on the base dice stops a push, so roll again until the panel offers one.
-for(let i=0;i<20&&!document.querySelector('#ts-roll-push-slot .ts-roll-push');i++){dlg('ts-roll-go').click();await w(600);}
+o.idle=id('ts-dice').offsetHeight;o.width=id('ts-dice').offsetWidth;o.trayHidden=id('ts-dice-tray').hidden;
+o.result=await roll('melee');
+for(let i=0;i<20&&!document.querySelector('#ts-roll-push-slot .ts-roll-push');i++)await roll('melee');
 o.pushOffered=!!document.querySelector('#ts-roll-push-slot .ts-roll-push');
-if(o.pushOffered){document.querySelector('#ts-roll-push-slot .ts-roll-push').click();await w(800);}
-o.pushed=dlg('ts-roll-result').textContent;
+if(o.pushOffered){document.querySelector('#ts-roll-push-slot .ts-roll-push').click();await w(300);await done();}
+o.pushed=id('ts-dice-detail').textContent;
 o.pushGone=!document.querySelector('#ts-roll-push-slot .ts-roll-push');
-dlg('ts-roll-dialog').close();await w(200);
-document.getElementById('ts-roll-log-btn').click();await w(1000);
-o.logText=dlg('ts-roll-log').textContent;o.logHtml=dlg('ts-roll-log').innerHTML;
+id('ts-dice-hide').click();o.hidden=id('ts-dice-tray').hidden;
+id('ts-roll-log-btn').click();await w(1000);
+o.logText=id('ts-roll-log').textContent;o.logHtml=id('ts-roll-log').innerHTML;
 `);
   check("there are no Roll buttons and an Edit link opens in Play", page.buttons === 0 && page.mode === "Play", page);
-  check("the panel names the skill", page.title === "Roll MELEE", page);
-  check("the dice are the Wounded attribute (D8) and the skill (D10)", page.pool === "Dice: D8 + D10", page);
-  check("the roll shows each die and the successes", /Vex/.test(page.result) && /D10=\d+ D8=\d+/.test(page.result) && /success/.test(page.result), page);
-  check("a Push button is offered and the outcome is shown as text", page.pushOffered && /Pushed: D10: \d+ -> \d+, D8: \d+ -> \d+/.test(page.pushed) && /ill effect|Condition|fumble|surplus/.test(page.pushed), page);
+  check("before a roll the panel is one narrow line", page.trayHidden && page.idle < 70 && page.width <= 330, page);
+  check("one click rolls the Wounded attribute (D8), the skill (D10) and the weapon die (D8)", /MELEE: D10 = \d+, D8 = \d+, weapon D8 = \d+/.test(page.result), page);
+  check("a Push button is offered and the outcome is shown as text", page.pushOffered && /MELEE pushed: /.test(page.pushed), page);
   check("the Push button goes once the roll is pushed", page.pushGone, page);
+  check("the dice can be hidden", page.hidden, page);
   check("the log lists the roll as text", /MELEE/.test(page.logText) && /<b>Vex<\/b>/.test(page.logText) && !/<b>Vex/.test(page.logHtml), page);
+  const logged = await log();
+  const first = logged[logged.length - 1];
+  check("the sheet's dice, weapon and attribute reach the Worker", JSON.stringify(first.request) === JSON.stringify({ dice: [8, 10], modifier: 0, accuracyDie: 8, attribute: "body", attack: "normal", gear: true, reliabilityDie: 8 }) && logged.some((r) => r.result.push), first);
 
-  const logged = await api("GET", "/api/rolls", gm);
-  check("the roll is in the Campaign log with the dice the sheet sent", logged.body.rolls.length >= 1 && JSON.stringify(logged.body.rolls[0].request.dice) === "[8,10]" && logged.body.rolls.some((r) => r.result.push) && logged.body.rolls[0].request.attribute === "body", logged.body);
-
-  // An empty skill value is untrained: no skill die, never an invented D6. Gear and reliability are sent.
-  const untrained = await dump("#edit=" + vex.edit, PRE + `
+  // An empty skill value is untrained: no skill die, never an invented D6.
+  await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
-const sel=document.querySelector('select[data-k="melee"]');sel.selectedIndex=-1;
-document.querySelector('[data-ts-roll="melee"]').click();await w(300);
-o.pool=dlg('ts-roll-dialog').querySelector('p').textContent;
-dlg('ts-roll-gear').click();dlg('ts-roll-reliability').value='8';
-dlg('ts-roll-go').click();await w(1000);
-o.result=dlg('ts-roll-result').textContent;
-`);
-  check("an empty skill sends no skill die", untrained.pool === "Dice: D8", untrained);
-  const untrainedLog = (await api("GET", "/api/rolls", gm)).body.rolls[0];
-  check("the dice sent are the attribute only", JSON.stringify(untrainedLog.request.dice) === "[8]", untrainedLog);
-  check("gear and the reliability die reach the Worker", untrainedLog.request.gear === true && untrainedLog.request.reliabilityDie === 8, untrainedLog);
+document.querySelector('select[data-k="endure"]').selectedIndex=-1;await roll('endure');`);
+  check("an empty skill sends the attribute die only", JSON.stringify((await log())[0].request.dice) === "[8]", (await log())[0]);
 
-  const helped = await dump("#edit=" + vex.edit, PRE + `
+  // Every option under "Next roll", and that options for one roll are used up by it.
+  const options = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
-document.querySelector('[data-ts-roll="melee"]').click();await w(300);
-const add=dlg('ts-roll-add-helper');
-add.click();add.click();add.click();add.click();
-o.rows=document.querySelectorAll('.ts-roll-helper').length;
-o.note=dlg('ts-roll-helper-note').textContent;
-document.querySelectorAll('.ts-roll-helper')[0].value='8';
-dlg('ts-roll-passive').checked=true;
-dlg('ts-roll-go').click();await w(1000);
-o.result=dlg('ts-roll-result').textContent;
+id('ts-dice-options').open=true;
+const add=document.querySelectorAll('.ts-dice-helper');
+add[1].click();add[0].click();add[0].click();add[0].click();o.full=add[0].disabled;
+pick('ts-dice-shoot','burst');id('ts-dice-steps-up').click();
+o.set=id('ts-dice-set').textContent;
+o.burst=await roll('shoot');
+o.after=id('ts-dice-set').textContent;
+pick('ts-dice-shoot','follow');o.follow=await roll('shoot');o.followPush=!!document.querySelector('#ts-roll-push-slot button');
+pick('ts-dice-shoot','quick');await roll('shoot');
+pick('ts-dice-melee','none');await roll('melee');
+id('ts-dice-style-up').click();o.style=await roll('fix');o.stylePush=!!document.querySelector('#ts-roll-push-slot button');
+pick('ts-dice-datalink','8');await roll('datamine');await roll('persuade');await roll('heal');
+o.kept=id('ts-dice-set').textContent;
 `);
-  check("a fourth helper is refused in the panel", helped.rows === 3 && /At most 3/.test(helped.note), helped);
-  check("the result names the helper die and that the roll is passive", /\(helper\)/.test(helped.result) && /passive/.test(helped.result), helped);
-  const helpedLog = await api("GET", "/api/rolls", gm);
-  const last = helpedLog.body.rolls[0];
-  check("the helper dice and passive flag reach the Worker", JSON.stringify(last.request.helpers) === "[8,6,6]" && last.request.passive === true && last.result.dice.filter((d) => d.kind === "helper").length === 3, last);
+  const sent = (await log()).slice(0, 8).reverse().map((r) => r.request);
+  check("a fourth helper cannot be added", options.full && JSON.stringify(sent[0].helpers) === "[8,6,6]", options);
+  check("the folded line says what is set, and one roll uses it up", /\+1 Step, Burst, Helpers D8 D6 D6/.test(options.set) && options.after === "Standard" && sent[1].helpers === undefined && sent[1].modifier === 0, options);
+  check("a burst rolls two weapon dice and the ammo die", (options.burst.match(/weapon D10/g) || []).length === 2 && /Ammo die D8=\d/.test(options.burst), options);
+  check("a full-auto follow-up rolls the ammo die and offers no push", /ammo D8 = \d/.test(options.follow) && !options.followPush, options);
+  check("a quick shot is sent as one, and unarmed Melee sends no weapon", sent[2].attack === "quick" && sent[3].accuracyDie === undefined && sent[3].gear === undefined, sent);
+  check("Style adds a success and offers no push", /1 from Style/.test(options.style) && !options.stylePush && sent[4].styleSpent === 1, options);
+  check("hacking adds the datalink die to Datamine and Persuade only, and stays set", sent[5].datalinkDie === 8 && sent[6].datalinkDie === 8 && sent[7].datalinkDie === undefined && options.kept === "Hacking D8", { sent, options });
+
+  const checks = await dump("#edit=" + vex.edit, PRE + `
+await w(1500);
+o.armor=await roll('armor');o.firewall=await roll('firewall');o.ammo=await roll('ammo');o.credit=await roll('credit');
+o.push=!!document.querySelector('#ts-roll-push-slot button');
+document.querySelector('[data-k="arr"]').value='';row('armor').click();await w(200);o.none=id('ts-dice-detail').textContent;
+`);
+  const checkDice = (await log()).slice(0, 4).reverse().map((r) => r.request.check + ":" + r.request.dice.join(","));
+  check("armor, Firewall less its Breach, ammo and credit roll the sheet's dice", JSON.stringify(checkDice) === JSON.stringify(["armor:8,8", "firewall:6,6,6", "ammo:8,8", "credit:6,6"]), checkDice);
+  check("a check says what it means and offers no push", /damage/.test(checks.armor) && /hack/.test(checks.firewall) && /ammo die (holds|drops)/i.test(checks.ammo) && /Cred (holds|drops)/i.test(checks.credit) && !checks.push, checks);
+  check("an empty box on the sheet is explained, not rolled", /no die in this box/.test(checks.none) && (await log())[0].request.check === "credit", checks);
 
   const free = await dump("#gm=" + gm, PRE + `
 await w(1500);
-dlg('ts-roll-free-btn').click();await w(300);
-dlg('ts-roll-free-a').value='8';
-dlg('ts-roll-go').click();await w(300);
-o.needsLabel=dlg('ts-roll-result').textContent;
-dlg('ts-roll-label').value='Security door';
-dlg('ts-roll-go').click();await w(1000);
-o.result=dlg('ts-roll-result').textContent;
+id('ts-roll-free-btn').click();await w(300);
+id('ts-roll-free-a').value='8';
+id('ts-roll-go').click();await w(300);
+o.needsLabel=id('ts-dice-detail').textContent;
+id('ts-roll-label').value='Security door';
+id('ts-roll-go').click();await w(100);await done();
+o.result=id('ts-dice-detail').textContent;
+id('ts-roll-free-close').click();o.closed=id('ts-dice').hidden;
 `);
-  check("a free roll needs a label, then rolls as GM", /needs a label/.test(free.needsLabel) && /^GM, Security door: D8=\d+/.test(free.result), free);
+  check("a free roll needs a label, then rolls as GM", /needs a label/.test(free.needsLabel) && /^Security door: D8 = \d+/.test(free.result) && free.closed && (await log())[0].roller === "GM", free);
+
+  // Rolls logged before the mishap rule was corrected stored a mishap for any 1.
+  const old = await dump("#edit=" + vex.edit, PRE + `
+await w(1500);
+id('ts-roll-log-btn').click();await w(1000);
+o.text=id('ts-roll-log-body').textContent;o.push=document.querySelectorAll('#ts-roll-log-body .ts-roll-push').length;
+`, { head: `const f=window.fetch;window.fetch=(u,q)=>String(u).endsWith('/api/rolls')&&!(q&&q.method&&q.method!=='GET')?Promise.resolve(new Response(JSON.stringify({rolls:[{id:'x',roller:'Kade',label:'SHOOT',createdAt:1,request:{dice:[8,8],modifier:0},result:{dice:[{size:8,value:1,kind:'base'},{size:8,value:7,kind:'base'},{size:8,value:2,kind:'accuracy'}],zeroDice:false,successes:1,success:true,mishap:true,extraMishap:false,passive:false,style:0}}]}))):f(u,q)` });
+  check("an entry in the old format still shows, without the wrong mishap, and can be pushed", /Kade, SHOOT: D8=1 D8=7 D8=2 \(accuracy\), 1 success/.test(old.text) && !/mishap/.test(old.text) && old.push === 1, old);
 
   const targets = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
-const row=k=>document.querySelector('[data-ts-roll="'+k+'"]');
-const title=()=>{const d=dlg('ts-roll-dialog');return d&&d.open?d.querySelector('h2').textContent:null};
-const close=()=>{const d=dlg('ts-roll-dialog');if(d&&d.open)d.close();return w(100)};
 const press=(el,key)=>el.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+const SK=['body','flex','tech','cool','endure','force','melee','agility','shoot','stealth','datamine','fix','heal','observe','persuade','street'];
 o.count=document.querySelectorAll('[data-ts-roll]').length;
-o.attrs=['body','flex','tech','cool'].every(k=>row(k));
-o.skills=['endure','force','melee','agility','shoot','stealth','datamine','fix','heal','observe','persuade','street'].every(k=>row(k));
+o.all=SK.concat('armor','firewall','ammo','credit').every(k=>row(k));
 o.drive=!document.querySelector('[data-k="mv"]').closest('[data-ts-roll]');
 const r=row('melee');
 o.a11y=r.getAttribute('role')==='button'&&r.tabIndex===0&&getComputedStyle(r).cursor==='pointer'&&r.getAttribute('aria-label')==='Roll MELEE';
-r.focus();o.focusStyle=(r.matches(':focus-visible'),getComputedStyle(r).outlineStyle);
-// A disabled select swallows clicks, so its die is click-through (pointer-events) and the hexagon around it gets the click.
+r.focus();o.focusStyle=getComputedStyle(r).outlineStyle;
 o.dieThrough=getComputedStyle(document.querySelector('[data-k="melee"]')).pointerEvents==='none';
-document.querySelector('[data-k="melee"]').parentElement.click();await w(300);o.dieClick=title();await close();
-document.querySelector('[data-k="meleen"]').click();await w(300);o.inputClick=title();await close();
-r.querySelector('label.ln').click();await w(300);o.labelClick=title();await close();
-row('flex').click();await w(300);o.attrClick=title();await close();
-document.querySelector('[data-k="bodyc"]').click();await w(300);o.tick=title();await close();
-press(row('shoot'),'Enter');await w(300);o.enter=title();await close();
-press(row('body'),' ');await w(300);o.space=title();await close();
-document.getElementById('ts-mode-edit').click();await w(200);
-o.editMarks=document.querySelectorAll('[data-ts-roll],.ts-target,[role="button"][aria-label^="Roll "]').length;
-o.editPointer=getComputedStyle(document.querySelector('[data-k="melee"]').closest('.sk')).cursor;
-document.querySelector('[data-k="melee"]').closest('.sk').click();document.querySelector('[data-k="body"]').closest('.ah').click();
-document.querySelector('[data-k="melee"]').dispatchEvent(new Event('input',{bubbles:true}));await w(300);
-o.editPanel=title();
-document.getElementById('ts-mode-play').click();await w(200);
-o.backCount=document.querySelectorAll('[data-ts-roll]').length;
-o.logBtn=!!dlg('ts-roll-log-btn');
-`);
-  check("play mode makes the 4 attributes and 12 skills targets, not Drive", targets.count === 16 && targets.attrs && targets.skills && targets.drive, targets);
-  check("targets look clickable, are focusable buttons with a focus outline", targets.a11y && targets.focusStyle !== "none", targets);
-  check("clicking the locked die, its read-only input or the label opens the skill panel", targets.dieThrough && targets.dieClick === "Roll MELEE" && targets.inputClick === "Roll MELEE" && targets.labelClick === "Roll MELEE", targets);
-  check("clicking an attribute opens its panel, but its Condition tick box does not", targets.attrClick === "Roll FLEX" && targets.tick === null, targets);
-  check("Enter and Space open the panel", targets.enter === "Roll SHOOT" && targets.space === "Roll BODY", targets);
-  check("in Edit mode there are no targets, no pointer and no panel", targets.editMarks === 0 && targets.editPointer !== "pointer" && targets.editPanel === null, targets);
-  check("switching back to Play restores the targets", targets.backCount === 16 && targets.logBtn, targets);
-
-  // Review fixes: Condition toggle usable in Play, one tab stop per target, Enter on a child, stale panel closed.
-  const review = await dump("#edit=" + vex.edit, PRE + `
-await w(1500);
-const t=document.querySelector('[data-k="bodyc"]');
-const dlgOpen=()=>{const d=dlg('ts-roll-dialog');return !!(d&&d.open)};
-o.toggleEvents=getComputedStyle(t).pointerEvents!=='none';
-const before=t.classList.contains('on');
-t.click();await w(1800);
-o.toggled=t.classList.contains('on')!==before;o.panelAfterToggle=dlgOpen();o.badge=document.getElementById('ts-host-status').textContent;
+const via=async f=>{f();await done();const t=id('ts-dice-detail').textContent.split(':')[0];return t};
+o.clicks=[];for(const k of SK)o.clicks.push(await via(()=>row(k).click()));
+o.keys=[];for(const k of SK)o.keys.push(await via(()=>press(row(k),k.length%2?'Enter':' ')));
+o.want=SK.map(k=>k.toUpperCase());
+o.inside=[await via(()=>document.querySelector('[data-k="melee"]').parentElement.click()),await via(()=>document.querySelector('[data-k="meleen"]').click()),await via(()=>press(document.querySelector('[data-k="meleen"]'),'Enter'))];
 o.tabs=[...document.querySelectorAll('.ts-target input,.ts-target select')].filter(f=>!f.classList.contains('tg')).every(f=>f.tabIndex===-1);
-const inp=document.querySelector('[data-k="meleen"]');
-inp.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));await w(300);
-o.childEnter=dlgOpen()?dlg('ts-roll-dialog').querySelector('h2').textContent:null;
-o.openBefore=dlgOpen();
-document.getElementById('ts-mode-edit').click();await w(200);
-o.closedOnEdit=o.openBefore&&!dlgOpen();
-o.tabsBack=document.querySelectorAll('[data-ts-tab]').length>0||document.querySelector('[data-k="meleen"]').getAttribute('tabindex')==='-1';
-document.getElementById('ts-mode-play').click();await w(200);
-document.querySelector('[data-k="shoot"]').closest('.sk').click();await w(300);
-o.reopened=dlgOpen();
-`);
-  check("the Condition toggle works in Play without opening the panel, and saves", review.toggleEvents && review.toggled && review.panelAfterToggle === false && review.badge === "Saved", review);
-  const toggled = await api("GET", "/api/character", vex.edit);
-  check("the Condition tick was stored", typeof toggled.body.sheet.bodyc === "boolean", toggled.body.sheet.bodyc);
-  check("locked fields inside targets leave the tab order, and it is restored in Edit", review.tabs && review.tabsBack === false, review);
-  check("Enter on a focused field inside a target rolls", review.childEnter === "Roll MELEE", review);
-  check("switching mode closes an open roll panel", review.closedOnEdit && review.reopened, review);
+id('ts-dice-hide').click();
+const t=document.querySelector('[data-k="bodyc"]'),before=t.classList.contains('on');
+t.click();await w(1800);
+o.toggled=t.classList.contains('on')!==before;o.rolledByToggle=!id('ts-dice-tray').hidden;o.badge=id('ts-host-status').textContent;
+id('ts-mode-edit').click();await w(200);
+o.editMarks=document.querySelectorAll('[data-ts-roll],.ts-target,[data-ts-tab]').length;o.editPanel=!id('ts-dice').hidden;
+document.querySelector('[data-k="melee"]').closest('.sk').click();await w(300);o.editRolled=!id('ts-dice-tray').hidden;
+id('ts-mode-play').click();await w(200);
+o.backCount=document.querySelectorAll('[data-ts-roll]').length;o.backPanel=!id('ts-dice').hidden&&id('ts-dice-tray').hidden;
+`, { budget: 120000 });
+  check("Play mode makes the attributes, skills and four checks targets, not Drive", targets.count === 20 && targets.all && targets.drive, targets);
+  check("targets look clickable and are focusable buttons with a focus outline", targets.a11y && targets.focusStyle !== "none" && targets.dieThrough && targets.tabs, targets);
+  check("every attribute and skill rolls by click", JSON.stringify(targets.clicks) === JSON.stringify(targets.want), targets);
+  check("every attribute and skill rolls by Enter or Space", JSON.stringify(targets.keys) === JSON.stringify(targets.want), targets);
+  check("clicking or pressing Enter inside a skill row rolls it", targets.inside && targets.inside.every((x) => x === "MELEE"), targets);
+  check("the Condition toggle works in Play without rolling, and saves", targets.toggled && !targets.rolledByToggle && targets.badge === "Saved", targets);
+  check("Edit mode has no targets and no panel", targets.editMarks === 0 && !targets.editPanel && !targets.editRolled, targets);
+  check("switching back to Play restores the targets and an empty panel", targets.backCount === 20 && targets.backPanel, targets);
+
+  // The 3D dice, with software WebGL: every face of every die lands on the value it is given.
+  const three = await dump("#edit=" + vex.edit, PRE + `
+await w(1500);
+o.text=await roll('melee');
+o.canvas=!!document.querySelector('#ts-dice-box canvas')&&!id('ts-dice-box').hidden;
+const tray=await window.TSDiceTray.create('#ts-dice-box');
+o.faces={};
+for(const size of [6,8,10,12]){const want=Array.from({length:size},(_,i)=>i+1);await tray.roll(want.map(value=>({size,value,kind:'base'})));
+o.faces[size]=tray.faces().map(f=>f.value).sort((a,b)=>a-b).join()===want.join()&&tray.faces().every(f=>f.size===size);}
+// Numerals: the drawn height of a 4 on its texture, times how large the die shows the texture.
+await tray.roll([6,8,10,12].map(size=>({size,value:4,kind:'base'})));
+o.numerals=tray.box.diceList.map(m=>{
+const p=m.geometry.getAttribute('position'),u=m.geometry.getAttribute('uv'),k=m.geometry.groups.find(g=>g.materialIndex>0).start;
+const scale=Math.hypot(p.getX(k)-p.getX(k+1),p.getY(k)-p.getY(k+1),p.getZ(k)-p.getZ(k+1))/Math.hypot(u.getX(k)-u.getX(k+1),u.getY(k)-u.getY(k+1));
+const labels=tray.box.DiceFactory.get(m.notation.type).labels,c=m.material[labels.indexOf('4')].map.image,g=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+let rows=[],cols=[];for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(g[(y*c.width+x)*4+2]>128){rows.push(y);cols.push(x);}
+const h=Math.max(...rows)-Math.min(...rows)+1,wd=Math.max(...cols)-Math.min(...cols)+1;return Math.round(scale*Math.hypot(h,wd)/c.width*10)/10;});
+`, { webgl: true });
+  check("with WebGL the roll shows in 3D with the same words", three.canvas && /MELEE: /.test(three.text || ""), three);
+  check("every face of the D6, D8, D10 and D12 lands on the value it is given", three.faces && [6, 8, 10, 12].every((n) => three.faces[n]), three);
+  check("the numerals are the same size on every die type", three.numerals && Math.max(...three.numerals) / Math.min(...three.numerals) < 1.1, three);
 
   const joinPage = await dump("#join=" + join, PRE + `
 await w(1500);
-o.buttons=document.querySelectorAll('[data-ts-roll]').length;o.log=!!dlg('ts-roll-log-btn');
+o.buttons=document.querySelectorAll('[data-ts-roll]').length;o.log=!!id('ts-roll-log-btn');o.panel=!!id('ts-dice');
 `);
-  check("a Join link alone gets no roller", joinPage.buttons === 0 && joinPage.log === false, joinPage);
+  check("a Join link alone gets no roller", joinPage.buttons === 0 && joinPage.log === false && joinPage.panel === false, joinPage);
 
   const gmPage = await dump("#gm=" + gm, PRE + `
 window.confirm=q=>{o.asked=q;return true};
