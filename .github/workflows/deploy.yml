@@ -17,8 +17,8 @@ jobs:
     env:
       CHROME: google-chrome
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -40,18 +40,18 @@ jobs:
         run: |
           node tests/e2e/review.mjs
           node tests/e2e/create-campaign.mjs
+          node tests/e2e/modes.mjs
+          node tests/e2e/party.mjs
+          node tests/e2e/rolls.mjs
 
   deploy:
-    # Pull requests only run the tests. Deploys come from main or a manual run on main.
+    # Production. Only main deploys here, by a push or a manual run; pull requests go to staging below.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: test
     runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -60,8 +60,42 @@ jobs:
         run: npm ci
         working-directory: app
       - name: Apply D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler d1 migrations apply terminal-state --remote
         working-directory: app
       - name: Deploy
-        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm run deploy
+        working-directory: app
+
+  staging:
+    # Branches of this repository only: a fork gets no secrets. One shared staging site, so one deploy at a time.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: test
+    runs-on: ubuntu-latest
+    concurrency:
+      group: terminal-state-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install
+        run: npm ci
+        working-directory: app
+      # Temporary: creates the staging database once, so its id can go in wrangler.jsonc.
+      - name: Create the staging database
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx wrangler d1 list --json | grep -q '"terminal-state-staging"' || npx wrangler d1 create terminal-state-staging --location weur
+          npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s.slice(s.indexOf("["))).find(d=>d.name==="terminal-state-staging");console.log("STAGING_ID",d&&d.uuid)})'
         working-directory: app

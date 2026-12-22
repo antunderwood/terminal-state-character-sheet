@@ -10,5 +10,15 @@
     { "binding": "DB", "database_name": "terminal-state", "database_id": "9acd3239-c084-4dec-96a1-21fc6a0c8df2", "migrations_dir": "migrations" }
   ],
   "triggers": { "crons": ["17 3 * * *"] },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  "env": {
+    // Deployed by pull requests. Routes would be inherited from production if left out, so keep them here.
+    "staging": {
+      "name": "terminal-state-staging",
+      "routes": [{ "pattern": "terminal-state-staging.flying-ant.uk", "custom_domain": true }],
+      "d1_databases": [
+        { "binding": "DB", "database_name": "terminal-state-staging", "migrations_dir": "migrations" }
+      ]
+    }
+  }
 }

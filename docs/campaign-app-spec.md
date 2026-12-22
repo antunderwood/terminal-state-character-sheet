@@ -65,7 +65,7 @@ A Cloudflare app that serves the same character sheet and adds cloud saving. A G
 - **Deleting.** Characters and Scenarios are soft-deleted with a timestamp. The GM can restore from a trash list for 30 days. A scheduled job purges expired items.
 - **Compatibility.** The sheet JSON carries a schema version. The sheet already tolerates missing and unknown fields when loading, so older stored characters load after the sheet changes.
 - **App pages.** Campaign pages (GM dashboard, Roster, Scenario list and detail, trash, Join page) are plain HTML and vanilla JavaScript served by the Worker. No framework and no build step, consistent with the sheet.
-- **Deployment.** GitHub Actions: pull requests and pushes run the tests; a push to the main branch (or a manual run) applies the D1 migrations and deploys, with no approval step. The Cloudflare API token and account id are repository secrets set by the owner. A manual deploy with the command line tool still works. (This replaced an earlier manual-only decision.)
+- **Deployment.** GitHub Actions: pull requests run the tests and deploy to a staging copy with its own database; a push to the main branch (or a manual run) runs the tests, then applies the D1 migrations and deploys, with no approval step. The Cloudflare API token and account id are repository secrets set by the owner. A manual deploy with the command line tool still works. (This replaced an earlier manual-only decision.)
 - **Repository layout.** The app lives in a folder in this repository. The standalone sheet stays at the repository root.
 
 ## Testing Decisions
@@ -83,7 +83,7 @@ A Cloudflare app that serves the same character sheet and adds cloud saving. A G
 - Awarding Advancement Points, or any rules automation beyond the sheet.
 - Full edit history of every save.
 - A front-end framework.
-- Preview environments and a staging copy.
+- A preview environment per pull request (there is one shared staging copy).
 - Sharing characters between Campaigns.
 
 ## Further Notes
