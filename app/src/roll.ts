@@ -3,11 +3,19 @@
 //
 // Shapes are stored as JSON in the roll table (migrations/0008_rolls.sql), so a later push
 // (ticket #26) can read a stored roll, re-roll some dice and write the roll back. Dice carry
-// a `kind` for that: base dice are the attribute and skill dice; accuracy, datalink and helper
-// dice (ticket #27) are added as new kinds and are never re-rolled by a push.
+// a `kind` for that: base dice are the attribute and skill dice; accuracy, ammo, datalink
+// and helper dice are added as new kinds and are never re-rolled by a push.
 
 export type DieSize = 6 | 8 | 10 | 12;
-export type DieKind = "base" | "accuracy" | "datalink" | "helper";
+export type DieKind = "base" | "accuracy" | "ammo" | "datalink" | "helper";
+// How a weapon is used, which decides its extra dice (core pp.86, 227, 235, 236).
+export const ATTACKS = ["normal", "rare", "quick", "burst", "called", "auto", "follow"] as const;
+export type Attack = (typeof ATTACKS)[number];
+export const MAX_STYLE_SPEND = 3; // Doing it With Style (core p.227)
+// Rolls that are not skills: no attribute, no Steps, no push.
+export const CHECKS = ["armor", "firewall", "ammo", "credit"] as const;
+export type Check = (typeof CHECKS)[number];
+export const MAX_FIREWALL = 20;
 export const MAX_HELPERS = 3;
 export const MAX_STEPS = 6; // the largest step modifier either way
 export type Random = () => number; // a float in [0, 1)
@@ -27,6 +35,10 @@ export interface RollRequest {
   modifier: number; // net steps, positive up, negative down; applies to the base dice only
   accuracyDie?: DieSize; // a weapon's accuracy die, rolled and counted, never re-rolled
   datalinkDie?: DieSize; // a hacking datalink die, likewise
+  attack?: Attack; // how the weapon is used; without one, accuracyDie is a single die
+  ammoDie?: DieSize; // the weapon's ammo die: checked after a burst, rolled instead of accuracy by "follow"
+  styleSpent?: number; // Style spent before rolling: one automatic success each, and no push
+  check?: Check; // a roll that is not a skill (rollCheck)
   helpers?: DieSize[]; // up to three helpers, each rolling only their skill die
   attribute?: Attribute; // the attribute rolled: decides a push's Condition
   gear?: boolean; // an item is used: a push 1 is a jam, and a failed push rolls its reliability
@@ -39,10 +51,12 @@ export interface RollResult {
   zeroDice: boolean; // nothing left to roll: 2D6 rolled and both must succeed
   successes: number;
   success: boolean;
-  mishap: boolean; // any base die shows a 1
+  mishap: boolean; // every base die shows a 1: both of two, or the only one (core p.224)
   extraMishap: boolean; // an accuracy, datalink or helper die shows a 1; not a mishap for the roller
   passive: boolean;
   style: number; // surplus step-ups, 1 Style each
+  ammo?: { die: DieSize; value: number; empty: boolean }; // after a burst: a 1 empties the weapon and drops the ammo die one Step
+  drop?: number; // a check: Steps lost, or Breach gained, for the 1s shown
   push?: PushRecord; // written once, by a push (ticket #26)
 }
 
@@ -93,26 +107,65 @@ function countSuccesses(dice: DieResult[], zeroDice: boolean): number {
   return extra.reduce((sum, d) => sum + successesOf(d.value, d.size), baseSuccesses);
 }
 
+// The weapon dice an attack adds. A rare weapon's second die does not stack with a called shot or burst.
+function weaponDice(request: RollRequest): { size: DieSize; kind: DieKind }[] {
+  const { attack = "normal", accuracyDie, ammoDie } = request;
+  if (attack === "quick") return [];
+  if (attack === "follow") return ammoDie ? [{ size: ammoDie, kind: "ammo" }] : [];
+  if (!accuracyDie) return [];
+  const count = attack === "rare" || attack === "burst" || attack === "called" ? 2 : 1;
+  return Array.from({ length: count }, () => ({ size: accuracyDie, kind: "accuracy" as const }));
+}
+
+const isFullAuto = (request: RollRequest): boolean => request.attack === "auto" || request.attack === "follow";
+const isMishap = (dice: DieResult[]): boolean => {
+  const base = dice.filter((d) => d.kind === "base");
+  return base.length > 0 && base.every((d) => d.value === 1);
+};
+
 export function roll(request: RollRequest, random: Random): RollResult {
-  const stepped = applySteps(request.dice, request.modifier);
+  // Each full-auto attack is one Step down (core p.236).
+  const stepped = applySteps(request.dice, request.modifier - (isFullAuto(request) ? 1 : 0));
   const zeroDice = stepped.dice.length === 0;
   const sizes: DieSize[] = zeroDice ? [6, 6] : stepped.dice;
   const rollDie = (size: DieSize, kind: DieKind): DieResult => ({ size, value: 1 + Math.floor(random() * size), kind });
   const base = sizes.map((size) => rollDie(size, "base"));
   const extra: DieResult[] = [];
-  if (request.accuracyDie) extra.push(rollDie(request.accuracyDie, "accuracy"));
+  for (const { size, kind } of weaponDice(request)) extra.push(rollDie(size, kind));
   if (request.datalinkDie) extra.push(rollDie(request.datalinkDie, "datalink"));
   for (const size of request.helpers ?? []) extra.push(rollDie(size, "helper"));
-  const successes = countSuccesses([...base, ...extra], zeroDice);
+  const successes = countSuccesses([...base, ...extra], zeroDice) + (request.styleSpent ?? 0);
+  const ammo = request.attack === "burst" && request.ammoDie ? rollDie(request.ammoDie, "ammo") : null;
   return {
     dice: [...base, ...extra],
     zeroDice,
     successes,
     success: successes > 0,
-    mishap: base.some((d) => d.value === 1),
+    mishap: isMishap(base),
     extraMishap: extra.some((d) => d.value === 1),
     passive: request.passive === true,
     style: stepped.style,
+    ...(ammo ? { ammo: { die: ammo.size, value: ammo.value, empty: ammo.value === 1 } } : {}),
+  };
+}
+
+// Armor (core p.243) and Firewall (p.122): each success stops one, and each 1 costs a Step of armor or
+// adds a Breach if any gets through. Ammo after a fight (p.87): any 1 costs one Step. Credit (p.53): each
+// 1 costs a Step of Cred.
+export function rollCheck(check: Check, dice: DieSize[], random: Random): RollResult {
+  const rolled = dice.map((size): DieResult => ({ size, value: 1 + Math.floor(random() * size), kind: "base" }));
+  const ones = rolled.filter((d) => d.value === 1).length;
+  const successes = countSuccesses(rolled, false);
+  return {
+    dice: rolled,
+    zeroDice: false,
+    successes,
+    success: successes > 0,
+    mishap: false,
+    extraMishap: false,
+    passive: false,
+    style: 0,
+    drop: check === "ammo" ? Math.min(ones, 1) : ones,
   };
 }
 
@@ -135,7 +188,10 @@ export interface PushRecord {
 export function pushRefusal(request: RollRequest, result: RollResult): string | null {
   if (result.push) return "This roll has already been pushed";
   if (request.passive) return "A passive roll cannot be pushed";
-  if (result.dice.some((d) => d.kind === "base" && d.value === 1)) return "A mishap on the base dice stops a push";
+  if (request.check) return "This kind of roll cannot be pushed";
+  if (request.styleSpent) return "A roll cannot be pushed after spending Style on it";
+  if (isFullAuto(request)) return "A full-auto attack cannot be pushed";
+  if (isMishap(result.dice)) return "A mishap on the base dice stops a push";
   return null;
 }
 

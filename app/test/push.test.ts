@@ -222,11 +222,21 @@ describe("pushing a roll", () => {
 describe("push refusals", () => {
   it("is refused after a mishap on the base dice", async () => {
     const { gm } = await newCampaign();
-    fixed([1, 8], [7, 8]);
+    fixed([1, 8], [1, 8]);
     const r = await rollAs(gm, { label: "x", dice: [8, 8], modifier: 0 });
     const { status, body } = await pushAs(gm, r.id);
     expect(status).toBe(409);
     expect(body.error).toMatch(/mishap/i);
+  });
+
+  it("is allowed when only one of two base dice shows a 1 (core p.224)", async () => {
+    const { gm } = await newCampaign();
+    fixed([1, 8], [4, 8]);
+    const r = await rollAs(gm, { label: "x", dice: [8, 8], modifier: 0 });
+    fixed([6, 8], [2, 8]);
+    const { status, body } = await pushAs(gm, r.id);
+    expect(status).toBe(200);
+    expect(body.result.push).toMatchObject({ success: true, successes: 1, anyOne: false });
   });
 
   it("is refused on a passive roll", async () => {
