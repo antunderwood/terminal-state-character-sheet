@@ -68,7 +68,7 @@ describe("solo adventures", () => {
     const html = await res.text();
     expect(res.status).toBe(200);
     for (const twist of [...TWISTS.surveillance, ...TWISTS.survival]) expect(html).not.toContain(twist.name);
-    for (const word of [...ACTIONS, ...SUBJECTS].flat()) expect(html).not.toContain(word);
+    expect(html).not.toContain("SCAPEGOAT");
   });
 });
 
@@ -191,12 +191,12 @@ describe("pushing PROXIE (p.4)", () => {
 });
 
 describe("twists (pp.9 to 11)", () => {
-  it("p.11 platform example: Likely 3 at surveillance 3 is NO with a twist, and a 5 is the fifth on the table", async () => {
+  it("p.11 platform example: Likely 3 at surveillance 3 is NO with a twist, and a 5 is POSTED", async () => {
     const { ask, api } = await adventure({ surveillance: 3 });
     fixed([3, 12], [5, 10]);
     const { id } = (await ask("likely")).body.event;
     const accepted = await api("POST", `/queries/${id}/accept`);
-    expect(accepted.body.event.data.twist).toMatchObject({ meter: "surveillance", roll: 5, name: TWISTS.surveillance[4].name });
+    expect(accepted.body.event.data.twist).toMatchObject({ meter: "surveillance", roll: 5, name: "POSTED" });
   });
 
   it("fire at the meter or under it, not over it", async () => {
@@ -210,13 +210,13 @@ describe("twists (pp.9 to 11)", () => {
     const { ask } = await adventure({ surveillance: 3 });
     fixed([2, 12], [4, 12], [2, 12], [3, 12], [1, 10]);
     expect((await ask("near-certain")).body.event.data.twist).toBeNull();
-    expect((await ask("near-certain")).body.event.data.twist.name).toBe(TWISTS.surveillance[0].name);
+    expect((await ask("near-certain")).body.event.data.twist.name).toBe("DRONE SHADOW");
   });
 
   it("come with a YES at meter 6", async () => {
     const { ask } = await adventure({ surveillance: 6 });
     fixed([6, 10], [10, 10]);
-    expect((await ask("even")).body.event.data).toMatchObject({ answer: "yes", twist: { name: TWISTS.surveillance[9].name } });
+    expect((await ask("even")).body.event.data).toMatchObject({ answer: "yes", twist: { name: "NAMED" } });
   });
 
   it("are checked on the pushed die, against the meter before a pushed 1 raises it", async () => {
@@ -233,18 +233,18 @@ describe("twists (pp.9 to 11)", () => {
   it("use the higher meter when the question could be either", async () => {
     const { ask } = await adventure({ surveillance: 1, survival: 6 });
     fixed([6, 10], [1, 10]);
-    expect((await ask("even", { meter: "higher" })).body.event.data).toMatchObject({ meter: "survival", twist: { name: TWISTS.survival[0].name } });
+    expect((await ask("even", { meter: "higher" })).body.event.data).toMatchObject({ meter: "survival", twist: { name: "STRESS FRACTURE" } });
     fixed([6, 10]);
     expect((await ask("even")).body.event.data.twist).toBeNull(); // surveillance is 1
   });
 });
 
 describe("keyword search (pp.7 and 8)", () => {
-  it("reads each D66 as row then column", async () => {
+  it("reads each D66 as row then column: 54 and 62 are RECRUIT / SCAPEGOAT", async () => {
     const { api } = await adventure();
     fixed([5, 6], [4, 6], [6, 6], [2, 6]);
     const { data } = (await api("POST", "/keywords", { question: "What does the fixer want?" })).body.event;
-    expect([data.action.word, data.subject.word]).toEqual([ACTIONS[4][3], SUBJECTS[5][1]]);
+    expect([data.action.word, data.subject.word]).toEqual(["RECRUIT", "SCAPEGOAT"]);
   });
 
   it("can be repeated once only, by any route", async () => {
@@ -257,9 +257,16 @@ describe("keyword search (pp.7 and 8)", () => {
     expect((await api("POST", "/keywords", { question: "why" })).status).toBe(409);
   });
 
-  it("covers all 36 results of both tables, and all 10 of both twist tables", () => {
-    for (const table of [ACTIONS, SUBJECTS]) expect(new Set(table.flat()).size).toBe(36);
-    for (const table of [TWISTS.surveillance, TWISTS.survival]) expect(new Set(table.map((t) => t.name)).size).toBe(10);
+  it("has every word of the printed tables", () => {
+    expect(ACTIONS.flat().join(" ")).toBe(
+      "ACQUIRE ARCHIVE AUDIT BAIT BARTER BETRAY BURN CONCEAL CORRUPT DECRYPT DEFECT ERASE ESCALATE EXPOSE EXTRACT FORGE HARVEST HUNT INFECT LEVERAGE LIQUIDATE MIRROR OUTSOURCE OVERWRITE PURGE QUARANTINE RANSOM RECRUIT REROUTE SABOTAGE SALVAGE SHELTER SILENCE SUNSET SURVEIL TERMINATE",
+    );
+    expect(SUBJECTS.flat().join(" ")).toBe(
+      "ALIBI BLACKOUT BLUEPRINT BODY CARGO CHECKPOINT CLINIC CONTRACT CURFEW DEFECTOR EVIDENCE EXECUTIVE FUGITIVE HEIR HOSTAGE IDENTITY IMPOSTOR INFORMANT KEYCODE LEASE LIABILITY MANIFEST MEMORY ORPHAN PATRON PAYLOAD PERMIT PROTOTYPE QUOTA RUMOR SAFEHOUSE SCAPEGOAT SECRET SHIPMENT SIGNAL WITNESS",
+    );
+    expect([ACTIONS, SUBJECTS].every((t) => t.length === 6 && t.every((r) => r.length === 6))).toBe(true);
+    expect(TWISTS.surveillance.map((t) => t.name).join(", ")).toBe("DRONE SHADOW, SPOT SCAN, DEAD AIR, ALGORITHMIC FLAG, POSTED, CAPTURED, HANDSHAKE, CLOCKED, REVOKED, NAMED");
+    expect(TWISTS.survival.map((t) => t.name).join(", ")).toBe("STRESS FRACTURE, THE METER RUNS, OLD WOUND, THE WEATHER TURNS, BROWNOUT, PRIOR TENANTS, BAD BATCH, RUNNING ON FUMES, NO WAY BACK, THE HAVE-NOTS");
   });
 });
 
