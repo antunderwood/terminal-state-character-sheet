@@ -175,7 +175,7 @@ export interface PushRecord {
   after: DieResult[]; // every die, re-rolled base dice and kept others, which all count
   successes: number;
   success: boolean;
-  anyOne: boolean; // a 1 on any die after the push
+  anyOne: boolean; // a 1 on any of the roller's own dice after the push
   noIllEffect: boolean; // success with no 1s
   surplusSuccesses: number; // successes beyond the first, which can buy Style
   condition: "physical" | "mental" | null; // failed push: BODY and FLEX physical, TECH and COOL mental
@@ -204,8 +204,8 @@ export function push(request: RollRequest, result: RollResult, random: Random): 
   const after = before.map((d) => (d.kind === "base" ? { ...d, value: 1 + Math.floor(random() * d.size) } : d));
   const successes = countSuccesses(after, result.zeroDice);
   const success = successes > 0;
-  // Only base dice count: a 1 on an accuracy, datalink or helper die is not a mishap for the roller.
-  const ones = after.filter((d) => d.kind === "base" && d.value === 1).length;
+  // Any of the roller's own dice counts, re-rolled or not (core p.225); a helper's die is not theirs.
+  const ones = after.filter((d) => d.kind !== "helper" && d.value === 1).length;
   const anyOne = ones > 0;
   const gear = request.gear === true;
   let reliability: PushRecord["reliability"] = null;
