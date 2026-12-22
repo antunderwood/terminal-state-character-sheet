@@ -34,6 +34,10 @@ The secret link that lets its holder edit one character. Replaces an account.
 **GM link**:
 The secret link that lets its holder run a Campaign and edit all its characters.
 
+**Recovery email**:
+An optional, confirmed address saved for a Campaign, used only to make a new GM link when the old one is lost.
+_Avoid_: Account, login
+
 **Join link**:
 The campaign link that lets a Player create their own character and receive its Edit link.
 

@@ -1,4 +1,4 @@
-// Link tokens: random 128-bit values, stored only as SHA-256 hashes (ADR 0003).
+// Link and recovery tokens: 128 random bits, stored only as their SHA-256 hash (ADR 0003).
 export function newToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return btoa(String.fromCharCode(...bytes))

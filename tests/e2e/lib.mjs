@@ -26,12 +26,12 @@ let head = "";
 let beforeHost = "";
 let onResult = null;
 
-// Starts wrangler dev and the proxy. Call stop() when done.
-export async function start() {
+// Starts wrangler dev and the proxy. Call stop() when done. vars are extra Worker variables, by name.
+export async function start(vars = {}) {
   state = mkdtempSync(join(tmpdir(), "ts-e2e-"));
   const migrate = spawnSync("npx", ["wrangler", "d1", "migrations", "apply", "terminal-state", "--local", "--persist-to", state], { cwd: appDir, encoding: "utf8" });
   if (migrate.status !== 0) throw new Error("migrations failed: " + migrate.stderr + migrate.stdout);
-  wrangler = spawn("npx", ["wrangler", "dev", "--port", "8799", "--local", "--persist-to", state, "--var", "OWNER_KEY_HASH:" + createHash("sha256").update(OWNER_KEY).digest("hex")], { cwd: appDir, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  wrangler = spawn("npx", ["wrangler", "dev", "--port", "8799", "--local", "--persist-to", state, "--var", "OWNER_KEY_HASH:" + createHash("sha256").update(OWNER_KEY).digest("hex"), ...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { cwd: appDir, stdio: ["ignore", "pipe", "pipe"], detached: true });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("wrangler dev did not become ready")), 60000);
     const onData = (d) => { if (/Ready on/.test(String(d))) { clearTimeout(timer); resolve(); } };

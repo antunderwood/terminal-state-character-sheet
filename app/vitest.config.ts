@@ -9,7 +9,7 @@ export default defineConfig({
       const migrations = await readD1Migrations(path.join(import.meta.dirname, "migrations"));
       return {
         wrangler: { configPath: "./wrangler.jsonc" },
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations, OWNER_KEY_HASH: createHash("sha256").update("test-owner-key").digest("hex") } },
+        miniflare: { bindings: { TEST_MIGRATIONS: migrations, RESEND_API_KEY: "test-key", OWNER_KEY_HASH: createHash("sha256").update("test-owner-key").digest("hex") } },
       };
     }),
   ],

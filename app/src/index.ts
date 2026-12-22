@@ -5,6 +5,7 @@ import { sheetProblem } from "./sheet-validation";
 import { handlePush, handleRolls, purgeRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
 import { handleSolo, isSoloPath, serveSoloPage } from "./solo";
+import { handleRecovery, handleRecoveryEmail, purgeRecovery } from "./recovery";
 import { hashToken, newToken } from "./tokens";
 import { DAY_MS, RETENTION_DAYS, handleTrash, isTrashRoute, purgeTrash } from "./trash";
 
@@ -369,7 +370,7 @@ function servePage(): Response {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/" && request.method === "GET") return servePage();
     if (pathname === "/solo" && request.method === "GET") return serveSoloPage();
@@ -417,18 +418,28 @@ export default {
       if (caller instanceof Response) return caller;
       return handlePush(request, env, caller, pushRoll[1]);
     }
+    if (pathname === "/api/recovery/email") {
+      const caller = await authorise(request, env, "gm");
+      if (caller instanceof Response) return caller;
+      return handleRecoveryEmail(request, env, caller.campaignId);
+    }
+    if (pathname.startsWith("/api/recovery/")) {
+      const response = await handleRecovery(request, env, ctx, pathname);
+      if (response) return response;
+    }
     if (pathname === "/api/reissue/gm" && request.method === "POST") return reissueGmLink(request, env);
     if (pathname === "/api/reissue/join" && request.method === "POST") return reissueJoinLink(request, env);
     const reissueEdit = /^\/api\/roster\/characters\/([A-Za-z0-9-]+)\/reissue$/.exec(pathname);
     if (reissueEdit && request.method === "POST") return reissueEditLink(request, env, reissueEdit[1]);
     return error(404, "Not found");
   },
-  // Daily cron (wrangler.jsonc): purge items that have been in the trash too long.
+  // Daily cron (wrangler.jsonc): purge old trash and rolls, and expired recovery tokens.
   scheduled(controller, env, ctx): void {
     ctx.waitUntil(
       Promise.allSettled([
         purgeTrash(env, controller.scheduledTime),
         purgeRolls(env, controller.scheduledTime, RETENTION_DAYS * DAY_MS),
+        purgeRecovery(env, controller.scheduledTime),
       ]),
     );
   },

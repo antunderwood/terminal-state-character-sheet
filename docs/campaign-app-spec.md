@@ -89,6 +89,6 @@ A Cloudflare app that serves the same character sheet and adds cloud saving. A G
 ## Further Notes
 
 - The owner sets the Cloudflare API token and account id as repository secrets. The agent cannot create or store the token.
-- A lost Edit link means the GM re-issues it. This is the accepted cost of having no accounts.
+- A lost Edit link means the GM re-issues it. This is the accepted cost of having no accounts. A lost GM link can be replaced through the Campaign's recovery email, if it has one (ADR 0004).
 - Terms used here are defined in the project glossary. The two ADRs record why the sheet is shared and why access is by link.
 - This spec was drafted locally because no issue tracker has been configured yet. It is ready to publish with the `ready-for-agent` label once a tracker exists.
