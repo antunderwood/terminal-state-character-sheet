@@ -14,7 +14,8 @@
 //   any character of the Campaign into the sheet, saved through the same
 //   autosave to the GM endpoint. See the "GM dashboard" section at the end.
 //
-// #confirm=<token> and #recover=<token>: from a recovery email, see recovery-script.ts.
+// #campaign=<id>: the same dashboard for someone signed in, whose cookie stands in for the GM token.
+// #signin=<token>, or nothing: the start page, see account-script.ts.
 //
 // Edit and GM links also get a Roll log button; in Play mode each attribute and skill is a roll target
 //   (see "Dice roller"); the Worker rolls and the roller never changes the sheet.
@@ -24,7 +25,7 @@
 //
 // This is thin page code: the Worker tests cover the API; tests/e2e drives this script in a real browser.
 // Written with plain string concatenation because it lives in a template literal.
-import { RECOVERY_SCRIPT } from "./recovery-script";
+import { ACCOUNT_SCRIPT, START_SCRIPT } from "./account-script";
 import { DIE_SIZES, MAX_FIREWALL, MAX_HELPERS, MAX_STEPS, MAX_STYLE_SPEND } from "./roll";
 
 export const HOST_SCRIPT = `<script>
@@ -33,16 +34,18 @@ export const HOST_SCRIPT = `<script>
   var link = null;
   function readLink() {
     var m = /^#(gm|join|edit)=([A-Za-z0-9_-]+)$/.exec(location.hash);
-    return m ? { kind: m[1], token: m[2] } : null;
+    if (m) return { kind: m[1], token: m[2] };
+    m = /^#campaign=([A-Za-z0-9-]+)$/.exec(location.hash);
+    return m ? { kind: "gm", token: null, campaign: m[1] } : null;
   }
+  // How the Worker knows this page: its link, or the Campaign it opened while signed in.
+  function linkHeaders() { return !link ? {} : link.token ? { "x-link-token": link.token } : { "x-campaign": link.campaign }; }
   link = readLink();
-${RECOVERY_SCRIPT}
-  var recovery = readRecovery();
-  // Pasting a link into a tab already on this page only changes the fragment, so the page does not
+${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab already on this page only changes the fragment, so the page does not
   // reload and this script would keep the old link: reload when the link in the address changes.
   window.addEventListener("hashchange", function () {
     var next = readLink();
-    if ((next && next.token) !== (link && link.token) || readRecovery()) location.reload();
+    if (JSON.stringify(next) !== JSON.stringify(link) || readSignIn()) location.reload();
   });
 
   var status = document.createElement("button");
@@ -74,11 +77,12 @@ ${RECOVERY_SCRIPT}
   function api(path, init) {
     init = init || {};
     var headers = new Headers(init.headers || {});
-    if (link) headers.set("x-link-token", link.token);
+    var own = linkHeaders();
+    Object.keys(own).forEach(function (k) { headers.set(k, own[k]); });
     return fetch(path, Object.assign({}, init, { headers: headers }));
   }
 
-  // window.TSHost: { link: {kind, token} | null, api(path, init), setStatus(text) }
+  // window.TSHost: { link: {kind, token, campaign?} | null, api(path, init), setStatus(text) }
   window.TSHost = {
     get link() { return link; },
     api: api,
@@ -138,7 +142,7 @@ ${RECOVERY_SCRIPT}
     timer = setTimeout(save, SAVE_DELAY_MS);
   }
   status.addEventListener("click", function () {
-    if (!link) { openCreate(); return; } // not connected: the badge reopens the Create a Campaign dialog
+    if (!link) { openStart(); return; } // not connected: the badge goes back to the start page
     if (status.dataset.state !== "failed") return;
     if (loadedPath !== characterPath) { if (retryLoad) retryLoad(); return; } // nothing loaded: load, never save
     if (conflicted) { setBusy(true); save(true); return; } // resend the overwrite the user chose
@@ -1139,7 +1143,7 @@ ${RECOVERY_SCRIPT}
       "#ts-snap-banner{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;gap:12px;align-items:center;background:#BA335C;color:#fff;font:14px sans-serif;padding:8px 16px}#ts-snap-banner span{flex:1}body.ts-viewing{padding-top:56px}" +
       "#ts-gm-trash{margin-top:24px}#ts-gm-trash h2{font-size:18px;margin:0 0 8px}#ts-gm-trash ul{list-style:none;padding:0;margin:0 0 12px}" +
       "#ts-gm-trash li{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #CDCBD8;background:#fff}#ts-gm-trash li span{flex:1}" +
-      "#ts-recovery{margin-top:24px}#ts-recovery h2{font-size:18px;margin:0 0 8px}" +
+      "#ts-save{margin-top:24px}#ts-save h2{font-size:18px;margin:0 0 8px}#ts-gm-home{float:right}" +
       "#ts-gm-back{position:fixed;top:8px;right:8px;z-index:30;display:none}@media print{#ts-gm,#ts-gm-back,#ts-snap-banner{display:none!important}}");
     document.head.appendChild(gmStyle);
 
@@ -1182,7 +1186,8 @@ ${RECOVERY_SCRIPT}
     var tableHost = el("div");
     var scenariosHost = el("section", null, { id: "ts-gm-scenarios" });
     var trashHost = el("section", null, { id: "ts-gm-trash" });
-    page.append(heading, tools, message, tableHost, scenariosHost, trashHost, recoveryEmailBox(function () { return link.token; }));
+    page.append(heading, tools, message, tableHost, scenariosHost, trashHost, saveBox("Campaign", linkHeaders));
+    page.prepend(el("a", "Start page", { id: "ts-gm-home", href: "/" }));
     var back = el("button", "Back to Roster", { type: "button", id: "ts-gm-back" });
     document.body.append(page, back);
 
@@ -1632,9 +1637,10 @@ ${RECOVERY_SCRIPT}
     }
     newGm.addEventListener("click", function () {
       reissueLink(newGm, "/api/reissue/gm", "gmLink",
-        "Replace the GM link? The old GM link, including the one in this page, stops working immediately. You will be shown the new one once and must save it.",
+        "Replace the GM link? The old GM link stops working immediately. You will be shown the new one once and must save it.",
         { title: "New GM link", text: "This is the new GM link. It is shown once. The old GM link no longer works. Save it now (bookmark it); anyone who has it can run this Campaign.", button: "I have saved it" },
         function (newLink) {
+          if (!link.token) return; // signed in: this page does not use the link
           // The token this page holds is dead now: switch to the new one.
           var token = /#gm=([A-Za-z0-9_-]+)$/.exec(newLink)[1];
           history.replaceState(null, "", location.pathname + location.search + "#gm=" + token);
@@ -1681,7 +1687,7 @@ ${RECOVERY_SCRIPT}
     var h = document.createElement("h2");
     h.textContent = "Create a Campaign";
     var p = document.createElement("p");
-    p.textContent = "A Campaign holds your group's characters. You get a GM link to run it and a Join link to send to your players. Both are shown once, so save them. You can also use the sheet on its own: nothing is stored online.";
+    p.textContent = "A Campaign holds your group's characters. You get a GM link to run it and a Join link to send to your players. Both are shown once, so save them.";
     var name = document.createElement("input");
     name.maxLength = 100;
     name.placeholder = "Campaign name";
@@ -1693,7 +1699,7 @@ ${RECOVERY_SCRIPT}
     create.textContent = "Create Campaign";
     var skip = document.createElement("button");
     skip.type = "button";
-    skip.textContent = "Use the sheet on its own";
+    skip.textContent = "Cancel";
     function close() { d.close(); d.remove(); }
     skip.addEventListener("click", close);
     d.addEventListener("cancel", function () { setTimeout(function () { if (d.parentNode) d.remove(); }, 0); }); // Esc dismisses the form
@@ -1712,7 +1718,7 @@ ${RECOVERY_SCRIPT}
         var h2 = document.createElement("h2");
         h2.textContent = "Your Campaign links";
         var w = document.createElement("p");
-        w.textContent = "Both links are shown once. Save them now (bookmark them or send them to yourself). Anyone who has the GM link can run this Campaign, and if you lose it you can only get a new one through a recovery email.";
+        w.textContent = "Both links are shown once. Save them now (bookmark them or send them to yourself). Anyone who has the GM link can run this Campaign.";
         var go = document.createElement("button");
         go.type = "button";
         go.textContent = "I have saved both, open the GM dashboard";
@@ -1724,29 +1730,34 @@ ${RECOVERY_SCRIPT}
         linkRow(d, "GM link (keep it secret, it runs the Campaign)", body.gmLink);
         linkRow(d, "Join link (send it to your players)", body.joinLink);
         var gmToken = /#gm=([A-Za-z0-9_-]+)$/.exec(body.gmLink)[1];
-        d.append(recoveryEmailBox(function () { return gmToken; }), go);
+        d.append(saveBox("Campaign", function () { return { "x-link-token": gmToken }; }), go);
       }, function () {
         msg.textContent = "Could not create the Campaign. Check your connection and try again.";
         create.disabled = false;
       });
     });
-    var lost = el("button", "Lost your GM link?", { type: "button" });
-    lost.addEventListener("click", function () { close(); openLostLink(); });
-    d.append(h, p, name, msg, create, skip, lost);
+    d.append(h, p, name, msg, create, skip);
     document.body.appendChild(d);
     d.showModal();
     name.focus();
   }
 
   if (!link) {
-    setStatus("Not connected to a Campaign (click to create one)");
-    status.style.cursor = "pointer";
-    if (!recovery) openCreate();
-    else if (recovery.kind === "confirm") openConfirm(recovery.token);
-    else openRecover(recovery.token);
+    if (readSignIn()) openSignIn(readSignIn());
+    else openStart();
   }
   else if (link.kind === "edit") { addPartyButton(); addRoller(); loadCharacter(); }
   else if (link.kind === "join") { addPartyButton(); chooseJoin(); }
-  else { addRoller(); startGm(); }
+  else if (link.token) { addRoller(); startGm(); }
+  else {
+    // Signed in, not holding a link: if that has run out, the dashboard would only show errors.
+    setStatus("Loading...");
+    api("/api/campaign").then(function (res) {
+      if (res.ok) { addRoller(); startGm(); return; }
+      history.replaceState(null, "", location.pathname + location.search);
+      link = null;
+      openStart("Sign in with the address this Campaign is saved to, then open it from your list.");
+    }, function () { setStatus("No connection. Reload the page to try again.", "failed"); });
+  }
 })();
 </script>`;

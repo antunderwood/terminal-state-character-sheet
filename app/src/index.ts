@@ -5,7 +5,7 @@ import { sheetProblem } from "./sheet-validation";
 import { handlePush, handleRolls, purgeRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
 import { handleSolo, isSoloPath, serveSoloPage } from "./solo";
-import { handleRecovery, handleRecoveryEmail, purgeRecovery } from "./recovery";
+import { handleAccount, purgeSignIn, savedCampaignId, saveStatement, sessionEmail } from "./account";
 import { hashToken, newToken } from "./tokens";
 import { DAY_MS, RETENTION_DAYS, handleTrash, isTrashRoute, purgeTrash } from "./trash";
 
@@ -35,6 +35,7 @@ async function createCampaign(request: Request, env: Env): Promise<Response> {
   const gmToken = newToken();
   const joinToken = newToken();
   const now = Date.now();
+  const email = await sessionEmail(request, env);
   await env.DB.batch([
     env.DB.prepare("INSERT INTO campaign (id, name, created_at) VALUES (?, ?, ?)").bind(id, name, now),
     env.DB.prepare("INSERT INTO link (token_hash, campaign_id, kind, created_at) VALUES (?, ?, 'gm', ?)").bind(
@@ -47,6 +48,7 @@ async function createCampaign(request: Request, env: Env): Promise<Response> {
       id,
       now,
     ),
+    ...(email ? [saveStatement(env, id, email)] : []),
   ]);
   const origin = new URL(request.url).origin;
   return Response.json(
@@ -61,10 +63,16 @@ type Caller =
   | { kind: "edit"; name: string; characterId: string; campaignId: string };
 
 // Looks up the token header. Returns who is calling, or the rejecting
-// response: 401 for a missing or unknown token.
+// response: 401 for a missing or unknown token. Without a token, a signed-in caller is the GM of a
+// Campaign saved to their address, named in x-campaign.
 async function identify(request: Request, env: Env): Promise<Caller | Response> {
   const token = request.headers.get("x-link-token");
-  if (!token) return error(401, "Missing link token");
+  if (!token) {
+    const id = await savedCampaignId(request, env);
+    // A solo adventure is a campaign row too, but never a group Campaign with a GM.
+    const saved = id && (await env.DB.prepare("SELECT name FROM campaign WHERE id = ? AND id NOT IN (SELECT campaign_id FROM solo_adventure)").bind(id).first<{ name: string }>());
+    return saved ? { kind: "gm", name: saved.name, campaignId: id } : error(401, "Missing link token");
+  }
   const hash = await hashToken(token);
   const link = await env.DB.prepare(
     "SELECT link.kind AS kind, campaign.name AS name, campaign.id AS campaignId FROM link JOIN campaign ON campaign.id = link.campaign_id WHERE link.token_hash = ?",
@@ -321,8 +329,10 @@ async function reissueGmLink(request: Request, env: Env): Promise<Response> {
   const caller = await authorise(request, env, "gm");
   if (caller instanceof Response) return caller;
   const token = newToken();
-  const row = await env.DB.prepare("UPDATE link SET token_hash = ? WHERE token_hash = ? AND kind = 'gm' RETURNING 1 AS ok")
-    .bind(await hashToken(token), await hashToken(request.headers.get("x-link-token") ?? ""))
+  const old = request.headers.get("x-link-token");
+  // A signed-in GM has no token to match, and replaces whatever the link is now.
+  const row = await env.DB.prepare("UPDATE link SET token_hash = ?1 WHERE campaign_id = ?2 AND kind = 'gm' AND (?3 IS NULL OR token_hash = ?3) RETURNING 1 AS ok")
+    .bind(await hashToken(token), caller.campaignId, old ? await hashToken(old) : null)
     .first();
   // Lost a race with another re-issue: the token we were given is already dead.
   if (!row) return error(401, "Unknown link token");
@@ -370,11 +380,13 @@ function servePage(): Response {
 }
 
 export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/" && request.method === "GET") return servePage();
     if (pathname === "/solo" && request.method === "GET") return serveSoloPage();
     if (isSoloPath(pathname)) return handleSolo(request, env, pathname);
+    const account = await handleAccount(request, env, pathname);
+    if (account) return account;
     if (pathname === "/api/campaigns" && request.method === "POST") return createCampaign(request, env);
     if (request.method === "GET" && pathname === "/api/campaign") {
       const result = await authorise(request, env, "gm");
@@ -418,28 +430,19 @@ export default {
       if (caller instanceof Response) return caller;
       return handlePush(request, env, caller, pushRoll[1]);
     }
-    if (pathname === "/api/recovery/email") {
-      const caller = await authorise(request, env, "gm");
-      if (caller instanceof Response) return caller;
-      return handleRecoveryEmail(request, env, caller.campaignId);
-    }
-    if (pathname.startsWith("/api/recovery/")) {
-      const response = await handleRecovery(request, env, ctx, pathname);
-      if (response) return response;
-    }
     if (pathname === "/api/reissue/gm" && request.method === "POST") return reissueGmLink(request, env);
     if (pathname === "/api/reissue/join" && request.method === "POST") return reissueJoinLink(request, env);
     const reissueEdit = /^\/api\/roster\/characters\/([A-Za-z0-9-]+)\/reissue$/.exec(pathname);
     if (reissueEdit && request.method === "POST") return reissueEditLink(request, env, reissueEdit[1]);
     return error(404, "Not found");
   },
-  // Daily cron (wrangler.jsonc): purge old trash and rolls, and expired recovery tokens.
+  // Daily cron (wrangler.jsonc): purge old trash and rolls, and expired sign-ins.
   scheduled(controller, env, ctx): void {
     ctx.waitUntil(
       Promise.allSettled([
         purgeTrash(env, controller.scheduledTime),
         purgeRolls(env, controller.scheduledTime, RETENTION_DAYS * DAY_MS),
-        purgeRecovery(env, controller.scheduledTime),
+        purgeSignIn(env, controller.scheduledTime),
       ]),
     );
   },

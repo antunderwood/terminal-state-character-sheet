@@ -25,6 +25,8 @@ let probe = "";
 let head = "";
 let beforeHost = "";
 let onResult = null;
+let cookie = ""; // each page load is a new browser profile, so the proxy keeps the sign-in between them
+export const forgetCookie = () => { cookie = ""; };
 
 // Starts wrangler dev and the proxy. Call stop() when done. vars are extra Worker variables, by name.
 export async function start(vars = {}) {
@@ -43,7 +45,8 @@ export async function start(vars = {}) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     if (req.url === "/__result") { res.end(); onResult?.(JSON.parse(Buffer.concat(chunks).toString())); return; }
-    const r = await fetch(UP + req.url, { method: req.method, headers: { "x-link-token": req.headers["x-link-token"] ?? "", "x-owner-key": req.headers["x-owner-key"] ?? "", "content-type": "application/json" }, body: chunks.length ? Buffer.concat(chunks) : undefined });
+    const r = await fetch(UP + req.url, { method: req.method, headers: { "x-link-token": req.headers["x-link-token"] ?? "", "x-owner-key": req.headers["x-owner-key"] ?? "", "x-campaign": req.headers["x-campaign"] ?? "", cookie, "content-type": "application/json" }, body: chunks.length ? Buffer.concat(chunks) : undefined });
+    if (r.headers.has("set-cookie")) cookie = r.headers.get("set-cookie").split(";")[0];
     let body = Buffer.from(await r.arrayBuffer());
     if (req.url === "/" || req.url === "/solo") {
       let html = body.toString();
@@ -52,6 +55,7 @@ export async function start(vars = {}) {
       html = html.replace(/<\/body>(?![\s\S]*<\/body>)/, () => probe + "</body>");
       body = Buffer.from(html);
     }
+    if (r.status === 204) { res.writeHead(204).end(); return; }
     res.writeHead(r.status, { "content-type": r.headers.get("content-type") ?? "text/plain" });
     res.end(body);
   });

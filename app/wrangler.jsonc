@@ -11,7 +11,7 @@
     // Created with `wrangler d1 create terminal-state` (region WEUR). The id is not a secret.
     { "binding": "DB", "database_name": "terminal-state", "database_id": "9acd3239-c084-4dec-96a1-21fc6a0c8df2", "migrations_dir": "migrations" }
   ],
-  // Sender of recovery emails; its domain must be verified in Resend. The key is the secret RESEND_API_KEY.
+  // Sender of sign-in emails; its domain must be verified in Resend. The key is the secret RESEND_API_KEY.
   // The SHA-256 of the owner key, which creates solo adventures. The key is a long random value, so its hash is not a secret.
   "vars": { "EMAIL_FROM": "Terminal State <links@terminal-state-mail.flying-ant.uk>", "OWNER_KEY_HASH": "4a8ec3863c4d61c965a7d041c6f32cd0ba0dce84d6c472b1df4f59e8bc935731" },
   "triggers": { "crons": ["17 3 * * *"] },

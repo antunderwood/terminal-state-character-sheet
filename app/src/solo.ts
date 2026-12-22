@@ -1,9 +1,11 @@
 // Solo adventures: PROXIE questions, both Game Meters and the event log. One secret link opens an adventure;
 // only the owner key can create one, because the rulebook's tables are sent to its holder.
+import { ACCOUNT_SCRIPT } from "./account-script";
 import page from "./solo-page.html";
 import { CONFIDENCES, MAX_METER, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, pushDie, readPush, readQuery, relevantMeter, rollDie, searchKeywords, stepDown, type Confidence, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
 import type { DieSize } from "./roll";
 import { random } from "./rolls";
+import { savedCampaignId, saveStatement, sessionEmail } from "./account";
 import { hashToken, newToken } from "./tokens";
 
 const MAX_BODY_CHARS = 4096;
@@ -20,7 +22,7 @@ const error = (status: number, message: string) => Response.json({ error: messag
 export const isSoloPath = (pathname: string) => pathname === "/api/solo" || pathname.startsWith("/api/solo/");
 
 export function serveSoloPage(): Response {
-  return new Response(page, {
+  return new Response(page.replace("/* account script */", () => ACCOUNT_SCRIPT), {
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
   });
 }
@@ -49,21 +51,25 @@ async function createAdventure(request: Request, env: Env): Promise<Response> {
   const id = crypto.randomUUID();
   const token = newToken();
   const now = Date.now();
+  const email = await sessionEmail(request, env);
   await env.DB.batch([
     env.DB.prepare("INSERT INTO campaign (id, name, created_at) VALUES (?, ?, ?)").bind(id, name, now),
     env.DB.prepare("INSERT INTO solo_adventure (campaign_id, token_hash, created_at) VALUES (?, ?, ?)").bind(id, await hashToken(token), now),
+    ...(email ? [saveStatement(env, id, email)] : []),
   ]);
   return Response.json({ name, link: `${new URL(request.url).origin}/solo#adventure=${token}` }, { status: 201 });
 }
 
 async function identify(request: Request, env: Env): Promise<Adventure | Response> {
   const token = request.headers.get("x-link-token");
-  if (!token) return error(401, "Missing link token");
+  // Without a link, a signed-in person opens an adventure saved to their address (see account.ts).
+  const saved = token ? null : await savedCampaignId(request, env);
+  if (!token && !saved) return error(401, "Missing link token");
   const adventure = await env.DB.prepare(
     "SELECT campaign.id AS id, campaign.name AS name, surveillance, survival, open_event_id AS openEventId, seq " +
-      "FROM solo_adventure JOIN campaign ON campaign.id = solo_adventure.campaign_id WHERE token_hash = ?",
+      "FROM solo_adventure JOIN campaign ON campaign.id = solo_adventure.campaign_id WHERE token_hash = ?1 OR campaign.id = ?2",
   )
-    .bind(await hashToken(token))
+    .bind(token ? await hashToken(token) : null, saved)
     .first<Adventure>();
   return adventure ?? error(401, "Unknown link token");
 }
