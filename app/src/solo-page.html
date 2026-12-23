@@ -300,13 +300,23 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   var writer = el("div", null, { id: "writer" }), text = el("div"), tools = $("tools"), savedText = $("saved");
   writer.append(text, tools);
   text.addEventListener("click", function (e) { if (e.target === text) editor.focus(); });
+  // A scene opens by being framed (p.17). True from its heading until something is written or asked: meters may move first.
+  function framing(seq) {
+    for (var i = state.events.findIndex(function (e) { return e.seq === seq; }); i >= 0; i--) {
+      var e = state.events[i];
+      if (e.seq !== seq && !isBlank(contentOf(e.seq))) return false;
+      if (e.kind === "scene") return true;
+      if (["meters", "edge", "style"].indexOf(e.kind) < 0) return false;
+    }
+    return false;
+  }
   // Moves the writing box to the place after event number seq.
   function writeAt(seq) {
     saveNotes();
     if (editor) editor.destroy();
     active = seq;
     editor = window.TSJournalEditor.create({
-      element: text, content: contentOf(seq) || "", label: "Your story", placeholder: "Write what happens next...", onChange: wrote,
+      element: text, content: contentOf(seq) || "", label: "Your story", placeholder: framing(seq) ? "Where are you, who is present, and what do you want?" : "Write what happens next...", onChange: wrote,
       onFormat: function (on) { tools.querySelectorAll("[data-format]").forEach(function (b) { b.setAttribute("aria-pressed", !!on[b.dataset.format]); }); },
     });
   }
