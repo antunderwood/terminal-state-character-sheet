@@ -81,15 +81,16 @@ const d=f.contentDocument,box=e=>e.getBoundingClientRect();
 o.width=d.documentElement.scrollWidth;
 o.dialogFits=box(d.getElementById('ts-host-dialog')).left>=0&&box(d.getElementById('ts-host-dialog')).right<=390;
 d.getElementById('ts-join-build').click();for(let i=0;i<200&&!d.querySelector('#ts-host-dialog input');i++)await w(100);d.querySelectorAll('#ts-host-dialog button')[1].click();await w(600);
-o.builder=box(d.getElementById('bld')).height>0;o.clear=box(d.getElementById('bld')).bottom<=box(d.getElementById('ts-bar')).top+1;
+o.sheet=box(d.getElementById('p1')).width;o.builder=box(d.getElementById('bld')).height>0;o.clear=box(d.getElementById('bld')).bottom<=box(d.getElementById('ts-bar')).top+1;
 const steps=d.querySelector('#bld .bc'),rows=e=>new Set([...e].map(b=>Math.round(box(b).top))).size;
 o.stepRows=rows(steps.children);d.querySelectorAll('#bld .bc button')[8].click();await w(200);
 const on=box(d.querySelector('#bld .bc .on'));o.stepShown=on.left>=0&&on.right<=390;
-f.style.width='360px';await w(300);o.barRows=rows(d.querySelectorAll('#ts-bar>div>button'));
+f.style.width='320px';await w(300);o.barRows=rows(d.querySelectorAll('#ts-bar>div>button'));
 `, { webgl: true }); // in real time: the bar's height is measured as it is drawn
   check("the sheet fits a phone", phone.width <= 390, phone);
   check("the Join dialog fits a phone", phone.dialogFits === true, phone);
   check("the builder's buttons are clear of the bar", phone.builder && phone.clear, phone);
+  check("the builder covers the sheet, without squeezing it", phone.sheet > 300 && phone.sheet === phone.width, phone);
   check("the builder's steps are one row, with the current one in view", phone.stepRows === 1 && phone.stepShown, phone);
   check("the bar is one row on a narrow phone", phone.barRows === 1, phone);
 } finally {
