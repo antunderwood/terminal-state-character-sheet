@@ -82,9 +82,11 @@ id('scene-name').value='The dock';document.querySelector('#next button.main').cl
 o.title=id('title').textContent;o.step=document.querySelector('[aria-current]').textContent;
 document.querySelector('[data-format="numbers"]').click();type('Alarm');await w(1500);
 id('check').click();o.checkQuestion=id('question').value;pick('likely');id('go').click();await w(50);await settled();if(!id('choice').hidden)await act('accept');id('roll').close();
-o.after=document.querySelector('[aria-current]').textContent;o.log=id('log').textContent;o.empty=id('question').value==='';
+o.after=document.querySelector('[aria-current]').textContent;o.log=id('log').textContent;
+const holds=()=>id('writer').contains(id('tools'))&&id('writer').contains(document.querySelector('.ProseMirror'));o.bar=holds();document.querySelector('.written .note').click();o.barMoved=holds()&&document.querySelectorAll('#tools').length===1&&id('log').lastElementChild!==id('writer');o.empty=id('question').value==='';
 document.querySelector('[data-view="markdown"]').click();await w(800);o.md=id('markdown').textContent;`, page);
   check("the writing is there after coming back", /<strong>Vesper runs now<\/strong>/.test(scene.back), scene);
+  check("the formatting bar is in the box being written in, for new and earlier writing", scene.bar && scene.barMoved, scene);
   check("a scene is named, checked and played", scene.title === "Scene 1: The dock" && scene.step === "2 Check" && /start the way I expect/.test(scene.checkQuestion) && scene.after === "4 Play" && scene.empty, scene);
   check("the story and its Markdown have the scene, the list and the Check", /Alarm/.test(scene.log) && /## Scene 1: The dock\n\n1\. Alarm\n\n> \*\*/.test(scene.md) && /\(Check, Likely/.test(scene.md), scene);
 
