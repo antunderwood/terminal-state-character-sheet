@@ -132,6 +132,7 @@ function eventMarkdown(event: StoryEvent, events: StoryEvent[]): string {
     const lines = [["Client", d.client.text], ["Ask", `${d.ask.name}: ${d.ask.text}`], ["Target", d.target.word], ["Location", `${d.location.name}, ${d.location.district}`], ["Payout", d.payout.text]];
     return quote(["**A job offer.**", lines.map(([name, text]) => `- ${name}: ${plainMarkdown(text)}`).join("\n")]);
   }
+  if (event.kind === "doctrine") return quote([`**${plainMarkdown(d.name)}.**`, [["Prefers", d.prefers], ["Breaks", d.breaks], ["Never", d.never]].map(([name, text]) => `- ${name}: ${plainMarkdown(text)}`).join("\n")]);
   if (event.kind === "take") return quote([`**The job is taken.**${d.meters ? ` Surveillance ${d.meters.surveillance}, Survival ${d.meters.survival}.` : ""}`]); // never the Lie: it is told when it surfaces
   if (event.kind === "surface") return quote([`**The lie surfaces.** ${plainMarkdown(d.lie.text)}`]);
   if (event.kind === "decline" || event.kind === "finish") return quote([`Job ${event.kind === "finish" ? "finished" : "turned down"}: ${d.ask}, ${plainMarkdown(d.place)}.`]);

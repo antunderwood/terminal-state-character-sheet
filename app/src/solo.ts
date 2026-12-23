@@ -7,7 +7,7 @@ import { isJournalDoc, rollStory, storyMarkdown, type DocNode, type Item } from 
 import page from "./solo-page.html";
 import { SECTORS } from "./sectors";
 import { ARMED_AT, CONFIDENCES, JOB_DICE, MAX_METER, MAX_SENTIENCE, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, jobTarget, pushDie, readJob, readPush, readQuery, relevantMeter, rollDie, searchKeywords, stepDown, stepUp, systemSpend, type Confidence, type JobOffer, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
-import { EDGE_SPENDS, JOB_LIES, type SpendContext } from "./proxie-tables";
+import { DOCTRINES, EDGE_SPENDS, JOB_LIES, PROFILES, type DoctrineTable, type SpendContext } from "./proxie-tables";
 import type { DieSize, RollRequest, RollResult } from "./roll";
 import { random } from "./rolls";
 import { maySolo, savedCampaignId, saveStatement, sessionEmail } from "./account";
@@ -23,7 +23,7 @@ const MAX_EDGE = 99;
 const LOG_LIMIT = 2000; // the page shows this many events; Markdown has them all
 
 type Adventure = Meters & { id: string; name: string; openEventId: string | null; seq: number; edge: number; spendDue: number };
-type EventKind = "query" | "push" | "accept" | "meters" | "keywords" | "scene" | "edge" | "spend" | "style" | "roll" | "job" | "decline" | "take" | "surface" | "finish";
+type EventKind = "query" | "push" | "accept" | "meters" | "keywords" | "scene" | "edge" | "spend" | "style" | "roll" | "job" | "decline" | "take" | "surface" | "finish" | "doctrine";
 type Who = { id: string; name: string };
 type Query = QueryRoll & { question: string; confidence: Confidence; judged: Confidence; meter: Meter; typed: boolean; open: boolean; twist: TwistRoll | null; check?: true; by?: Who; styled?: true; edge?: number; twistSpends?: true };
 
@@ -414,6 +414,19 @@ async function changeJob(env: Env, adventure: Adventure, id: string, verb: "targ
   return jobEvent(env, adventure, verb, data, verb === "decline" ? { also: [insertItem(env, adventure, crypto.randomUUID(), "thread", `Turned down: ${data.ask}, ${data.place}. The client remembers.`)] } : {});
 }
 
+// How an enemy fights (p.21): rolled on the table for where the scene is, or one of the printed profiles.
+async function setDoctrine(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
+  const from = String(body.from);
+  const printed = Object.hasOwn(PROFILES, from) ? PROFILES[from as keyof typeof PROFILES] : null;
+  if (!printed && !Object.hasOwn(DOCTRINES, from)) return error(400, "from must be a doctrine table or a printed profile");
+  const name = body.name == null || body.name === "" ? "" : readText(body.name, "name", MAX_NAME_CHARS);
+  if (name instanceof Response) return name;
+  if (printed) return record(env, adventure, "doctrine", { ...printed, name: name || printed.name, from });
+  const values = rollOrTyped([10], body.typed);
+  if (values instanceof Response) return values;
+  return record(env, adventure, "doctrine", { ...DOCTRINES[from as DoctrineTable][values[0] - 1], name: name || "The opposition", from, roll: values[0], typed: body.typed != null });
+}
+
 function readText(value: unknown, field: string, max: number): string | Response {
   const text = typeof value === "string" ? value.trim() : "";
   return text && text.length <= max ? text : error(400, `${field} must be 1 to ${max} characters`);
@@ -508,6 +521,7 @@ export async function handleSolo(request: Request, env: Env, pathname: string): 
     "POST keywords/id/again": () => searchAgain(env, adventure, id),
     "POST jobs": (body) => offerJob(env, adventure, body),
     ...Object.fromEntries((["target", "take", "decline", "surface", "finish"] as const).map((v) => [`POST jobs/id/${v}`, (body: Record<string, unknown>) => changeJob(env, adventure, id, v, body)])),
+    "POST doctrines": (body) => setDoctrine(env, adventure, body),
     "POST scenes": (body) => startScene(env, adventure, body),
     "PUT notes": (body) => saveNote(env, adventure, body),
     "POST items": (body) => addItem(env, adventure, body),

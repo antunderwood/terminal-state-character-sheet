@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { env, exports } from "cloudflare:workers";
-import { JOB_LOCATIONS } from "../src/proxie-tables";
+import { DOCTRINES, JOB_LOCATIONS, PROFILES } from "../src/proxie-tables";
 import { SECTORS } from "../src/sectors";
 import { setRandomSource } from "../src/rolls";
 import { hashToken } from "../src/tokens";
@@ -124,5 +124,39 @@ describe("jobs (pp.14 to 16)", () => {
     const { id } = (await one("POST", "/jobs")).body.event;
     expect((await two("POST", `/jobs/${id}/take`)).status).toBe(404);
     expect((await two("GET", "")).body.job).toBeNull();
+  });
+});
+
+describe("doctrine (pp.21 to 25)", () => {
+  it("has ten full profiles on each of the five tables, and the five printed ones", () => {
+    expect(Object.entries(DOCTRINES).map(([k, rows]) => `${k} ${rows.length}`)).toEqual(["street 10", "corporate 10", "mesh 10", "sprawl 10", "nor 10"]);
+    for (const d of [...Object.values(DOCTRINES).flat(), ...Object.values(PROFILES)]) for (const line of [d.prefers, d.breaks, d.never]) expect(line).toMatch(/^[^\n]{8,220}\.$/);
+  });
+
+  // Typed from the printed tables, first and last of each.
+  it.each([
+    ["street", 1, "numbers and a loud show of force.", "chases you out of the territory they’re paid to hold — past the block, they stop."],
+    ["street", 10, "desperation tactics, because they’re already out of options.", "values its own life above the grudge, which makes it deadly but makes it predictable."],
+    ["corporate", 2, "cameras on you, everything logged and clean.", "does the ugly thing on record — kill the cameras and you change what they’ll do."],
+    ["mesh", 8, "negotiation when it knows what it stands to lose.", "agrees to anything that ends it — bargain with its survival, not against it."],
+    ["sprawl", 6, "holding the zone it knows.", "follows you past the edge of its own turf."],
+    ["nor", 1, "flagging your identity before you ever see a weapon.", "touches a cleared profile without authorization — the right FACE walks you past them."],
+    ["nor", 10, "cold, surgical, minimal-exposure elimination.", "accepts collateral to its own standing — make the clean kill impossible and it aborts."],
+  ])("%s %i", async (from, roll, prefers, never) => {
+    const api = await adventure();
+    expect((await api("POST", "/doctrines", { from, typed: [roll], name: "Two guards" })).body.event).toMatchObject({ kind: "doctrine", data: { name: "Two guards", from, roll, prefers, never, typed: true } });
+  });
+
+  it("uses a printed profile without a roll, and is in the Markdown", async () => {
+    const api = await adventure();
+    const { body } = await api("POST", "/doctrines", { from: "corpsec" });
+    expect(body.event.data).toMatchObject({ name: "Corpsec patrol", never: "pursues below street level — it’s not in their contract." });
+    expect(body.event.data.roll).toBeUndefined();
+    expect((await api("GET", "/markdown")).body.markdown).toContain("> **Corpsec patrol.**\n>\n> - Prefers: cover, suppression, and waiting for backup.\n> - Breaks: when half the squad");
+  });
+
+  it("refuses a table that does not exist, a long name and a bad die", async () => {
+    const api = await adventure();
+    for (const body of [{}, { from: "toString" }, { from: "street", typed: [11] }, { from: "street", name: "x".repeat(101) }]) expect((await api("POST", "/doctrines", body)).status).toBe(400);
   });
 });

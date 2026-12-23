@@ -87,6 +87,7 @@ label.tick{display:flex;gap:10px;align-items:center;min-height:32px;font-size:12
 .items .who{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:baseline;padding:4px 0}.who textarea{padding:5px 0}.who textarea:first-child{grid-column:1/-1;font-weight:700}.who span{font-size:12px;color:#555}
 .offer{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font:400 14px/1.45 var(--mono);letter-spacing:0}.offer dt{font:600 12px/1.7 Orbitron,sans-serif}.offer dd{margin:0;overflow-wrap:anywhere}.offer dd b{font-weight:700}.job summary{cursor:pointer;min-height:32px;font-size:12px;font-weight:600}.job details p{margin:0;font:400 14px/1.45 var(--mono);letter-spacing:0}
 #job>.stack{gap:12px}#lie-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}#lie-now p{flex:1 1 260px}
+#foes .offer{padding:10px 0;border-bottom:1px solid #ccc}#foes .offer strong{grid-column:1/-1;font:700 14px/1.4 var(--mono)}
 .add{display:flex;gap:6px}.add button{flex:none}.add.cast{display:grid;grid-template-columns:minmax(0,1fr) auto}.add.cast input:not(:last-of-type){grid-column:1/-1}
 #sheet-close,#phone{display:none}
 /* The roll, over the page */
@@ -181,6 +182,10 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
       </form>
     </section>
     <section class="panel" aria-label="Threads and Cast"><h2>Threads</h2><ul class="items" id="thread"></ul><form class="add" data-list="thread"><input type="text" name="text" maxlength="300" required aria-label="An open question or a debt" placeholder="A question or a debt"><button>Add</button></form><h2>Cast</h2><ul class="items" id="cast"></ul><form class="add cast" data-list="cast"><input type="text" name="text" maxlength="300" required aria-label="Name" placeholder="Name"><input type="text" name="attitude" maxlength="300" aria-label="Attitude" placeholder="Attitude"><input type="text" name="location" maxlength="300" aria-label="Location" placeholder="Location"><button>Add</button></form></section>
+    <section class="panel" id="opposition" aria-label="Opposition"><h2>Opposition</h2><p class="hint" id="foes-none">When a fight or a stand-off starts, give the other side a doctrine. It then runs itself: what it prefers, what breaks it, and what it never does, which is your way out.</p><div id="foes"></div>
+      <form id="doctrine" class="stack"><label class="label" for="foe" style="margin:0">Who opposes you?</label><input type="text" id="foe" maxlength="100" placeholder="Two guards at the gate" list="foe-names"><datalist id="foe-names"></datalist>
+      <label class="label" for="doctrine-from" style="margin:0">Where, or what kind?</label><select id="doctrine-from"><optgroup label="Roll a D10 for the place"><option value="street">The Hub, street</option><option value="corporate">The Hub, corporate</option><option value="mesh">The Mesh</option><option value="sprawl">The Sprawl and below</option><option value="nor">The NOR</option></optgroup><optgroup label="Ready made, no roll"><option value="corpsec">Corpsec patrol</option><option value="security">System security</option><option value="gangers">Gangers</option><option value="grell">Grell pack</option><option value="drones">Patrol drones</option></optgroup></select>
+      <div class="row"><button id="doctrine-go">Roll their doctrine</button><span id="doctrine-typed"></span></div></form></section>
   </div>
 </div>
 <section id="preview" class="panel" aria-label="Markdown preview" hidden><pre id="markdown" tabindex="0"></pre></section>
@@ -434,6 +439,28 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     $("lie-now").hidden = !strained() || !!state.openEventId || state.spendDue;
     showTyped();
   }
+  // ---- The opposition (pp.21 to 25) ----
+  function printedDoctrine() { return $("doctrine-from").selectedOptions[0].parentNode === $("doctrine-from").lastElementChild; }
+  function doctrineList(d, name) {
+    var list = el("dl", null, { "class": "offer" });
+    [["Prefers", d.prefers], ["Breaks", d.breaks], ["Never", d.never]].forEach(function (x) { list.append(el("dt", x[0]), el("dd", x[1])); });
+    if (name) list.prepend(el("strong", name));
+    return list;
+  }
+  var placedFor = null;
+  // The panel keeps this scene's enemies at hand. The table starts at the one for the job's district.
+  function showFoes() {
+    var all = scenes(), from = all.length ? all[all.length - 1].seq : 0, foes = state.events.filter(function (e) { return e.kind === "doctrine" && e.seq > from; });
+    $("foes").replaceChildren.apply($("foes"), foes.map(function (e) { return doctrineList(e.data, e.data.name); }));
+    $("foes-none").hidden = foes.length > 0;
+    $("foe-names").replaceChildren.apply($("foe-names"), state.items.filter(function (i) { return i.list === "cast"; }).map(function (i) { return el("option", null, { value: i.text.slice(0, 100) }); }));
+    if (state.job && state.job.taken && placedFor !== state.job.id) {
+      placedFor = state.job.id;
+      $("doctrine-from").value = ["Harney", "Gannett & Elbert", "Ranchero"].indexOf(state.job.offer.location.district) < 0 ? "corporate" : "street";
+    }
+    showDoctrineForm();
+  }
+  function showDoctrineForm() { $("doctrine-go").textContent = printedDoctrine() ? "Use this doctrine" : "Roll their doctrine"; showTyped(); }
   // The Lie comes out the first time the job strains (p.16). Returns the number of the last event that did it, after the last "Not yet".
   function strained() {
     var job = state.job, last = 0;
@@ -497,7 +524,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   function showTyped() {
     var own = $("own").checked;
     $("typed").hidden = !own;
-    [["typed", rolled()[2]], ["spend-typed", [10]], ["job-typed", !state.job ? JOB_DICE : state.job.taken ? [] : [10]]].forEach(function (t) {
+    [["typed", rolled()[2]], ["spend-typed", [10]], ["doctrine-typed", printedDoctrine() ? [] : [10]], ["job-typed", !state.job ? JOB_DICE : state.job.taken ? [] : [10]]].forEach(function (t) {
       var sizes = own ? t[1].join() : "";
       if ($(t[0]).dataset.sizes === sizes) return;
       $(t[0]).dataset.sizes = sizes;
@@ -533,6 +560,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     var d = event.data, parts = [];
     if (event.kind === "job") parts.push(offerList(d));
     if (event.kind === "take") parts.push(el("p", d.lie.text, { "class": "say" }), el("p", "D10 = " + d.lie.roll + (d.typed ? " (your die)" : "") + ". Read it, then hold it. It comes out the first time the job strains: a failed roll that matters, a Check that comes back NO, or a twist that touches the work.", { "class": "dice" }));
+    if (event.kind === "doctrine") parts.push(doctrineList(d));
     if (event.kind === "surface") parts.push(el("p", d.lie.text, { "class": "say" }));
     if (event.kind === "keywords") parts.push(el("p", "D66 = " + d.action.dice.join("") + " and " + d.subject.dice.join("") + (d.rerollOf ? ". Second and last search." : "."), { "class": "dice" }));
     if (event.kind === "query") parts.push(diceLine(d, [d.styled ? "1 Style spent: one step up, no push. The system gains 1 Edge" + (d.edge ? ", now " + d.edge + (d.edge >= 3 ? ": armed" : "") : "") : "", stranger(d) ? "One die lower for a stranger" : ""].filter(Boolean)));
@@ -552,6 +580,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     if (event.kind === "job") return d.ask.name + " / " + d.target.word;
     if (event.kind === "take") return "The lie";
     if (event.kind === "surface") return "The lie surfaces";
+    if (event.kind === "doctrine") return d.name;
     if (event.kind === "spend") return d.held ? d.name + ": it holds" : d.name;
     if (event.kind === "keywords") return d.action.word + " / " + d.subject.word;
     return d.answer ? ANSWER[d.answer][0] : "NO stands";
@@ -571,6 +600,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     var d = event.data, body = el("div"), face = "//", meta = "Keyword search";
     if (event.kind === "spend") { face = d.roll; meta = "The system spends // " + { sprawl: "Sprawl", combat: "Combat", system: "Hacking" }[d.context]; }
     if (event.kind === "job") meta = "A job offer";
+    if (event.kind === "doctrine") { meta = "Doctrine // " + $("doctrine-from").querySelector("[value=" + d.from + "]").textContent; face = d.roll || "//"; }
     if (event.kind === "surface") meta = "The job";
     if (event.kind === "query") {
       var c = CONFIDENCE.filter(function (x) { return x[0] === d.confidence; })[0];
@@ -650,7 +680,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
       return li;
     }) : [el("li", "No scenes yet.", { "class": "plain" })]);
   }
-  function show() { showMeters(); showEdge(); showCrew(); showJob(); showLog(); lock(); saved(); }
+  function show() { showMeters(); showEdge(); showCrew(); showJob(); showFoes(); showLog(); lock(); saved(); }
 
   // ---- Threads and Cast ----
   function showItems() {
@@ -707,11 +737,12 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     if (event.kind === "take") return [{ size: 10, value: d.lie.roll, kind: "base" }];
     if (event.kind === "job") return [[10, d.client.roll], [10, d.ask.roll], [6, d.target.dice[0]], [6, d.target.dice[1]], [6, d.location.dice[0]], [6, d.location.dice[1]], [10, d.payout.roll]].map(function (x) { return { size: x[0], value: x[1], kind: "base" }; });
     if (event.kind === "surface") return [];
+    if (event.kind === "doctrine") return d.roll ? [{ size: 10, value: d.roll, kind: "base" }] : [];
     var base = (event.kind === "keywords" ? d.action.dice.concat(d.subject.dice).map(function (v) { return { size: 6, value: v }; }) : d.dice || []).map(function (x) { return { size: x.size, value: x.value, kind: "base" }; });
     return d.twist ? base.concat({ size: 10, value: d.twist.roll, kind: base.length ? "twist" : "base" }) : base;
   }
   function openRoll(event) {
-    var asked = ({ spend: "The system spends", job: "A job offer", take: "The job is yours. One more roll" })[event.kind] || event.data.question || eventOf(event.data.queryId).data.question;
+    var asked = ({ spend: "The system spends", job: "A job offer", take: "The job is yours. One more roll", doctrine: "How they fight" })[event.kind] || event.data.question || eventOf(event.data.queryId).data.question;
     $("roll-question").textContent = asked;
     $("said").textContent = "Rolling";
     $("told").replaceChildren(); $("choice").hidden = $("continue").hidden = true;
@@ -952,6 +983,14 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     if (body.context === "system") body.sentience = Number($("sentience").value);
     if (mine) body.typed = [Number(mine.value)];
     saveMeters().then(function () { return run(api("POST", "/api/solo/spends", body)); });
+  });
+  $("doctrine-from").addEventListener("change", showDoctrineForm);
+  $("doctrine").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var body = myDice("doctrine-typed");
+    if (busy || !body) return;
+    body.name = $("foe").value.trim(); body.from = $("doctrine-from").value;
+    saveMeters().then(function () { return run(api("POST", "/api/solo/doctrines", body)); }).then(function (done) { if (done) $("foe").value = ""; else notice($("again").textContent); });
   });
   $("lie-out").addEventListener("click", function () { jobDo("surface", {}); });
   $("lie-wait").addEventListener("click", function () { waited = strained(); showJob(); toWriter(); });

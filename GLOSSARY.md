@@ -234,6 +234,9 @@ What an Adventure's crew is hired to do: client, ask, target, location and payou
 **Lie**:
 What a Job's briefing hides. Rolled when the Job is taken, known to the player at once, and held out of the story until it surfaces.
 
+**Doctrine**:
+How an enemy runs itself: what it prefers, what breaks it, and what it never does.
+
 **Crew**:
 The characters of an Adventure, all played by one person. They share its Game Meters and System Edge; each has their own sheet, Style and Conditions.
 _Avoid_: Party (a group's characters)

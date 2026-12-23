@@ -178,6 +178,13 @@ o.strain=!id('lie-now').hidden;id('lie-wait').click();o.waits=id('lie-now').hidd
   check("the lie is held until the job strains, then comes out", job.secret && job.quiet && job.strain && job.waits && /The lie surfaces.*bait/.test(job.out), job);
   check("a finished job makes room for the next", /Job finished: INFILTRATE, The Hollows/.test(job.done) && job.again, job);
 
+  // How an enemy fights: rolled on a table, then a printed profile. The panel keeps this scene's enemies.
+  const foes = await dump(made.hash, PRE + `
+own(true);id('foe').value='Two <i>guards</i>';id('doctrine-from').value='street';id('doctrine-from').dispatchEvent(new Event('change'));id('doctrine-typed').querySelector('input').value=1;id('doctrine-go').click();await w(50);await settled();o.told=id('roll').innerText;id('continue').click();
+id('doctrine-from').value='corpsec';id('doctrine-from').dispatchEvent(new Event('change'));o.noDie=!id('doctrine-typed').querySelector('input');id('doctrine-go').click();await w(800);o.newest=newest();o.panel=id('foes').innerText;
+id('scene-name').value='The roof';id('close-scene').click();document.querySelector('#next button.main').click();await w(800);o.next=id('foes').textContent;`, page);
+  check("an enemy gets a doctrine, rolled or ready made, and the panel keeps it for the scene", /Two <i>guards<\/i>/.test(foes.told) && /loud show of force/.test(foes.told) && foes.noDie && /below street level/.test(foes.newest) && /guards[^]*Corpsec patrol/.test(foes.panel) && foes.next === "", foes);
+
   // Another tab saves the same note first: nothing is overwritten until the player chooses.
   const other = `const n=t=>({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:t}]}]});const s0=await server('GET','');`;
   const clash = await dump(made.hash, PRE + other + `
