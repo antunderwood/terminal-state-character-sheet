@@ -229,7 +229,7 @@ The characters of an Adventure, all played by one person. They share its Game Me
 _Avoid_: Party (a group's characters)
 
 **System Edge**:
-The pool PROXIE spends against the crew. Every Style spent on anything adds 1. At 3 or more the system is armed, and it spends after each scene's Check and after each later Twist.
+The pool PROXIE spends against the crew. Every Style spent on anything adds 1. At 3 or more the system is armed, and it spends after each scene's Check and after each later Twist. A Twist fired by the Check is that spend.
 
 **Styled query**:
 A Query on which 1 Style was spent: one Step up, and no push.

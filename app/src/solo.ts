@@ -25,7 +25,7 @@ const LOG_LIMIT = 2000; // the page shows this many events; Markdown has them al
 type Adventure = Meters & { id: string; name: string; openEventId: string | null; seq: number; edge: number; spendDue: number };
 type EventKind = "query" | "push" | "accept" | "meters" | "keywords" | "scene" | "edge" | "spend" | "style" | "roll";
 type Who = { id: string; name: string };
-type Query = QueryRoll & { question: string; confidence: Confidence; judged: Confidence; meter: Meter; typed: boolean; open: boolean; twist: TwistRoll | null; check?: true; by?: Who; styled?: true };
+type Query = QueryRoll & { question: string; confidence: Confidence; judged: Confidence; meter: Meter; typed: boolean; open: boolean; twist: TwistRoll | null; check?: true; by?: Who; styled?: true; edge?: number; twistSpends?: true };
 
 const error = (status: number, message: string) => Response.json({ error: message }, { status });
 
@@ -103,8 +103,13 @@ export async function tellRoll(env: Env, caller: { campaignId: string; character
   // The journal may be adding an event at the same moment, so a clash is tried again.
   for (let tries = 0; tries < 5; tries++) {
     const adventure = (await env.DB.prepare(ADVENTURE + "campaign.id = ?").bind(caller.campaignId).first<Adventure>())!;
-    const told = await record(env, adventure, "roll", data, { edge: adventure.edge + (request.styleSpent ?? 0) });
-    if (told.ok) break;
+    if (!request.styleSpent) {
+      if ((await record(env, adventure, "roll", data)).ok) break;
+      continue;
+    }
+    const edge = Math.min(adventure.edge + request.styleSpent, MAX_EDGE);
+    // The sheet shows the new Edge with the roll, because the journal is not on screen there.
+    if ((await record(env, adventure, "roll", { ...data, edge }, { edge })).ok) return Response.json({ ...((await response.json()) as object), systemEdge: edge }, { status: response.status });
   }
   return response;
 }
@@ -232,14 +237,17 @@ async function ask(env: Env, adventure: Adventure, body: Record<string, unknown>
   // Only the final die is checked for a twist, so a NO that can be pushed waits (ruling in the spec).
   const open = isNo(read.answer) && pushDie(confidence) !== null && !styled;
   const twist = open ? null : checkTwist(read.value, meter, adventure, random);
-  const query: Query = { question, confidence, judged, meter, typed: body.typed != null, ...read, open, twist, ...(body.check === true && { check: true as const }), ...(member && { by: who(member) }), ...(styled && { styled: true as const }) };
+  const edge = Math.min(adventure.edge + Number(styled), MAX_EDGE);
+  const query: Query = { question, confidence, judged, meter, typed: body.typed != null, ...read, open, twist, ...(body.check === true && { check: true as const }), ...(member && { by: who(member) }), ...(styled && { styled: true as const, edge }), ...(!open && twistSpends(body.check === true, twist, edge)) };
   const left = member && member.style - Number(styled);
   const now = left !== null && read.style ? gained(left) : left;
-  return record(env, adventure, "query", query, { open, edge: adventure.edge + Number(styled), ...(!open && spendsAfter(query, twist)), ...(member && now !== null && now !== member.style && { style: { id: member.id, now } }) });
+  return record(env, adventure, "query", query, { open, edge, ...(!open && spendsAfter(query, twist)), ...(member && now !== null && now !== member.style && { style: { id: member.id, now } }) });
 }
 
-// An armed system spends once at the start of a scene, after its Check, and after any twist (p.12).
-const spendsAfter = (query: Query, twist: TwistRoll | null) => (query.check || twist ? { spends: true } : {});
+// An armed system spends once at the start of a scene, after its Check, and after any later twist (p.12).
+// A twist fired by the Check is itself that spend, so nothing more is rolled (p.18).
+const spendsAfter = (query: Query, twist: TwistRoll | null) => (!!query.check !== !!twist ? { spends: true } : {});
+const twistSpends = (check: boolean | undefined, twist: TwistRoll | null, edge: number) => (check && twist && edge >= ARMED_AT ? { twistSpends: true as const } : {});
 
 async function openQuery(env: Env, adventure: Adventure, id: string): Promise<Query | Response> {
   const row = await env.DB.prepare("SELECT data FROM solo_event WHERE id = ? AND campaign_id = ? AND kind = 'query'").bind(id, adventure.id).first<{ data: string }>();
@@ -252,7 +260,7 @@ async function accept(env: Env, adventure: Adventure, id: string): Promise<Respo
   const query = await openQuery(env, adventure, id);
   if (query instanceof Response) return query;
   const twist = checkTwist(query.value, query.meter, adventure, random);
-  return record(env, adventure, "accept", { queryId: id, twist }, { open: false, ...spendsAfter(query, twist) });
+  return record(env, adventure, "accept", { queryId: id, twist, ...twistSpends(query.check, twist, adventure.edge) }, { open: false, ...spendsAfter(query, twist) });
 }
 
 async function pushQuery(env: Env, adventure: Adventure, id: string, body: Record<string, unknown>): Promise<Response> {
@@ -268,7 +276,7 @@ async function pushQuery(env: Env, adventure: Adventure, id: string, body: Recor
   const raised = read.value === 1 && meters[query.meter] < MAX_METER;
   if (raised) meters[query.meter]++;
   const member = read.style && query.by ? await crewMember(env, adventure.id, query.by.id) : null; // null too if they have left the crew
-  return record(env, adventure, "push", { queryId: id, meter: query.meter, typed: body.typed != null, ...read, twist, raised }, { meters, open: false, ...spendsAfter(query, twist), ...(member && { style: { id: member.id, now: gained(member.style) } }) });
+  return record(env, adventure, "push", { queryId: id, meter: query.meter, typed: body.typed != null, ...read, twist, raised, ...twistSpends(query.check, twist, adventure.edge) }, { meters, open: false, ...spendsAfter(query, twist), ...(member && { style: { id: member.id, now: gained(member.style) } }) });
 }
 
 async function setMeters(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {

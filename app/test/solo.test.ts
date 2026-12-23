@@ -375,15 +375,36 @@ describe("system Edge (pp.11 to 13)", () => {
     expect((await ask("even", { check: true })).body.spendDue).toBe(false);
   });
 
-  it("spends once at the scene start, even when the Check brings a twist, and after each later twist", async () => {
+  it("p.18: a twist fired by the Check is the scene-start spend, and each later twist brings one", async () => {
     const { api, ask } = await adventure({ surveillance: 7 });
     await api("PUT", "/edge", { edge: 9 });
     await api("POST", "/scenes", { title: "The dock" });
-    fixed([7, 10], [5, 10], [1, 10], [9, 10], [7, 10], [2, 10]);
-    expect((await ask("even", { check: true })).body).toMatchObject({ spendDue: true, event: { data: { twist: { name: "POSTED" } } } });
-    expect((await api("POST", "/spends", { context: "sprawl" })).body).toMatchObject({ edge: 8, spendDue: false });
+    fixed([7, 10], [5, 10], [9, 10], [7, 10], [2, 10], [1, 10]);
+    expect((await ask("even", { check: true })).body).toMatchObject({ edge: 9, spendDue: false, event: { data: { twist: { name: "POSTED" }, twistSpends: true } } });
+    expect((await api("POST", "/spends", { context: "sprawl" })).status).toBe(409);
     expect((await ask("even")).body.spendDue).toBe(false); // no twist, no spend
     expect((await ask("even")).body.spendDue).toBe(true);
+    expect((await api("POST", "/spends", { context: "sprawl" })).body).toMatchObject({ edge: 8, spendDue: false });
+  });
+
+  it.each(["accept", "push"])("p.18: the same when the Check is settled by %s", async (how) => {
+    const { api, ask } = await adventure({ surveillance: 3 });
+    await api("PUT", "/edge", { edge: 3 });
+    await api("POST", "/scenes", { title: "The dock" });
+    fixed([3, 10], ...(how === "push" ? ([[2, 8]] as [number, number][]) : []), [5, 10]);
+    const { body } = await ask("even", { check: true });
+    expect(body.event.data.twistSpends).toBeUndefined();
+    expect((await api("POST", `/queries/${body.event.id}/${how}`)).body).toMatchObject({ edge: 3, spendDue: false, event: { data: { twist: { name: "POSTED" }, twistSpends: true } } });
+  });
+
+  it("p.18: below 3, a twist fired by the Check is only a twist", async () => {
+    const { api, ask } = await adventure({ surveillance: 7 });
+    await api("PUT", "/edge", { edge: 2 });
+    await api("POST", "/scenes", { title: "The dock" });
+    fixed([7, 10], [5, 10]);
+    const { body } = await ask("even", { check: true });
+    expect(body).toMatchObject({ spendDue: false, event: { data: { twist: { name: "POSTED" } } } });
+    expect(body.event.data.twistSpends).toBeUndefined();
   });
 
   it("waits for a NO to be accepted or pushed", async () => {
@@ -471,7 +492,8 @@ describe("the crew", () => {
     expect(events).toHaveLength(1);
     expect(events[0].data.pushed).toEqual({ outcome: "Failed", dice: "D10 = 2, D8 = 1", also: ["Take a physical Condition", "Gain 1 Style", "Fumble"] }); // core p.225
     fixed([7, 10], [3, 8]);
-    await as(ids[0], "POST", "/api/rolls", { label: "SHOOT", dice: [10, 8], modifier: 0, styleSpent: 2 });
+    expect(rolled.body.systemEdge).toBeUndefined();
+    expect((await as(ids[0], "POST", "/api/rolls", { label: "SHOOT", dice: [10, 8], modifier: 0, styleSpent: 2 })).body).toMatchObject({ systemEdge: 2, result: { successes: 3 } });
     expect(await state()).toMatchObject({ edge: 2, seq: 2 });
     const { markdown } = (await api("GET", "/markdown")).body;
     expect(markdown).toContain("> **Runner 1, STEALTH: Failed.** (D10 = 4, D8 = 3)\n>\n> **Pushed: Failed.** (D10 = 2, D8 = 1. Take a physical Condition. Gain 1 Style. Fumble)");

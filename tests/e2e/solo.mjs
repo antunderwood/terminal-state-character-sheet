@@ -126,27 +126,29 @@ o.none=!id('crew-none').hidden;await add('<b>Vesper</b>',2);await add('Okoro',0)
 const cardOf=i=>document.querySelectorAll('.member')[i];o.first=cardOf(0).innerText;o.html=cardOf(0).innerHTML;o.links=[...document.querySelectorAll('.member .open')].map(a=>a.getAttribute('href'));
 id('by').selectedIndex=1;id('by').dispatchEvent(new Event('change'));o.noStyle=id('styled').disabled;id('by').selectedIndex=0;id('by').dispatchEvent(new Event('change'));
 document.querySelector('[data-edge="1"]').click();document.querySelector('[data-edge="1"]').click();await w(1500);o.edgeLog=newest();
-id('styled').click();await ask('Is the badge good?','unlikely',9);o.styled=newest();o.edge=id('edge').textContent;o.edgeIs=id('edge-is').textContent;id('continue').click();
+id('styled').click();await ask('Is the badge good?','unlikely',9);o.styled=newest();o.edge=id('edge').textContent;o.edgeIs=id('edge-is').textContent;o.toast=id('edge-up').matches(':popover-open')&&id('edge-up').textContent;id('continue').click();
 id('scene-name').value='The van';id('close-scene').click();document.querySelector('#next button.main').click();await w(800);
 id('check').click();await ask(id('question').value,'near-certain',12,9);id('continue').click();await w(100);
 o.step=document.querySelector('[aria-current]').textContent;o.locked=id('go').disabled&&!id('owed').hidden;o.box=!id('spend-now').hidden;
 id('spend-typed').querySelector('input').value=4;id('spend').click();await w(50);await settled();o.spent=newest();o.left=id('edge').textContent;o.after=id('spend-now').hidden&&!id('go').disabled;
-document.querySelector('.member .row button').click();await w(600);o.spendOne=newest();o.style=cardOf(0).querySelector('.stats').innerText;`, page);
+document.querySelector('.member .row button').click();await w(600);o.spendOne=newest();o.toastOne=id('edge-up').textContent;for(let i=0;i<4;i++)document.querySelector('[data-edge="1"]').click();o.above=id('edge').textContent+' '+document.querySelectorAll('#edge-bars .on').length;await w(1500);o.style=cardOf(0).querySelector('.stats').innerText;`, page);
   check("saved sheets join the crew, with their names as text", crew.none && crew.links.length === 2 && /<b>Vesper<\/b>/.test(crew.first) && !/<b><b>/.test(crew.html), crew);
   check("a styled question steps up, needs a Style, and arms the system", crew.noStyle && /D10 = 9/.test(crew.styled) && /1 Style spent/.test(crew.styled) && crew.edge === "3" && /Armed/.test(crew.edgeIs) && /System Edge 0 to 2/.test(crew.edgeLog), crew);
+  check("the page says when the system gains Edge and when that arms it, and shows more than 3", /\+1, now 3\. The system is armed/.test(crew.toast) && /\+1, now 1\.$/.test(crew.toastOne) && /now 3: armed/.test(crew.styled) && crew.above === "5 5", crew);
   check("after the Check the armed system spends before anything else is asked", crew.step === "3 Spend" && crew.locked && crew.box && /ENVIRONMENTAL HAZARD/.test(crew.spent) && crew.left === "0" && crew.after, crew);
   check("Style spent elsewhere leaves the sheet and becomes Edge", /spends 1 Style. System Edge 1/.test(crew.spendOne), crew);
 
   const SHEET = "const w=ms=>new Promise(r=>setTimeout(r,ms));const id=x=>document.getElementById(x);";
   const sheet = await dump(crew.links[0].slice(1), SHEET + `
 await w(1500);o.name=document.querySelector('[data-k=name]').value;o.title=document.title;o.myLink=!!id('ts-mylink-btn');o.recent=localStorage.getItem('ts-recent');
-document.querySelector('[data-ts-roll="melee"]').click();await w(4000);o.rolled=id('ts-dice-detail').textContent;
+id('ts-dice-style-up').click();document.querySelector('[data-ts-roll="melee"]').click();await w(4000);o.rolled=id('ts-dice-detail').textContent;
 const box=document.querySelector('[data-k="hpt1"]');box.click();await w(2000);o.saved=id('ts-host-status').textContent;o.back=!!id('ts-journal-btn');`);
   check("a crew sheet opens from the journal, with no link to keep", sheet.name === "<b>Vesper</b>" && /Hollows/.test(sheet.title) && !sheet.myLink && sheet.back && !/Vesper/.test(sheet.recent ?? ""), sheet);
+  check("Style spent on a sheet roll says there what the system gains", /The system gains 1 Edge, now 6: armed/.test(sheet.rolled), sheet);
   const second = await dump(crew.links[1].slice(1), SHEET + "await w(1500);o.name=document.querySelector('[data-k=name]').value;");
   check("so does the second character", second.name === "Okoro", second);
   const back = await dump(made.hash, PRE + `o.last=newest();o.first=document.querySelector('.member .stats').innerText.replace(/\\s+/g,' ');`, page);
-  check("its roll and its damage are in the journal", /Health 3|3 Health/.test(back.first) && /MELEE/.test(back.last) && /D8 = \d, D8 = \d/.test(back.last), { back, sheet });
+  check("its roll and its damage are in the journal", /Health 3|3 Health/.test(back.first) && /MELEE/.test(back.last) && /D8 = \d, D8 = \d/.test(back.last) && /System Edge is now 6: armed/.test(back.last), { back, sheet });
   const gone = await dump(crew.links[0].slice(1).replace(/character=.*/, "character=nobody"), SHEET + "await w(1500);o.text=id('ts-host-dialog').textContent;");
   check("a sheet that is not in the crew points back to the journal", /Back to the journal/.test(gone.text), gone);
 

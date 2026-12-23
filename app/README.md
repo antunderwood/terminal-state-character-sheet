@@ -73,7 +73,7 @@ JSON over HTTP. Tokens are sent in the `x-link-token` header, never in the URL.
 | `POST /api/solo/queries/<id>/push` (body `{typed?}`) or `/accept` with an adventure token | 201 as above. 409 unless that answer is open |
 | `PUT /api/solo/meters` with an adventure token, body `{surveillance?, survival?}` or `{sector}` | 201 as above; whole numbers from 0 to 12, or a sector number from 0 to 16, which sets both to the levels printed in the core book |
 | `PUT /api/solo/edge` with an adventure token, body `{edge}` | 201 as above; system Edge by hand, 0 to 99 |
-| `POST /api/solo/spends` with an adventure token, body `{context, sentience?, typed?}` | 201 as above; what an armed system (3 Edge or more) buys. `context` is `sprawl`, `combat` or `system`, which needs the AI's `sentience` now, 0 to 5. 409 unless `spendDue`, which is set after a scene's Check and after a twist |
+| `POST /api/solo/spends` with an adventure token, body `{context, sentience?, typed?}` | 201 as above; what an armed system (3 Edge or more) buys. `context` is `sprawl`, `combat` or `system`, which needs the AI's `sentience` now, 0 to 5. 409 unless `spendDue`, which is set after a scene's Check, unless the Check itself fired a twist, and after any later twist |
 | `POST /api/solo/crew` with an adventure token, body empty or `{sheet}` | 201 `{id, crew}`; adds a blank or saved character, up to 20 |
 | `DELETE /api/solo/crew/<id>` or `POST /api/solo/crew/<id>/restore` with an adventure token | 200 `{crew}`; a removed character can be put back for 30 days |
 | `POST /api/solo/crew/<id>/style` with an adventure token | 201 as above; spends 1 Style from that sheet, for 1 Edge. 409 with none left |
