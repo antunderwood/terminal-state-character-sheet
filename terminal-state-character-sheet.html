@@ -92,20 +92,20 @@ body:not(.brief) #p0,body.brief #p1,body.brief #p2{display:none}
 #p0 .now{border:2px solid var(--ink);padding:5px 10px;margin:10px 0 0;font-weight:600}
 #p0 .at0{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;margin-top:18px}
 #p0 .big{display:flex;align-items:center;justify-content:space-between;background:var(--ink);color:#fff;font:800 16px Orbitron,sans-serif;padding-left:10px;height:38px;margin:8px 0 12px}
-#p0 .die{--s:32px;width:var(--s);height:calc(var(--s)*1.1);flex:none;display:inline-grid;place-items:center;position:relative;z-index:0;background:var(--ink);color:var(--ink);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);font:800 calc(var(--s)*.31) Orbitron,sans-serif}
-#p0 .die::before{content:"";position:absolute;inset:3px;z-index:-1;background:#fff;clip-path:inherit}
-#p0 .big .die{--s:56px}#p0 .big .die::before{inset:4px}
+#p0 .die{--s:38px;--e:3px;width:var(--s);height:calc(var(--s)*.866);flex:none;display:inline-grid;place-items:center;position:relative;z-index:0;background:var(--ink);color:var(--ink);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);font:800 calc(var(--s)*.27) Orbitron,sans-serif}
+#p0 .die::before{content:"";position:absolute;inset:var(--e) calc(var(--e)*1.155);z-index:-1;background:#fff;clip-path:inherit}
+#p0 .big .die{--s:64px;--e:4px}
 #p0 .s0{display:flex;align-items:center;gap:5px;min-height:38px;font-weight:600}#p0 .s0 u{flex:1;border-bottom:2px dotted #888;min-width:4px}
 #p0 button{font:600 11px Orbitron,sans-serif;color:var(--ink);background:#fff;border:1px solid var(--ink);min-height:32px;padding:2px 8px;cursor:pointer}#p0 button:hover{background:#e3f5fd}#p0 button:focus-visible{outline:3px solid var(--ac);outline-offset:1px}#p0 button:disabled{opacity:.3;cursor:default}
 #p0 button[aria-pressed=true]{background:var(--ink);color:#fff}#p0 .cond{width:100%;margin-top:4px}
 #p0 .mid{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:0 28px;margin-top:8px}#p0 .mid>.vt{grid-column:2;grid-row:1}#p0 .mid>.tx{grid-column:1;grid-row:1}
-#p0 .vt{display:flex;flex-direction:column;gap:16px;padding-top:18px}#p0 .v0{text-align:center}#p0 .v0 .die{--s:88px;font-size:32px}#p0 .v0 .die.w{font-size:24px}#p0 .v0 .die::before{inset:6px}#p0 .v0 b{display:block}#p0 .v0 b small{font-weight:400}#p0 .v0 button{min-width:40px;font-size:16px;margin:3px 2px 0}
+#p0 .vt{display:flex;flex-direction:column;gap:16px;padding-top:18px}#p0 .v0{text-align:center}#p0 .v0 .die{--s:104px;--e:6px;font-size:32px}#p0 .v0 .die.w{font-size:24px}#p0 .v0 b{display:block}#p0 .v0 b small{font-weight:400}#p0 .v0 button{min-width:40px;font-size:16px;margin:3px 2px 0}
 #p0 .e0{margin:8px 0}#p0 .e0>b:first-child{display:block;font-size:13px;text-transform:uppercase}#p0 .e0>b:first-child small{font-weight:400;font-size:11px}
 #p0 .eq{background:#d9f3fe;border-top:6px solid var(--ac);padding:8px 14px 12px;margin-top:18px;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}#p0 .eq h2{margin-top:4px}
 #p0 .rl{display:inline-block;padding:0 2px}#p0 .rl.ts-target{border-bottom:2px solid var(--ink)}
 @media print{#p0 button:not([aria-pressed=true]){display:none}}
 @media screen and (max-width:760px){#p0 .bh0{min-height:0}#p0 .bh0>div{padding:12px 0 14px 14px}#p0 .bh0 h1{font-size:min(28px,7.5vw)}#p0 .bh0 img{width:92px}#p0 .at0{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#p0 .s0{font-size:11px;min-height:40px}#p0 button{min-height:40px}
-#p0 .mid{display:block}#p0 .vt{flex-flow:row wrap;justify-content:center;gap:14px 8px}#p0 .v0{width:88px}#p0 .v0 .die{--s:68px;font-size:25px}#p0 .v0 .die.w{font-size:19px}}
+#p0 .mid{display:block}#p0 .vt{flex-flow:row wrap;justify-content:center;gap:14px 8px}#p0 .v0{width:88px}#p0 .v0 .die{--s:80px;--e:5px;font-size:25px}#p0 .v0 .die.w{font-size:19px}}
 @media print{body{background:#fff}.bar,.rb,.wn,#bld{display:none!important}body.bo{padding:0}.page{margin:0;padding:0;width:1000px;max-width:none;zoom:.73;break-after:page}@page{size:A4;margin:8mm}
 .sk .ln{overflow:visible}.ln{position:relative}.ln::before,.ln::after{content:"";position:absolute;bottom:-5px;width:6px;height:6px;background:linear-gradient(to top right,transparent 44%,var(--ink) 44% 56%,transparent 56%)}.ln::before{left:0}.ln::after{right:0}.sk .ar{display:block}}
 </style></head><body>
