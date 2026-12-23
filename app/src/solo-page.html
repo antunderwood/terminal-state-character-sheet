@@ -1201,7 +1201,9 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   ["by", "styled"].forEach(function (id) { $(id).addEventListener("change", showStyled); });
   $("meter").addEventListener("change", showMeters);
   $("stranger").addEventListener("change", showStyled);
-  $("own").addEventListener("change", function () { showTyped(); showFolds(); if (state.openEventId) showLog(); });
+  // Kept on this device, so a visit to a character sheet does not hand the dice back to the app.
+  try { $("own").checked = localStorage.getItem("ts-solo-own") === "1"; } catch (e) { /* only for this visit */ }
+  $("own").addEventListener("change", function () { try { localStorage.setItem("ts-solo-own", $("own").checked ? "1" : "0"); } catch (e) { /* only for this visit */ } showTyped(); showFolds(); if (state.openEventId) showLog(); });
   $("question").addEventListener("input", function () { showKind(); $("again").hidden = true; });
   $("yes-no-after-all").addEventListener("click", function () { isYesNo = true; showKind(); $("question").focus(); });
   $("ask").addEventListener("submit", function (e) { e.preventDefault(); ask(false); });

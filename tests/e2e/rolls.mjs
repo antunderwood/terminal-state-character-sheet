@@ -40,6 +40,14 @@ o.logText=id('ts-roll-log').textContent;o.logHtml=id('ts-roll-log').innerHTML;
   const first = logged[logged.length - 1];
   check("the sheet's dice, weapon and attribute reach the Worker", JSON.stringify(first.request) === JSON.stringify({ dice: [8, 10], modifier: 0, accuracyDie: 8, attribute: "body", attack: "normal", gear: true, reliabilityDie: 8 }) && logged.some((r) => r.result.push), first);
 
+  // On a wide screen the sheet makes room, so the open panel covers no part of it.
+  for (const size of ["1440,900", "1280,900"]) {
+    const room = await dump("#edit=" + vex.edit, PRE + `
+await w(1500);await roll('observe');const left=id('ts-dice').getBoundingClientRect().left;o.open=!id('ts-dice-tray').hidden;
+o.right=Math.max(...[...document.querySelectorAll('.page')].map(p=>p.getBoundingClientRect().right));o.left=left;o.wide=document.documentElement.scrollWidth-innerWidth;`, { size });
+    check("the dice panel is beside the sheet at " + size, room.open && room.right > 0 && room.right <= room.left && room.wide <= 0, room);
+  }
+
   // An empty skill value is untrained: no skill die, never an invented D6.
   await dump("#edit=" + vex.edit, PRE + `
 await w(1500);

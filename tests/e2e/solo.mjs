@@ -233,6 +233,12 @@ id('secrets').querySelector('.row button').click();await w(800);o.out=newest();o
   check("quick steps on a track are one entry, with the player's note for the step", /Trust 0 to -2\. It locks the doors/.test(scenario.track) && scenario.at === "-2", scenario);
   check("a scenario's table is rolled into the story", /Scavenger/.test(scenario.table) && /D10 = 4, D10 = 9/.test(scenario.table) && /13/.test(scenario.table), scenario);
 
+  // "I roll my own dice" stays on through a visit to a character sheet, which loads the page afresh.
+  const dice = await dump(made.hash, PRE + `const once=!sessionStorage.getItem('back');
+if(once){sessionStorage.setItem('back','1');own(true);location.reload();await w(60000)}
+o.own=id('own').checked;o.typed=!id('typed').hidden&&id('typed').querySelectorAll('input').length>0;own(false);o.off=localStorage.getItem('ts-solo-own');`, { ...page, webgl: true });
+  check("the player's own dice stay on when the page loads again", dice.own && dice.typed && dice.off === "0", dice);
+
   // Another tab saves the same note first: nothing is overwritten until the player chooses.
   const other = `const n=t=>({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:t}]}]});const s0=await server('GET','');`;
   const clash = await dump(made.hash, PRE + other + `
