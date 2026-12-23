@@ -8,6 +8,8 @@ const calls=[];const realFetch=window.fetch;window.failIf=null;
 window.fetch=(u,i)=>{const m=(i&&i.method)||'GET';calls.push(m+' '+u);if(window.failIf&&window.failIf(m,String(u)))return Promise.reject(new TypeError('network down'));return realFetch(u,i)};
 const w=ms=>new Promise(r=>setTimeout(r,ms));
 const waitFor=async(f,ms=20000)=>{for(let t=0;t<ms;t+=100){if(f())return true;await w(100)}return false}; // wait for the state, not a fixed delay
+// The same after picking a file: Chrome's virtual clock runs on while a file is read, but not while a request is open.
+const waitForFile=async f=>{for(let i=0;i<200;i++){if(f())return true;await realFetch('/api/session');await w(20)}return false};
 const badge=()=>document.getElementById('ts-host-status').textContent;
 const nm=()=>document.querySelector('[data-k="name"]');
 const typeName=v=>{nm().value=v;nm().dispatchEvent(new Event('input',{bubbles:true}))};
@@ -148,7 +150,7 @@ btn('#ts-gm','Open After').click();await w(1000);o.reopened=nm().value;
 const order=[];const realApply=TSSheet.apply;
 TSSheet.apply=x=>{order.push('apply:'+(x&&x.name));if(x&&x.name==='Boom')throw new Error('cannot load');return realApply(x)};
 const dt=new DataTransfer();dt.items.add(new File([JSON.stringify(${JSON.stringify(odd)})],'odd.json',{type:'application/json'}));
-const inp=document.getElementById('ts-join-file');inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}));await waitFor(()=>{const x=document.getElementById('ts-host-dialog');return !!x&&!!x.querySelector('input')});
+const inp=document.getElementById('ts-join-file');inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}));await waitForFile(()=>{const x=document.getElementById('ts-host-dialog');return !!x&&!!x.querySelector('input')});
 const d=document.getElementById('ts-host-dialog');o.dialogFirst=!!d&&!!d.querySelector('input')&&!order.includes('apply:Boom');
 const link=d.querySelector('input').value;o.token=/#edit=([A-Za-z0-9_-]+)$/.exec(link)[1];
 d.querySelectorAll('button')[1].click();await waitFor(()=>!!document.getElementById('ts-host-problem'));await w(300);
@@ -162,7 +164,7 @@ const r=await realFetch('/api/character',{headers:{'x-link-token':o.token}});o.l
     // The sheet itself now loads the same data with the unknown values blank.
     const o2 = await dump("#join=" + c.join, PRE + `
 const dt=new DataTransfer();dt.items.add(new File([JSON.stringify(${JSON.stringify(odd)})],'odd.json',{type:'application/json'}));
-const inp=document.getElementById('ts-join-file');inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}));await waitFor(()=>{const x=document.getElementById('ts-host-dialog');return !!x&&!!x.querySelector('input')});
+const inp=document.getElementById('ts-join-file');inp.files=dt.files;inp.dispatchEvent(new Event('change',{bubbles:true}));await waitForFile(()=>{const x=document.getElementById('ts-host-dialog');return !!x&&!!x.querySelector('input')});
 document.getElementById('ts-host-dialog').querySelectorAll('button')[1].click();await waitFor(()=>nm().value==='Boom'&&badge()==='Saved');await w(300);
 o.sheet={name:nm().value,co:TSSheet.collect().co,ht:TSSheet.collect().ht,hp:TSSheet.collect().hp};o.badge=badge();o.problem=!!document.getElementById('ts-host-problem');
 `);

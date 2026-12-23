@@ -8,7 +8,7 @@
 <style>
 :root{color-scheme:light;--ink:#111;--cyan:#00aeef;--pale:#e3f5fd;--grey:#f2f2f2;--red:#c8102e;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--bar:60px}
 *{box-sizing:border-box}[hidden]{display:none!important}
-html{scroll-padding-top:calc(var(--bar) + 72px)}
+html{scroll-padding-top:calc(var(--bar) + 16px)}
 body{margin:0;background:#e8e8e8;color:var(--ink);font:400 13px/1.5 Orbitron,Eurostile,"Segoe UI",Arial,sans-serif;letter-spacing:.02em}
 a{color:#005f86}
 header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px 20px;min-height:var(--bar)}
@@ -29,7 +29,8 @@ button.dark{background:var(--ink);color:#fff;border:0;clip-path:polygon(8px 0,10
 .views{display:flex}.views button{background:var(--ink);color:#fff;border-color:#fff;padding:0 16px}.views button+button{border-left:0}.views button[aria-pressed=true]{background:#fff;color:var(--ink)}
 .panel{background:#fff;border-top:6px solid var(--ink);padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}.panel.oracle{border-color:var(--cyan)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.stack{display:flex;flex-direction:column;gap:6px}
-main{padding:16px}#notice{max-width:1400px;margin:0 auto 12px;background:#fff;border-left:6px solid var(--cyan);padding:12px 16px}#retry{display:block;margin:0 auto 12px}
+main{padding:16px}#edge-up{position:fixed;inset:calc(var(--bar) + 12px) 12px auto;margin:0 auto;width:fit-content;max-width:calc(100vw - 24px);padding:12px 18px;border:0;border-left:6px solid var(--cyan);background:var(--ink);color:#fff;font-weight:600;font-size:14px}
+#notice{max-width:1400px;margin:0 auto 12px;background:#fff;border-left:6px solid var(--cyan);padding:12px 16px}#retry{display:block;margin:0 auto 12px}
 #create,#sign-in{max-width:560px;margin:0 auto}
 #play{display:grid;grid-template-columns:minmax(280px,340px) minmax(0,1fr) minmax(300px,340px);gap:16px;max-width:1480px;margin:0 auto;align-items:start}
 .side{display:flex;flex-direction:column;gap:16px;position:sticky;top:calc(var(--bar) + 16px);max-height:calc(100vh - var(--bar) - 32px);overflow-y:auto;min-width:0}
@@ -48,9 +49,6 @@ main{padding:16px}#notice{max-width:1400px;margin:0 auto 12px;background:#fff;bo
 /* Story */
 #story{padding:20px 28px 28px}
 #steps{list-style:none;margin:0;padding:0;display:flex;gap:4px}#steps li{flex:1;text-align:center;padding:9px 4px;font-weight:600;font-size:12px;background:var(--grey);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}#steps li.done{background:#ccc}#steps li[aria-current]{background:var(--ink);color:#fff}
-#tools{position:sticky;top:var(--bar);z-index:2;display:flex;align-items:stretch;border:1px solid var(--ink);background:#fff}
-#tools button{border:0;border-right:1px solid #ccc;min-width:44px;padding:0 11px;font-size:13px}#tools button[aria-pressed=true]{background:var(--ink);color:#fff}
-#saved{flex:1;align-self:center;text-align:right;padding:0 12px;font:400 12px var(--mono);letter-spacing:0;white-space:nowrap}
 #log{display:flex;flex-direction:column;gap:14px}
 .scene{font-size:19px;font-weight:800;font-style:italic;text-transform:uppercase;border-bottom:2px solid var(--ink);padding:14px 0 6px;overflow-wrap:anywhere}
 .card{background:var(--pale);padding:14px 16px;display:flex;gap:14px;align-items:flex-start}.card>div:not(.die){flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}
@@ -65,8 +63,12 @@ main{padding:16px}#notice{max-width:1400px;margin:0 auto 12px;background:#fff;bo
 .written{position:relative}.written .note{cursor:text}.written>button,.gap button{min-height:32px;font-size:11px;padding:0 10px}
 .written>button{position:absolute;right:0;top:0;opacity:0}.written:hover>button,.written>button:focus-visible{opacity:1}
 .gap{height:14px;margin:-14px 0;position:relative;z-index:1;display:flex;justify-content:center;align-items:center}.gap button{opacity:0}.gap:hover button,.gap button:focus-visible{opacity:1}
-#writer{border:1px solid var(--ink);padding:14px 16px;cursor:text}#writer:focus-within{outline:3px solid var(--cyan)}
+#writer{border:1px solid var(--ink);display:flex;flex-direction:column;cursor:text}#writer>div:first-child{padding:14px 16px 6px}#writer:focus-within{outline:3px solid var(--cyan)}
 .ProseMirror{outline:0;min-height:80px;white-space:pre-wrap}.ProseMirror .is-empty:first-child::before{content:attr(data-placeholder);color:#666;float:left;height:0;pointer-events:none}
+/* The formatting bar: part of the writing box, and in view while a long note is written */
+#tools{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:2px;padding:4px 8px;background:#fff;color:#666;cursor:default}
+#tools button{flex:none;display:grid;place-items:center;width:32px;min-height:32px;padding:0;border:0;background:none;color:inherit;font-size:13px}#tools button:hover{background:var(--grey);color:var(--ink)}#tools button[aria-pressed=true]{background:var(--ink);color:#fff}
+#tools svg{width:18px;height:18px;fill:currentColor}#saved{flex:1;min-width:0;text-align:right;padding:0 6px;font:400 11px/1.25 var(--mono);letter-spacing:0}
 .clash{border:2px solid var(--red);padding:12px 14px;display:flex;flex-direction:column;gap:10px;margin-top:10px;cursor:default}.clash .note{background:var(--grey);padding:10px}
 #next{border:1px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:12px}#spend-now{background:var(--ink);color:#fff;padding:16px;display:flex;flex-direction:column;gap:12px}#spend-now .pick>div{display:flex;gap:3px}#spend-now .pick label{flex:1 1 0;justify-content:center;background:#fff;color:var(--ink);margin:0;min-height:44px}#spend-now .pick label:has(:checked){background:var(--cyan)}#spend-now legend{color:#fff}#spend-now select{width:auto}
 #check-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}#check-now p{flex:1 1 260px}
@@ -78,10 +80,12 @@ fieldset{border:0;padding:0;margin:0;min-width:0}legend,.label{padding:0;font-si
 .pick label:has(:checked){background:var(--ink);color:#fff}.pick label:has(:focus-visible){outline:3px solid var(--cyan);outline-offset:1px;z-index:1}
 #meter{display:flex;gap:3px}#meter label{flex:1 1 0;justify-content:center;text-align:center;min-height:46px;padding:4px;line-height:1.25;margin:0}
 label.tick{display:flex;gap:10px;align-items:center;min-height:32px;font-size:12px}
+#open-question{background:var(--pale);padding:14px;display:flex;flex-direction:column;gap:10px}
 #go{flex:2;min-height:48px}#keywords{flex:1.4;min-height:48px;padding:0 10px}
 .items{list-style:none;margin:0;padding:0}.items li{display:flex;align-items:center;gap:8px;border-bottom:1px solid #ccc}.items textarea{background:transparent;border:0;font-size:14px;padding:11px 0;min-width:0;min-height:0;resize:none;field-sizing:content}.items textarea:focus{background:var(--grey)}
 .items .done textarea{text-decoration:line-through;color:#555}.items button{border:0;min-width:36px;padding:0;font-size:16px}
-.add{display:flex;gap:6px}.add button{flex:none}
+.items .who{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:baseline;padding:4px 0}.who textarea{padding:5px 0}.who textarea:first-child{grid-column:1/-1;font-weight:700}.who span{font-size:12px;color:#555}
+.add{display:flex;gap:6px}.add button{flex:none}.add.cast{display:grid;grid-template-columns:minmax(0,1fr) auto}.add.cast input:not(:last-of-type){grid-column:1/-1}
 #sheet-close,#phone{display:none}
 /* The roll, over the page */
 dialog{border:0;border-top:6px solid var(--cyan);padding:20px 24px 24px;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:#fff;color:var(--ink)}dialog::backdrop{background:rgba(17,17,17,.55)}
@@ -89,9 +93,9 @@ dialog>div{display:flex;flex-direction:column;gap:12px}#box{height:190px;overflo
 #preview pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:400 14px/1.6 var(--mono);letter-spacing:0;background:var(--grey);padding:18px}#preview{max-width:900px;margin:0 auto}
 @media(hover:none){.written>button,.gap button{opacity:1}.written{padding-right:64px}.gap{height:32px;margin:-10px 0}.gap button{border:0;color:#555;background:none}}
 @media(max-width:1180px){#play{grid-template-columns:minmax(0,1fr) minmax(300px,340px)}#left{grid-column:1/-1;position:static;max-height:none;display:grid;grid-template-columns:1fr 1fr;align-items:start}#crew{margin:0;border-top:6px solid var(--ink);padding-top:20px}}
-@media(max-width:800px){:root{--bar:52px}
+@media(max-width:800px){:root{--bar:52px}#edge-up{top:8px}
 header{gap:4px 8px;padding:4px 8px 8px;position:static}header>span{flex:1 0 60%;white-space:normal;overflow-wrap:anywhere;font-size:0;letter-spacing:0}.views{flex:1 0 100%}#copy,#download{flex:1}.views button{flex:1;padding:0 7px}header button,header button.main{padding:0 9px;font-size:11px}
-html{scroll-padding-top:60px}#tools{top:0;flex-wrap:wrap}#tools button{flex:1 0 auto;padding:0 3px;min-width:32px;min-height:42px;font-size:12px}#tools button:nth-last-child(2){border-right:0}#saved{flex:1 0 100%;padding:2px 8px;border-top:1px solid #ccc}
+html{scroll-padding-top:8px}#tools{order:-1;top:0;bottom:auto;padding:2px 6px}#tools button{width:34px;min-height:40px}#writer>div:first-child{padding-top:4px}
 main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:stretch;gap:8px}.side{position:static;max-height:none;overflow:visible;gap:8px}#left{display:contents}#pressure{order:0}#story{order:1;padding:16px}#crew{order:2}#right{order:3}#left>:not(#pressure):not(#crew){order:4}
 .panel{padding:16px}h1{font-size:22px}#steps{gap:2px}#steps li{font-size:11px;padding:8px 0;word-spacing:100vw}.items+.add input{font-size:14px}.meters{display:grid;grid-template-columns:1fr 1fr;gap:16px}.meter>div{flex-wrap:wrap;gap:4px}.meter button{min-width:42px}.meter strong{flex:1 0 100%}.meter output{flex:1}
 #phone{display:block;position:fixed;inset:auto 0 0 0;z-index:6;background:#fff;border-top:2px solid var(--ink);padding:8px}#phone button{width:100%;min-height:52px}
@@ -104,6 +108,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
 <div class="views" id="views" role="group" aria-label="View" hidden><button type="button" data-view="journal" aria-pressed="true">Journal</button><button type="button" data-view="markdown" aria-pressed="false">Markdown</button></div>
 <button id="copy" type="button" hidden>Copy link</button><button id="download" type="button" class="main" hidden>Download .md</button></header>
 <main>
+<div id="edge-up" popover="manual" role="status"></div>
 <p id="notice" class="plain" role="status" hidden></p>
 <button id="retry" type="button" hidden>Try again</button>
 <div id="sign-in" class="panel" hidden></div>
@@ -129,7 +134,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   <section class="panel" id="story" aria-label="Journal">
     <h1 id="title"></h1>
     <ol id="steps" aria-label="Where you are in this scene"></ol>
-    <div id="tools" role="toolbar" aria-label="Formatting"><button type="button" data-format="heading" title="Heading" aria-label="Heading">H</button><button type="button" data-format="bold" title="Bold" aria-label="Bold" style="font-weight:800">B</button><button type="button" data-format="italic" title="Italic" aria-label="Italic" style="font-style:italic">I</button><button type="button" data-format="bullets" title="Bulleted list" aria-label="Bulleted list">&#9679; List</button><button type="button" data-format="numbers" title="Numbered list" aria-label="Numbered list">1. List</button><button type="button" data-format="quote" title="Quote" aria-label="Quote">Quote</button><span id="saved" role="status"></span></div>
+    <div id="tools" role="toolbar" aria-label="Formatting"><button type="button" data-format="heading" title="Heading" aria-label="Heading">H</button><button type="button" data-format="bold" title="Bold" aria-label="Bold" style="font-weight:800">B</button><button type="button" data-format="italic" title="Italic" aria-label="Italic" style="font-style:italic">I</button><button type="button" data-format="bullets" title="Bulleted list" aria-label="Bulleted list"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="3" cy="4" r="2.4"/><circle cx="3" cy="14" r="2.4"/><path d="M8 3h10v2H8zM8 13h10v2H8z"/></svg></button><button type="button" data-format="numbers" title="Numbered list" aria-label="Numbered list"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 0h2v8H2V2.4L.6 3V1zM0 10h5v4.2H2V16h3v2H0v-5.2h3V12H0zM8 3h10v2H8zM8 13h10v2H8z"/></svg></button><button type="button" data-format="quote" title="Quote" aria-label="Quote"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 3h7v7l-3 5H2l2-5H1zM10 3h7v7l-3 5h-3l2-5h-3z"/></svg></button><span id="saved" role="status"></span></div>
     <div id="log"></div>
     <div id="check-now" hidden><p class="plain"><b>Next, the Check:</b> does the scene start the way you expect? It is the one roll every scene needs.</p><button type="button" id="check" class="main">Make the Check</button></div>
     <form id="spend-now" hidden>
@@ -151,10 +156,12 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   <div class="side" id="right">
     <section class="panel oracle" id="asking" aria-label="Ask PROXIE"><h2>Ask PROXIE</h2>
       <form id="ask" class="stack" style="gap:14px">
-        <div class="stack"><label class="label" for="question" style="margin:0">1. Ask it so that YES is good for you</label>
+        <div class="stack"><label class="label" id="question-label" for="question" style="margin:0">1. Ask it so that YES is good for you</label>
         <textarea id="question" maxlength="500" placeholder="Does the guard let me pass?"></textarea>
         <p id="checking" class="hint" hidden>This is the scene's Check. <button type="button" id="check-cancel" style="min-height:32px">Ask something else</button></p>
-        <p id="open-question" class="warn" hidden>That looks like an open question. Use Keywords, or ask it as yes or no.</p></div>
+        </div>
+        <div id="open-question" hidden><p class="plain">That needs more than a yes or no. Search for keywords: two words for you to read into the story. No odds to choose.</p><button type="button" class="main" id="search-now">Search keywords</button><button type="button" id="yes-no-after-all">It is a yes or no question</button></div>
+        <div id="yes-no" class="stack" style="gap:14px">
         <fieldset class="pick" id="confidence"><legend>2. How likely is a YES?</legend></fieldset>
         <fieldset class="pick"><legend>3. What is it about?</legend><div id="meter"><label>People, systems<input type="radio" name="meter" value="surveillance" checked></label><label>Physical<input type="radio" name="meter" value="survival"></label><label>Could be either<input type="radio" name="meter" value="higher"></label></div><p class="hint" id="twist-at" style="margin-top:6px"></p></fieldset>
         <label class="tick" id="stranger-line" hidden><input type="checkbox" id="stranger">About whether a stranger trusts you: one die lower at surveillance 4 or more</label>
@@ -162,13 +169,14 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
         <label class="tick"><input type="checkbox" id="styled"><span>Spend 1 Style: one step up, no push</span></label><p class="hint" id="styled-why" hidden></p>
         <label class="tick"><input type="checkbox" id="own">I roll my own dice</label>
         <div class="row" id="typed" hidden></div>
+        </div>
         <p id="again" class="warn" role="alert" hidden></p>
         <p id="owed" class="warn" hidden>The system spends its Edge first. <button type="button" id="owed-go" style="min-height:32px">Go to it</button></p>
-        <div class="row" style="flex-wrap:nowrap"><button class="main" id="go">ASK</button><button type="button" class="dark" id="keywords">Keywords</button></div>
+        <div class="row" id="ask-row" style="flex-wrap:nowrap"><button class="main" id="go">ASK</button><button type="button" class="dark" id="keywords">Keywords</button></div>
         <button type="button" id="sheet-close">Back to the story</button>
       </form>
     </section>
-    <section class="panel" aria-label="Threads and Cast"><h2>Threads</h2><ul class="items" id="thread"></ul><form class="add" data-list="thread"><input type="text" maxlength="300" required aria-label="An open question or a debt" placeholder="A question or a debt"><button>Add</button></form><h2>Cast</h2><ul class="items" id="cast"></ul><form class="add" data-list="cast"><input type="text" maxlength="300" required aria-label="A name, and where they stand" placeholder="Name and standing"><button>Add</button></form></section>
+    <section class="panel" aria-label="Threads and Cast"><h2>Threads</h2><ul class="items" id="thread"></ul><form class="add" data-list="thread"><input type="text" name="text" maxlength="300" required aria-label="An open question or a debt" placeholder="A question or a debt"><button>Add</button></form><h2>Cast</h2><ul class="items" id="cast"></ul><form class="add cast" data-list="cast"><input type="text" name="text" maxlength="300" required aria-label="Name" placeholder="Name"><input type="text" name="attitude" maxlength="300" aria-label="Attitude" placeholder="Attitude"><input type="text" name="location" maxlength="300" aria-label="Location" placeholder="Location"><button>Add</button></form></section>
   </div>
 </div>
 <section id="preview" class="panel" aria-label="Markdown preview" hidden><pre id="markdown" tabindex="0"></pre></section>
@@ -259,8 +267,8 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   }
   function saved() {
     var left = Object.keys(drafts).length;
-    $("saved").textContent = Object.keys(clashes).length ? "Changed in another tab" : !left ? "Saved" : navigator.onLine === false || saved.failed ? "Not saved yet" : "Saving";
-    $("saved").title = left ? "Kept in this browser until it is saved" : "";
+    savedText.textContent = Object.keys(clashes).length ? "Changed in another tab" : !left ? "Saved" : navigator.onLine === false || saved.failed ? "Not saved yet" : "Saving";
+    savedText.title = left ? "Kept in this browser until it is saved" : "";
   }
   function saveNote(seq) {
     var draft = drafts[seq];
@@ -290,16 +298,28 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     clearTimeout(noteTimer); noteTimer = setTimeout(saveNotes, SAVE_DELAY_MS);
     saved();
   }
-  var writer = el("div", null, { id: "writer" });
-  writer.addEventListener("click", function (e) { if (e.target === writer) editor.focus(); });
+  // The writing box: the text, and the formatting bar, which goes wherever the box goes.
+  var writer = el("div", null, { id: "writer" }), text = el("div"), tools = $("tools"), savedText = $("saved");
+  writer.append(text, tools);
+  text.addEventListener("click", function (e) { if (e.target === text) editor.focus(); });
+  // A scene opens by being framed (p.17). True from its heading until something is written or asked: meters may move first.
+  function framing(seq) {
+    for (var i = state.events.findIndex(function (e) { return e.seq === seq; }); i >= 0; i--) {
+      var e = state.events[i];
+      if (e.seq !== seq && !isBlank(contentOf(e.seq))) return false;
+      if (e.kind === "scene") return true;
+      if (["meters", "edge", "style"].indexOf(e.kind) < 0) return false;
+    }
+    return false;
+  }
   // Moves the writing box to the place after event number seq.
   function writeAt(seq) {
     saveNotes();
     if (editor) editor.destroy();
     active = seq;
     editor = window.TSJournalEditor.create({
-      element: writer, content: contentOf(seq) || "", label: "Your story", placeholder: "Write what happens next...", onChange: wrote,
-      onFormat: function (on) { document.querySelectorAll("[data-format]").forEach(function (b) { b.setAttribute("aria-pressed", !!on[b.dataset.format]); }); },
+      element: text, content: contentOf(seq) || "", label: "Your story", placeholder: framing(seq) ? "Where are you, who is present, and what do you want?" : "Write what happens next...", onChange: wrote,
+      onFormat: function (on) { tools.querySelectorAll("[data-format]").forEach(function (b) { b.setAttribute("aria-pressed", !!on[b.dataset.format]); }); },
     });
   }
   function goWrite(seq) { writeAt(seq); showLog(); editor.focus(); writer.scrollIntoView({ block: "center" }); }
@@ -349,12 +369,28 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     var level = about() === "higher" ? Math.max(state.surveillance, state.survival) : state[about()];
     $("twist-at").textContent = level ? "A final roll of " + level + " or less also brings a twist." : "No twists while this meter is 0.";
   }
+  function edgeNow(edge) { return "System Edge is now " + edge + (edge >= 3 ? ": armed" : "") + "."; }
+  // Says so when the Edge has gone up, over everything, the dice included.
+  var lastEdge = null, edgeTimer = 0;
+  function tellEdge() {
+    var up = lastEdge === null ? 0 : state.edge - lastEdge, armed = lastEdge < 3 && state.edge >= 3, box = $("edge-up");
+    lastEdge = state.edge;
+    if (!up) return;
+    clearTimeout(edgeTimer);
+    if (box.matches(":popover-open")) box.hidePopover();
+    if (up < 0) return;
+    box.showPopover();
+    box.textContent = "System Edge +" + up + ", now " + state.edge + "." + (armed ? " The system is armed: it spends at the next scene or twist." : state.edge >= 3 ? " Still armed." : "");
+    edgeTimer = setTimeout(function () { box.hidePopover(); }, 8000);
+  }
   function showEdge() {
-    var left = 3 - state.edge;
+    tellEdge();
+    var left = 3 - state.edge, bars = [];
+    for (var n = 1; n <= Math.max(3, Math.min(state.edge, 12)); n++) bars.push(el("i", null, state.edge >= n ? { "class": "on" } : {}));
     $("edge").textContent = $("spend-pool").textContent = state.edge;
     $("edge-bars").className = "bars" + (left <= 0 ? " high" : "");
-    $("edge-bars").replaceChildren.apply($("edge-bars"), [1, 2, 3].map(function (n) { return el("i", null, state.edge >= n ? { "class": "on" } : {}); }));
-    $("edge-is").textContent = left > 0 ? left + " more and the system is armed." : state.spendDue ? "Armed, and it spends now." : "Armed. It spends at the next scene or twist.";
+    $("edge-bars").replaceChildren.apply($("edge-bars"), bars);
+    $("edge-is").textContent = left > 0 ? left + " more and the system is armed." : state.spendDue ? "Armed (3+), and it spends now." : "Armed (3+). It spends at the next scene or twist.";
     $("edge-empty").hidden = !state.edge;
   }
   function memberName(c) { return (c.name || "").trim() || "(unnamed)"; }
@@ -407,8 +443,8 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   }
   function lock() {
     $("go").disabled = $("close-scene").disabled = $("check").disabled = busy || !!state.openEventId || state.spendDue;
-    $("keywords").disabled = busy; $("spend").disabled = busy || !!state.openEventId;
-    $("owed").hidden = !state.spendDue;
+    $("keywords").disabled = $("search-now").disabled = busy; $("spend").disabled = busy || !!state.openEventId;
+    $("owed").hidden = !state.spendDue || openAsked;
     document.querySelectorAll("[data-m],[data-edge],#edge-empty,#sector-form button,#next button.main").forEach(function (b) { b.disabled = busy; });
   }
   function diceText(dice) { return dice.map(function (d) { return "D" + d.size + " = " + d.value; }).join(", "); }
@@ -433,11 +469,12 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   function details(event) {
     var d = event.data, parts = [];
     if (event.kind === "keywords") parts.push(el("p", "D66 = " + d.action.dice.join("") + " and " + d.subject.dice.join("") + (d.rerollOf ? ". Second and last search." : "."), { "class": "dice" }));
-    if (event.kind === "query") parts.push(diceLine(d, [d.styled ? "1 Style spent: one step up, no push. The system gains 1 Edge" : "", stranger(d) ? "One die lower for a stranger" : ""].filter(Boolean)));
+    if (event.kind === "query") parts.push(diceLine(d, [d.styled ? "1 Style spent: one step up, no push. The system gains 1 Edge" + (d.edge ? ", now " + d.edge + (d.edge >= 3 ? ": armed" : "") : "") : "", stranger(d) ? "One die lower for a stranger" : ""].filter(Boolean)));
     if (event.kind === "spend") parts.push(el("p", d.text, { "class": "say" }), el("p", "D10 = " + d.roll + (d.typed ? " (your die)" : "") + ". Edge " + d.from + " to " + d.to + (d.sentience ? ". AI sentience is now " + d.sentience : "") + ".", { "class": "dice" }));
     if (event.kind === "push") parts.push(diceLine(d, d.raised ? [METER[d.meter] + " +1"] : []));
     if (d.answer && ANSWER[d.answer][1]) parts.unshift(el("p", ANSWER[d.answer][1], { "class": "say" }));
     if (d.twist) parts.push(twistBlock(d.twist));
+    if (d.twistSpends) parts.push(el("p", "This twist is what the armed system does as the scene starts. It costs no Edge.", { "class": "dice" }));
     return parts;
   }
   function stranger(d) {
@@ -457,6 +494,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     body.append(el("p", d.by.name + " // " + d.label, { "class": "meta" }));
     tell(d, "");
     if (d.pushed) tell(d.pushed, "Pushed // ");
+    if (d.edge) body.append(el("p", edgeNow(d.edge), { "class": "dice" }));
     box.append(el("div", d.face, { "class": "die", "aria-hidden": "true" }), body);
     return box;
   }
@@ -546,20 +584,29 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     ["thread", "cast"].forEach(function (list) {
       $(list).replaceChildren.apply($(list), state.items.filter(function (i) { return i.list === list; }).map(function (item) {
         var li = el("li", null, item.done ? { "class": "done" } : {});
-        var text = el("textarea", null, { rows: "1", maxlength: "300", "aria-label": list === "thread" ? "Thread" : "Cast member" });
-        text.value = item.text;
         function change(body) {
           api("PATCH", "/api/solo/items/" + item.id, body).then(function (out) { Object.assign(item, out.item); li.className = item.done ? "done" : ""; }, function (e) { notice(e.message); showItems(); });
         }
-        text.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); text.blur(); } });
-        text.addEventListener("change", function () { if (text.value.trim()) change({ text: text.value }); else text.value = item.text; });
+        function line(field, label) {
+          var text = el("textarea", null, { rows: "1", maxlength: "300", placeholder: "Not set", "aria-label": label });
+          text.value = item[field];
+          text.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); text.blur(); } });
+          text.addEventListener("change", function () { var body = {}; body[field] = text.value; if (text.value.trim() || field !== "text") change(body); else text.value = item.text; });
+          return text;
+        }
         if (list === "thread") {
           var tick = el("input", null, { type: "checkbox", "aria-label": "Finished: " + item.text });
           tick.checked = item.done;
           tick.addEventListener("change", function () { change({ done: tick.checked }); });
           li.append(tick);
         }
-        li.append(text, button("\u00d7", function () {
+        var who = line("text", list === "thread" ? "Thread" : "Name");
+        if (list === "cast") {
+          var name = who;
+          who = el("div", null, { "class": "who" });
+          who.append(name, el("span", "Attitude"), line("attitude", "Attitude of " + item.text), el("span", "Location"), line("location", "Location of " + item.text));
+        }
+        li.append(who, button("\u00d7", function () {
           api("DELETE", "/api/solo/items/" + item.id).then(function () { state.items.splice(state.items.indexOf(item), 1); showItems(); }, function (e) { notice(e.message); });
         }, { "aria-label": "Remove " + item.text }));
         return li;
@@ -661,13 +708,26 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     if (!q) { $("again").replaceChildren("Write the question first."); $("again").hidden = false; $("question").focus(); }
     return q;
   }
+  // "What", "who" and the like cannot be answered YES or NO, so the form becomes a keyword search (p.7), which has no
+  // odds. The player can say otherwise, and that holds for as long as this question does.
+  var openAsked = false, isYesNo = false;
+  function showKind() {
+    var q = $("question").value;
+    if (!q.trim()) isYesNo = false;
+    openAsked = !checking && !isYesNo && /^\s*(what|who|whose|whom|why|where|how|which)\b/i.test(q);
+    $("open-question").hidden = !openAsked;
+    $("yes-no").hidden = $("ask-row").hidden = openAsked;
+    $("owed").hidden = !state.spendDue || openAsked;
+    $("question-label").textContent = openAsked ? "What do you want to know?" : "1. Ask it so that YES is good for you";
+  }
   function setChecking(on) {
     if (on === checking) return;
     checking = on;
     $("question").value = on ? CHECK : ""; $("question").readOnly = on;
-    $("checking").hidden = !on; $("open-question").hidden = $("again").hidden = true;
+    $("checking").hidden = !on; $("again").hidden = true;
+    showKind();
   }
-  function clear(done) { if (!done) return; setChecking(false); $("question").value = ""; $("stranger").checked = $("styled").checked = false; $("open-question").hidden = true; $("typed").dataset.sizes = "-"; showStyled(); }
+  function clear(done) { if (!done) return; setChecking(false); $("question").value = ""; $("stranger").checked = $("styled").checked = false; showKind(); $("typed").dataset.sizes = "-"; showStyled(); }
   function ask(changed) {
     var q = question();
     if (!q || busy) return;
@@ -778,9 +838,10 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   $("meter").addEventListener("change", showMeters);
   $("stranger").addEventListener("change", showStyled);
   $("own").addEventListener("change", function () { showTyped(); if (state.openEventId) showLog(); });
-  $("question").addEventListener("input", function () { $("open-question").hidden = !/^ *(what|who|whose|whom|why|where|how|which)\b/i.test(this.value); $("again").hidden = true; });
+  $("question").addEventListener("input", function () { showKind(); $("again").hidden = true; });
+  $("yes-no-after-all").addEventListener("click", function () { isYesNo = true; showKind(); $("question").focus(); });
   $("ask").addEventListener("submit", function (e) { e.preventDefault(); ask(false); });
-  $("keywords").addEventListener("click", function () { search(false); });
+  ["keywords", "search-now"].forEach(function (id) { $(id).addEventListener("click", function () { search(false); }); });
   $("check").addEventListener("click", function () { setChecking(true); showSheet(true); });
   $("check-cancel").addEventListener("click", function () { setChecking(false); $("question").focus(); });
   $("close-scene").addEventListener("click", function () { closing = true; showScenes(); $("next").scrollIntoView({ block: "nearest" }); });
@@ -789,7 +850,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   $("phone-ask").addEventListener("click", function () { showSheet(true); });
   $("sheet-close").addEventListener("click", function () { showSheet(false); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("roll").open) showSheet(false); });
-  document.querySelectorAll("[data-format]").forEach(function (b) {
+  tools.querySelectorAll("[data-format]").forEach(function (b) {
     b.addEventListener("mousedown", function (e) { e.preventDefault(); }); // keeps the cursor in the writing
     b.addEventListener("click", function () { editor.format(b.dataset.format); });
   });
@@ -831,8 +892,9 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   document.querySelectorAll("form.add").forEach(function (f) {
     f.addEventListener("submit", function (e) {
       e.preventDefault();
-      var input = f.querySelector("input");
-      api("POST", "/api/solo/items", { list: f.dataset.list, text: input.value }).then(function (out) { state.items.push(out.item); input.value = ""; showItems(); }, function (err) { notice(err.message); });
+      var body = { list: f.dataset.list };
+      f.querySelectorAll("input").forEach(function (i) { body[i.name] = i.value; });
+      api("POST", "/api/solo/items", body).then(function (out) { state.items.push(out.item); f.reset(); showItems(); }, function (err) { notice(err.message); });
     });
   });
   document.querySelectorAll("[data-view]").forEach(function (b) { b.addEventListener("click", function () { view(b.dataset.view); }); });

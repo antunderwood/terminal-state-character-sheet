@@ -28,6 +28,7 @@
 //
 // This is thin page code: the Worker tests cover the API; tests/e2e drives this script in a real browser.
 // Written with plain string concatenation because it lives in a template literal.
+import { ARMED_AT } from "./proxie";
 import { ACCOUNT_SCRIPT, START_SCRIPT } from "./account-script";
 import { RECENT_SCRIPT } from "./recent-script";
 import { DIE_SIZES, MAX_FIREWALL, MAX_HELPERS, MAX_STEPS, MAX_STYLE_SPEND } from "./roll";
@@ -1122,6 +1123,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     } else {
       var n = p ? p.successes : r.successes;
       parts = [entry.label + (p ? " pushed" : "") + ": " + diceText(p ? p.after : r.dice) + (q.styleSpent ? ", " + q.styleSpent + " from Style" : "")];
+      if (entry.systemEdge != null) parts.push("the system gains " + q.styleSpent + " Edge, now " + entry.systemEdge + (entry.systemEdge >= ${ARMED_AT} ? ": armed" : ""));
       if (r.zeroDice) parts.push("no dice left, so both D6 must succeed");
       if (r.style) parts.push("gain " + r.style + " Style from spare Steps");
       if (p) {
