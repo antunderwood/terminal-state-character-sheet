@@ -99,7 +99,7 @@ describe("jobs (pp.14 to 16)", () => {
     await api("POST", `/jobs/${id}/take`, { typed: [5], meters: true });
     const held = (await api("GET", "/markdown")).body.markdown;
     expect(held).toContain("> **A job offer.**\n>\n> - Client: A movement (political, religious, or both).\n> - Ask: INFILTRATE: get in, get the information, get out.\n> - Target: LIABILITY\n> - Location: The Hollows, Harney\n> - Payout: Payment in access");
-    expect(held).toContain("> **The job is taken.** Surveillance 0, Survival 2.");
+    expect(held).toContain("> **The job is taken.** Meters set for The Hollows: Surveillance 0, Survival 2.");
     expect(held).not.toMatch(/bait|\blie\b/i);
     expect((await api("POST", `/jobs/${id}/surface`)).body.job.taken.surfaced).toBe(true);
     expect((await api("POST", `/jobs/${id}/surface`)).status).toBe(409);
