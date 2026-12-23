@@ -264,6 +264,21 @@ const box=document.querySelector('.ProseMirror');box.focus();box.dispatchEvent(n
 o.html=box.innerHTML;o.hit=!!window.hit;o.saved=id('saved').textContent;`, page);
   check("pasted web content keeps its words only", /Safelink/.test(pasted.html) && !/<img|<a |<script/.test(pasted.html.replace(/<img class="ProseMirror[^>]*>/g, "")) && !pasted.hit && pasted.saved === "Saved", pasted);
 
+  const shared = await dump(made.hash, PRE + `
+o.copy=id('copy').textContent;id('share').click();o.off=id('shared').hidden;id('view-on').click();await w(800);o.link=id('view-link').value;o.on=!id('shared').hidden&&id('view-on').hidden;`, page);
+  check("Share makes a view-only link beside the player's own", shared.off && shared.on && /\/solo#view=/.test(shared.link) && shared.copy === "Copy my link", shared);
+  const viewed = await dump(new URL(shared.link).hash, PRE + `
+o.name=id('view-story').querySelector('h1').textContent;o.cards=id('view-story').querySelectorAll('.card').length;o.note=id('view-story').querySelector('.note').textContent;o.side=id('view-side').textContent;
+o.controls=[...document.querySelectorAll('button,input,textarea,select,[contenteditable]')].filter(x=>x.checkVisibility()).length;o.play=id('play').hidden;o.notice=id('notice').textContent;`, page);
+  check("the view-only page shows the story and has nothing to press", viewed.name === "<b>Hollows</b>" && viewed.cards > 3 && !!viewed.note && /Pressure.*Threads.*Cast/.test(viewed.side) && viewed.controls === 0 && viewed.play && /View only/.test(viewed.notice), viewed);
+  const small = await dump(new URL(shared.link).hash, PRE + `o.fits=document.documentElement.scrollWidth<=innerWidth;`, { ...page, size: "390,844" });
+  check("the view-only page fits a phone", small.fits, small);
+  const copied = await dump("", PRE + `
+const res=await fetch('/api/solo/backup',{headers:{'x-link-token':${JSON.stringify(made.hash.replace("#adventure=", ""))}}});
+const d=new DataTransfer();d.items.add(new File([await res.text()],'b.json'));id('restore-pick').files=d.files;id('restore-pick').dispatchEvent(new Event('change'));await w(4000);
+o.hash=location.hash;o.cards=cards().length;o.name=id('name').textContent;o.notice=id('notice').textContent;`, { ...page, webgl: true });
+  check("a backup file starts a copy of the adventure", /^#adventure=/.test(copied.hash) && copied.hash !== made.hash && copied.cards > 0 && copied.name === "<b>Hollows</b>", copied);
+
   const phone = await dump(made.hash, PRE + `
 o.fits=document.documentElement.scrollWidth<=innerWidth;o.closed=getComputedStyle(id('asking')).display;id('phone-ask').click();
 const a=id('asking').getBoundingClientRect();o.sheet=a.top>=0&&a.bottom<=innerHeight+1;
