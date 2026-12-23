@@ -481,6 +481,20 @@ describe("the crew", () => {
     expect((await api("POST", `/crew/${ids[0]}/restore`)).body.crew).toHaveLength(2);
   });
 
+  // Core p.258: 3 is one Step, 4 two, 5 three. Surveillance is TECH and COOL, survival BODY and FLEX. Above 5 is this app's ruling.
+  it.each([["tech", 3, 0, 8], ["cool", 5, 0, 0], ["body", 0, 4, 6], ["flex", 5, 2, null], ["tech", 2, 5, null], ["body", 0, 7, 0]] as const)("%s rolls with surveillance %i and survival %i on it", async (attribute, surveillance, survival, second) => {
+    const { ids, as, api, state } = await crewed(1);
+    await api("PUT", "/meters", { surveillance, survival });
+    const { body } = await as(ids[0], "POST", "/api/rolls", { label: "X", dice: [10], modifier: 0, attribute });
+    const steps = second === null ? 0 : { 8: 1, 6: 2, 0: 3 }[second];
+    const meter = attribute === "tech" || attribute === "cool" ? "surveillance" : "survival";
+    if (!steps) expect(body.request.pressure).toBeUndefined();
+    else expect(body.request.pressure).toEqual({ meter, level: meter === "survival" ? survival : surveillance, steps });
+    expect(body.result.dice.map((d: any) => d.size)).toEqual(second === null ? [10] : second === 0 ? [6, 6] : [second]); // D10 down 3 Steps leaves no dice, so two D6
+    expect(body.result.zeroDice).toBe(second === 0);
+    if (steps) expect((await state()).events.at(-1).data.also[0]).toMatch(/^(Surveillance|Survival) \d: [123] Steps? down$/);
+  });
+
   it("have their sheet rolls and pushes told in the story, and Style spent on a roll goes to the system", async () => {
     const { ids, as, state, api } = await crewed(2);
     fixed([4, 10], [3, 8], [2, 10], [1, 8]);
@@ -490,13 +504,13 @@ describe("the crew", () => {
     await as(ids[0], "POST", `/api/rolls/${rolled.body.id}/push`);
     const { events } = await state();
     expect(events).toHaveLength(1);
-    expect(events[0].data.pushed).toEqual({ outcome: "Failed", dice: "D10 = 2, D8 = 1", also: ["Take a physical Condition", "Gain 1 Style", "Fumble"] }); // core p.225
+    expect(events[0].data.pushed).toEqual({ outcome: "Failed", dice: "D10 = 2, D8 = 1", also: ["Fatigued", "Gain 1 Style", "Fumble"] }); // core p.225
     fixed([7, 10], [3, 8]);
     expect(rolled.body.systemEdge).toBeUndefined();
     expect((await as(ids[0], "POST", "/api/rolls", { label: "SHOOT", dice: [10, 8], modifier: 0, styleSpent: 2 })).body).toMatchObject({ systemEdge: 2, result: { successes: 3 } });
     expect(await state()).toMatchObject({ edge: 2, seq: 2 });
     const { markdown } = (await api("GET", "/markdown")).body;
-    expect(markdown).toContain("> **Runner 1, STEALTH: Failed.** (D10 = 4, D8 = 3)\n>\n> **Pushed: Failed.** (D10 = 2, D8 = 1. Take a physical Condition. Gain 1 Style. Fumble)");
+    expect(markdown).toContain("> **Runner 1, STEALTH: Failed.** (D10 = 4, D8 = 3)\n>\n> **Pushed: Failed.** (D10 = 2, D8 = 1. Fatigued. Gain 1 Style. Fumble)");
     expect(markdown).toContain("**Runner 1, SHOOT: 3 successes.** (D10 = 7, D8 = 3. 2 Style spent, the system gains 2 Edge)");
     expect(markdown).toContain("System Edge 2");
     expect(markdown).toContain("## Crew\n\n- Runner 1, Ghost, Courier");

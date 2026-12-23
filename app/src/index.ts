@@ -61,7 +61,7 @@ async function createCampaign(request: Request, env: Env): Promise<Response> {
 type Caller =
   | { kind: "gm"; name: string; campaignId: string }
   | { kind: "join"; name: string; campaignId: string }
-  | { kind: "edit"; name: string; characterId: string; campaignId: string; solo?: true };
+  | { kind: "edit"; name: string; characterId: string; campaignId: string; solo?: true; meters?: { surveillance: number; survival: number } };
 
 // Looks up the token header. Returns who is calling, or the rejecting
 // response: 401 for a missing or unknown token. Without a token, a signed-in caller is the GM of a

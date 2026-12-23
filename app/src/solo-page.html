@@ -396,7 +396,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
 
   // ---- Showing things ----
   function meterMeans(meter, level) {
-    if (level >= 6) return meter === "surveillance" ? "Lockdown." : "Collapse.";
+    if (level >= 6) return meter === "surveillance" ? "Lockdown. TECH and COOL stay 3 Steps down." : "Collapse. BODY and FLEX stay 3 Steps down.";
     if (level < 3) return LEVEL[meter][level] + ".";
     return (meter === "surveillance" ? "TECH and COOL" : "BODY and FLEX") + " " + (level - 2) + (level === 3 ? " Step" : " Steps") + " down.";
   }

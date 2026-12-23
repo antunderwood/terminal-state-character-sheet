@@ -153,11 +153,23 @@ document.querySelector('.member .row button').click();await w(600);o.spendOne=ne
   const SHEET = "const w=ms=>new Promise(r=>setTimeout(r,ms));const id=x=>document.getElementById(x);";
   const sheet = await dump(crew.links[0].slice(1), SHEET + `
 await w(1500);o.name=document.querySelector('[data-k=name]').value;o.title=document.title;o.myLink=!!id('ts-mylink-btn');o.recent=localStorage.getItem('ts-recent');
-id('ts-dice-style-up').click();document.querySelector('[data-ts-roll="melee"]').click();await w(4000);o.rolled=id('ts-dice-detail').textContent;
+id('ts-dice-style-up').click();document.querySelector('[data-ts-roll="melee"]').click();await w(4000);o.rolled=id('ts-dice-detail').textContent;o.style=document.querySelector('[data-k=st0]').classList.contains('on');
 const box=document.querySelector('[data-k="hpt1"]');box.click();await w(2000);o.saved=id('ts-host-status').textContent;const top=id('ts-to-journal'),r=top.getBoundingClientRect();o.back=top===document.querySelector('.bar').firstElementChild&&r.height>0&&r.top>=0;
 scrollTo(0,9999);await w(100);o.stays=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===top;`);
   check("a crew sheet opens from the journal, with no link to keep", sheet.name === "<b>Vesper</b>" && /Hollows/.test(sheet.title) && !sheet.myLink && sheet.back && !/Vesper/.test(sheet.recent ?? ""), sheet);
-  check("Style spent on a sheet roll says there what the system gains", /The system gains 1 Edge, now 6: armed/.test(sheet.rolled), sheet);
+  check("Style spent on a sheet roll says there what the system gains", /The system gains 1 Edge, now 6: armed/.test(sheet.rolled) && !sheet.style, sheet);
+  // The sheet keeps itself: what a roll spends, gains and costs is ticked. Random is fixed in the page's answers, not the Worker.
+  const auto = await dump(crew.links[1].slice(1), SHEET + `
+await w(1500);const real=window.fetch,on=k=>document.querySelector('[data-k="'+k+'"]').classList.contains('on'),st=()=>[...Array(10).keys()].filter(i=>on('st'+i)).length;
+id('ts-dice-style-up').click();document.querySelector('[data-ts-roll="melee"]').click();await w(300);o.none=id('ts-dice-detail').textContent;id('ts-dice-style-down').click();
+const die=v=>({size:8,value:v,kind:'base'}),base={id:'x',label:'MELEE',request:{dice:[8,8],modifier:0,attribute:'body',pressure:{meter:'survival',level:4,steps:2}},result:{dice:[die(3),die(2)],successes:0,style:0}};
+const push={...base,result:{...base.result,push:{after:[die(2),die(3)],successes:0,success:false,condition:'physical',styleGained:1}}};
+window.fetch=(u,x)=>/api\\/rolls/.test(u)?Promise.resolve(new Response(JSON.stringify(/push/.test(u)?push:base))):real(u,x);
+document.querySelector('[data-ts-roll="melee"]').click();await w(1500);o.why=id('ts-dice-detail').textContent;const b=id('ts-roll-push-slot').querySelector('button'),r=b.getBoundingClientRect();o.covered=document.elementFromPoint(r.right-3,r.top+3)!==b;
+b.click();await w(2500);o.told=id('ts-dice-detail').textContent;o.style=st();o.wounded=on('bodyc');`);
+  check("a sheet refuses Style the character does not have", /no Style to spend/.test(auto.none), auto);
+  check("a meter's Steps are said with the roll, and Push is not covered", /Survival 4 takes 2 Steps off/.test(auto.why) && !auto.covered, auto);
+  check("a failed push ticks its Condition and its Style on the sheet", /Wounded and 1 Style, now on the sheet/.test(auto.told) && auto.style === 1 && auto.wounded, auto);
   const second = await dump(crew.links[1].slice(1), SHEET + "await w(1500);o.name=document.querySelector('[data-k=name]').value;");
   check("so does the second character", second.name === "Okoro", second);
   // The builder is only shown here, not started: starting it would clear the character.

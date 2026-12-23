@@ -266,4 +266,4 @@ A Query on which 1 Style was spent: one Step up, and no push.
 An event from the relevant Game Meter's D10 table, when the die read for the final answer is equal to or under that meter.
 
 **Game Meters**:
-Surveillance and survival, from 0. PROXIE reads them for Twists.
+Surveillance and survival, from 0. PROXIE reads them for Twists. From 3 they also take Steps off an Adventure's sheet rolls: surveillance off TECH and COOL, survival off BODY and FLEX.

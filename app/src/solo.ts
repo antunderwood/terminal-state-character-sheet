@@ -92,7 +92,7 @@ async function identify(request: Request, env: Env): Promise<Adventure | Respons
 export async function soloCharacter(request: Request, env: Env, characterId: string) {
   const adventure = await identify(request, env);
   if (adventure instanceof Response || !(await crewMember(env, adventure.id, characterId))) return null;
-  return { kind: "edit" as const, name: adventure.name, characterId, campaignId: adventure.id, solo: true as const };
+  return { kind: "edit" as const, name: adventure.name, characterId, campaignId: adventure.id, solo: true as const, meters: { surveillance: adventure.surveillance, survival: adventure.survival } };
 }
 
 // A roll or push made on a crew sheet is told in the story too, and the Style it spent goes to the system.

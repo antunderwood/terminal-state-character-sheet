@@ -1,6 +1,6 @@
 // The solo journal: which editor documents are accepted as notes, how a sheet roll is told, and the whole story as Markdown.
 import type { Aid } from "./scenario";
-import type { DieResult, RollRequest, RollResult } from "./roll";
+import { CONDITIONS, type DieResult, type RollRequest, type RollResult } from "./roll";
 
 export type DocNode = { type: string; attrs?: Record<string, unknown>; content?: DocNode[]; marks?: { type: string }[]; text?: string };
 export type StoryEvent = { id: string; seq: number; kind: string; data: any };
@@ -53,8 +53,10 @@ function checkOutcome(request: RollRequest, r: RollResult): string {
 export function rollStory(request: RollRequest, r: RollResult): { face: number; outcome: string; dice: string; also: string[]; pushed?: { outcome: string; dice: string; also: string[] } } {
   const face = Math.max(...(r.push?.after ?? r.dice).map((d) => d.value));
   if (request.check) return { face, outcome: checkOutcome(request, r), dice: faces(r.dice), also: [] };
+  const condition = request.attribute && CONDITIONS[request.attribute];
   const also = [
-    r.mishap && "Mishap",
+    request.pressure && `${METER[request.pressure.meter]} ${request.pressure.level}: ${steps(request.pressure.steps)} down`,
+    r.mishap && (condition ? `Mishap: ${condition}${request.gear ? ", or the item drops 1 Step" : ""}` : "Mishap"),
     request.styleSpent && `${request.styleSpent} Style spent, the system gains ${request.styleSpent} Edge`,
     r.style > 0 && `Gain ${r.style} Style`,
     r.ammo && (r.ammo.empty ? "The weapon is empty" : "Ammo holds"),
@@ -63,7 +65,7 @@ export function rollStory(request: RollRequest, r: RollResult): { face: number; 
   const p = r.push;
   if (!p) return told;
   const after = [
-    p.condition && `Take a ${p.condition} Condition`,
+    p.condition && condition,
     p.styleGained > 0 && `Gain ${p.styleGained} Style`,
     p.fumble && "Fumble",
     p.jam && "Jam",
