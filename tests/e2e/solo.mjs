@@ -53,14 +53,16 @@ await ask('Is there another way out?','very-unlikely',2);o.very=newest();o.veryC
 o.framing=/YES is good for you/.test(document.querySelector('[for="question"]').textContent);o.kept=cards().length;o.strangerShown=!id('stranger-line').hidden;
 own(false);id('question').value='Does the guard let me pass?';pick('even');id('stranger').click();id('go').click();await w(50);await settled();o.stranger=newest();
 if(!id('choice').hidden)await act('accept');
-id('question').value='What does the fixer want?';id('question').dispatchEvent(new Event('input',{bubbles:true}));o.hint=!id('open-question').hidden;
-id('keywords').click();await w(50);await settled();o.words=newest();
+id('question').value='What does the fixer want?';id('question').dispatchEvent(new Event('input',{bubbles:true}));o.hint=!id('open-question').hidden&&id('yes-no').hidden&&id('ask-row').hidden;
+id('yes-no-after-all').click();o.back=id('open-question').hidden&&!id('yes-no').hidden&&id('question').value==='What does the fixer want?';
+id('question').value='';id('question').dispatchEvent(new Event('input',{bubbles:true}));id('question').value='What is it?';id('question').dispatchEvent(new Event('input',{bubbles:true}));
+id('search-now').click();await w(50);await settled();o.words=newest();o.formAfter=id('open-question').hidden&&!id('yes-no').hidden&&id('question').value==='';
 cards().at(-1).querySelector('button').click();await w(50);await settled();o.second=newest();o.buttons=id('log').querySelectorAll('.card button').length;
 `, page);
   check("the page asks for questions where YES is good for the player", more.framing, more);
   check("the log is still there after coming back", more.kept === 6, more);
   check("at surveillance 4 a stranger question is one die lower", more.strangerShown && /D8 = \d/.test(more.stranger) && /One die lower/.test(more.stranger), more);
-  check("an open question points to keywords", more.hint, more);
+  check("an open question turns the form into a keyword search, unless the player says it is yes or no", more.hint && more.back && more.formAfter, more);
   check("a keyword search gives two words, and one more search only", /Keyword search.+ \/ .+\?D66 = /.test(more.words) && /Second and last/.test(more.second) && more.buttons === 0, more);
 
   // The dice show over the page however far down it is, and the result goes into the story.

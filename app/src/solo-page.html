@@ -79,6 +79,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}legend,.label{padding:0;font-si
 .pick label:has(:checked){background:var(--ink);color:#fff}.pick label:has(:focus-visible){outline:3px solid var(--cyan);outline-offset:1px;z-index:1}
 #meter{display:flex;gap:3px}#meter label{flex:1 1 0;justify-content:center;text-align:center;min-height:46px;padding:4px;line-height:1.25;margin:0}
 label.tick{display:flex;gap:10px;align-items:center;min-height:32px;font-size:12px}
+#open-question{background:var(--pale);padding:14px;display:flex;flex-direction:column;gap:10px}
 #go{flex:2;min-height:48px}#keywords{flex:1.4;min-height:48px;padding:0 10px}
 .items{list-style:none;margin:0;padding:0}.items li{display:flex;align-items:center;gap:8px;border-bottom:1px solid #ccc}.items textarea{background:transparent;border:0;font-size:14px;padding:11px 0;min-width:0;min-height:0;resize:none;field-sizing:content}.items textarea:focus{background:var(--grey)}
 .items .done textarea{text-decoration:line-through;color:#555}.items button{border:0;min-width:36px;padding:0;font-size:16px}
@@ -152,10 +153,12 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   <div class="side" id="right">
     <section class="panel oracle" id="asking" aria-label="Ask PROXIE"><h2>Ask PROXIE</h2>
       <form id="ask" class="stack" style="gap:14px">
-        <div class="stack"><label class="label" for="question" style="margin:0">1. Ask it so that YES is good for you</label>
+        <div class="stack"><label class="label" id="question-label" for="question" style="margin:0">1. Ask it so that YES is good for you</label>
         <textarea id="question" maxlength="500" placeholder="Does the guard let me pass?"></textarea>
         <p id="checking" class="hint" hidden>This is the scene's Check. <button type="button" id="check-cancel" style="min-height:32px">Ask something else</button></p>
-        <p id="open-question" class="warn" hidden>That looks like an open question. Use Keywords, or ask it as yes or no.</p></div>
+        </div>
+        <div id="open-question" hidden><p class="plain">That needs more than a yes or no. Search for keywords: two words for you to read into the story. No odds to choose.</p><button type="button" class="main" id="search-now">Search keywords</button><button type="button" id="yes-no-after-all">It is a yes or no question</button></div>
+        <div id="yes-no" class="stack" style="gap:14px">
         <fieldset class="pick" id="confidence"><legend>2. How likely is a YES?</legend></fieldset>
         <fieldset class="pick"><legend>3. What is it about?</legend><div id="meter"><label>People, systems<input type="radio" name="meter" value="surveillance" checked></label><label>Physical<input type="radio" name="meter" value="survival"></label><label>Could be either<input type="radio" name="meter" value="higher"></label></div><p class="hint" id="twist-at" style="margin-top:6px"></p></fieldset>
         <label class="tick" id="stranger-line" hidden><input type="checkbox" id="stranger">About whether a stranger trusts you: one die lower at surveillance 4 or more</label>
@@ -163,9 +166,10 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
         <label class="tick"><input type="checkbox" id="styled"><span>Spend 1 Style: one step up, no push</span></label><p class="hint" id="styled-why" hidden></p>
         <label class="tick"><input type="checkbox" id="own">I roll my own dice</label>
         <div class="row" id="typed" hidden></div>
+        </div>
         <p id="again" class="warn" role="alert" hidden></p>
         <p id="owed" class="warn" hidden>The system spends its Edge first. <button type="button" id="owed-go" style="min-height:32px">Go to it</button></p>
-        <div class="row" style="flex-wrap:nowrap"><button class="main" id="go">ASK</button><button type="button" class="dark" id="keywords">Keywords</button></div>
+        <div class="row" id="ask-row" style="flex-wrap:nowrap"><button class="main" id="go">ASK</button><button type="button" class="dark" id="keywords">Keywords</button></div>
         <button type="button" id="sheet-close">Back to the story</button>
       </form>
     </section>
@@ -410,8 +414,8 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   }
   function lock() {
     $("go").disabled = $("close-scene").disabled = $("check").disabled = busy || !!state.openEventId || state.spendDue;
-    $("keywords").disabled = busy; $("spend").disabled = busy || !!state.openEventId;
-    $("owed").hidden = !state.spendDue;
+    $("keywords").disabled = $("search-now").disabled = busy; $("spend").disabled = busy || !!state.openEventId;
+    $("owed").hidden = !state.spendDue || openAsked;
     document.querySelectorAll("[data-m],[data-edge],#edge-empty,#sector-form button,#next button.main").forEach(function (b) { b.disabled = busy; });
   }
   function diceText(dice) { return dice.map(function (d) { return "D" + d.size + " = " + d.value; }).join(", "); }
@@ -664,13 +668,26 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     if (!q) { $("again").replaceChildren("Write the question first."); $("again").hidden = false; $("question").focus(); }
     return q;
   }
+  // "What", "who" and the like cannot be answered YES or NO, so the form becomes a keyword search (p.7), which has no
+  // odds. The player can say otherwise, and that holds for as long as this question does.
+  var openAsked = false, isYesNo = false;
+  function showKind() {
+    var q = $("question").value;
+    if (!q.trim()) isYesNo = false;
+    openAsked = !checking && !isYesNo && /^\s*(what|who|whose|whom|why|where|how|which)\b/i.test(q);
+    $("open-question").hidden = !openAsked;
+    $("yes-no").hidden = $("ask-row").hidden = openAsked;
+    $("owed").hidden = !state.spendDue || openAsked;
+    $("question-label").textContent = openAsked ? "What do you want to know?" : "1. Ask it so that YES is good for you";
+  }
   function setChecking(on) {
     if (on === checking) return;
     checking = on;
     $("question").value = on ? CHECK : ""; $("question").readOnly = on;
-    $("checking").hidden = !on; $("open-question").hidden = $("again").hidden = true;
+    $("checking").hidden = !on; $("again").hidden = true;
+    showKind();
   }
-  function clear(done) { if (!done) return; setChecking(false); $("question").value = ""; $("stranger").checked = $("styled").checked = false; $("open-question").hidden = true; $("typed").dataset.sizes = "-"; showStyled(); }
+  function clear(done) { if (!done) return; setChecking(false); $("question").value = ""; $("stranger").checked = $("styled").checked = false; showKind(); $("typed").dataset.sizes = "-"; showStyled(); }
   function ask(changed) {
     var q = question();
     if (!q || busy) return;
@@ -781,9 +798,10 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   $("meter").addEventListener("change", showMeters);
   $("stranger").addEventListener("change", showStyled);
   $("own").addEventListener("change", function () { showTyped(); if (state.openEventId) showLog(); });
-  $("question").addEventListener("input", function () { $("open-question").hidden = !/^ *(what|who|whose|whom|why|where|how|which)\b/i.test(this.value); $("again").hidden = true; });
+  $("question").addEventListener("input", function () { showKind(); $("again").hidden = true; });
+  $("yes-no-after-all").addEventListener("click", function () { isYesNo = true; showKind(); $("question").focus(); });
   $("ask").addEventListener("submit", function (e) { e.preventDefault(); ask(false); });
-  $("keywords").addEventListener("click", function () { search(false); });
+  ["keywords", "search-now"].forEach(function (id) { $(id).addEventListener("click", function () { search(false); }); });
   $("check").addEventListener("click", function () { setChecking(true); showSheet(true); });
   $("check-cancel").addEventListener("click", function () { setChecking(false); $("question").focus(); });
   $("close-scene").addEventListener("click", function () { closing = true; showScenes(); $("next").scrollIntoView({ block: "nearest" }); });
