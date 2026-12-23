@@ -51,6 +51,10 @@ The app's sheet mode in which every field is editable, as the standalone sheet a
 **Play mode**:
 The app's sheet mode in which the text, number, select and dice fields are locked (read-only, or disabled for selects, and announced as such) so a stray click cannot change the character. Tick boxes and toggles stay clickable and still autosave: the Health, Resolve and Firewall tracks (Crits/Damage, Trauma/Stress, Glitches/Breach), Style, the four Conditions (Wounded, Fatigued, Confused, Unnerved), Credit checks, Radiation, Dependency / tolerance and Overdose, the Hazards, Wrecked? (drone and vehicle), Broken? and the reliability track (weapons), On the NOR, and the Contacts and Rivals tick boxes. An existing character opens in it (from an Edit link or the GM dashboard). Nothing is remembered between characters; opening the builder or loading a file switches to Edit mode first. Clear sheet, New session and Re-run auto-fill are hidden in Play mode. Each of the four attributes and twelve skills (not Drive), and the armor, Firewall, ammo and credit boxes, is a click target that rolls at once in the Dice panel, by mouse or by Enter or Space; there are no Roll buttons.
 
+**Condensed view**:
+The one-page view of the Character sheet for use in play: identity, attributes and skills, Health, Resolve, Firewall, armor, Style, talents, augments and equipment. Switched by the Full sheet | Condensed toggle and drawn from the full sheet, which holds the data. Health, Resolve and Firewall show what is left, not the maximum, and an attribute with a Condition shows its stepped-down die.
+_Avoid_: Compact sheet, summary, second sheet
+
 **Roster**:
 The GM's list of a Campaign's characters with a summary row each.
 

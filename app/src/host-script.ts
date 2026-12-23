@@ -597,12 +597,20 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     if (character.campaign.partyView && !document.getElementById("ts-party-btn")) barButton("ts-party-btn", "Party", showParty);
   }
   // A solo character has no link of its own, only the way back. Changes still being saved go first.
+  // It comes first in the bar at the top, which stays in view; on a phone only this button does, so the sheet has room.
+  // The builder covers it on a phone, so then the bottom bar has it too.
   function addJournalButton() {
-    barButton("ts-journal-btn", "Journal", function () {
+    function toJournal() {
       if (loadedPath === null || status.dataset.state === "saved") { location.href = link.journal; return; }
       afterSave = function () { location.href = link.journal; };
       clearTimeout(timer); save();
-    });
+    }
+    var back = el("button", "\u2190 Back to journal", { type: "button", id: "ts-to-journal" });
+    back.addEventListener("click", toJournal);
+    document.querySelector(".bar").prepend(back);
+    barButton("ts-journal-btn", "Back to journal", toJournal);
+    document.head.appendChild(el("style", ".bar #ts-to-journal{background:#00aeef;font-size:13px;margin-right:auto;padding:7px 18px}.bar #ts-to-journal:hover,.bar #ts-to-journal:focus-visible{background:#fff}#ts-journal-btn{display:none}" +
+      "@media(max-width:760px){.bar{position:static;padding-top:56px}.bar #ts-to-journal{position:fixed;top:0;left:0;right:0;z-index:6;min-height:48px;clip-path:none}body.bo #ts-journal-btn{display:block}}"));
   }
   // The way back to the link later, above all in apps that hide the address bar.
   function addMyLinkButton() {
@@ -665,6 +673,11 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       var row = f && f.closest(".hl");
       if (row) out.push({ row: row, key: check, label: ROLL_CHECKS[check].label });
     });
+    // The condensed view names what each of its rows rolls.
+    document.querySelectorAll("#p0 [data-r]").forEach(function (row) {
+      var key = row.getAttribute("data-r");
+      out.push({ row: row, key: key, label: ROLL_CHECKS[key] ? ROLL_CHECKS[key].label : key.toUpperCase() });
+    });
     return out;
   }
   function applyTargets() {
@@ -720,6 +733,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   function setMode(next) {
     if (next !== mode) resetDice();
     mode = next;
+    // The condensed view has no fields to type in, so Edit shows the full sheet; Play goes back to the view the player chose.
+    TSSheet.view = next === "edit" ? "full" : TSSheet.chosenView;
     if (modeBox) modeBox.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === next)); });
     applyLock();
   }
@@ -733,6 +748,10 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     });
     barRight.prepend(modeBox);
   }
+  // Choosing the condensed view while editing goes to Play, where its rows roll.
+  document.addEventListener("click", function (e) {
+    if (modeOn && mode === "edit" && e.target.closest && e.target.closest('[data-view="condensed"]')) setMode("play");
+  });
   // Fields appear again when the sheet re-renders: lock them too. Only the sheet's pages are watched
   // (not the body), the tree and never attributes, so locking does not trigger itself.
   var observer = null;
@@ -1657,6 +1676,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         page.style.display = "none";
         back.style.display = "none";
         stopEditing(); // no character is open, so nothing listens or saves while a Snapshot is shown
+        TSSheet.view = "full"; // a Snapshot is a record, and the view cannot be switched while clicks are swallowed
         TSSheet.apply(body.sheet);
         var disabled = [];
         document.querySelectorAll("input,select,textarea,button").forEach(function (c) {

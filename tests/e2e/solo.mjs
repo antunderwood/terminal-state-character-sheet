@@ -142,11 +142,23 @@ document.querySelector('.member .row button').click();await w(600);o.spendOne=ne
   const sheet = await dump(crew.links[0].slice(1), SHEET + `
 await w(1500);o.name=document.querySelector('[data-k=name]').value;o.title=document.title;o.myLink=!!id('ts-mylink-btn');o.recent=localStorage.getItem('ts-recent');
 id('ts-dice-style-up').click();document.querySelector('[data-ts-roll="melee"]').click();await w(4000);o.rolled=id('ts-dice-detail').textContent;
-const box=document.querySelector('[data-k="hpt1"]');box.click();await w(2000);o.saved=id('ts-host-status').textContent;o.back=!!id('ts-journal-btn');`);
+const box=document.querySelector('[data-k="hpt1"]');box.click();await w(2000);o.saved=id('ts-host-status').textContent;const top=id('ts-to-journal'),r=top.getBoundingClientRect();o.back=top===document.querySelector('.bar').firstElementChild&&r.height>0&&r.top>=0;
+scrollTo(0,9999);await w(100);o.stays=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===top;`);
   check("a crew sheet opens from the journal, with no link to keep", sheet.name === "<b>Vesper</b>" && /Hollows/.test(sheet.title) && !sheet.myLink && sheet.back && !/Vesper/.test(sheet.recent ?? ""), sheet);
   check("Style spent on a sheet roll says there what the system gains", /The system gains 1 Edge, now 6: armed/.test(sheet.rolled), sheet);
   const second = await dump(crew.links[1].slice(1), SHEET + "await w(1500);o.name=document.querySelector('[data-k=name]').value;");
   check("so does the second character", second.name === "Okoro", second);
+  // The builder is only shown here, not started: starting it would clear the character.
+  const way = await dump(crew.links[1].slice(1), SHEET + `
+if(location.pathname==='/solo'){o.arrived=true;Object.assign(o,JSON.parse(sessionStorage.getItem('o')))}else{
+await w(1000);const f=document.createElement('iframe');f.style.cssText='position:fixed;top:0;left:0;z-index:99;border:0;width:320px;height:600px';f.src='/?phone'+location.hash;document.body.appendChild(f);
+const d=()=>f.contentDocument;for(let i=0;i<100&&!(d()&&d().getElementById('ts-to-journal'));i++)await w(50);await w(300);
+const seen=x=>{const e=d().getElementById(x),b=e.getBoundingClientRect();return b.width>0&&e.contains(d().elementFromPoint(b.left+b.width/2,b.top+b.height/2))};
+f.contentWindow.scrollTo(0,1500);await w(100);o.phone=seen('ts-to-journal')&&!seen('ts-journal-btn');o.width=d().documentElement.scrollWidth;
+d().getElementById('bld').classList.add('open');d().body.classList.add('bo');await w(200);o.builder=seen('ts-journal-btn');f.remove();
+sessionStorage.setItem('o',JSON.stringify(o));id('ts-to-journal').click();await w(5000)}`, { webgl: true }); // real time: the virtual clock stops at a change of page
+  check("the way back to the journal is first on the sheet and stays when it scrolls", sheet.back && sheet.stays, sheet);
+  check("on a phone it is there too, with the builder open or not, and it leads to the journal", way.phone && way.builder && way.width <= 320 && way.arrived, way);
   const back = await dump(made.hash, PRE + `o.last=newest();o.first=document.querySelector('.member .stats').innerText.replace(/\\s+/g,' ');`, page);
   check("its roll and its damage are in the journal", /Health 3|3 Health/.test(back.first) && /MELEE/.test(back.last) && /D8 = \d, D8 = \d/.test(back.last) && /System Edge is now 6: armed/.test(back.last), { back, sheet });
   const gone = await dump(crew.links[0].slice(1).replace(/character=.*/, "character=nobody"), SHEET + "await w(1500);o.text=id('ts-host-dialog').textContent;");
