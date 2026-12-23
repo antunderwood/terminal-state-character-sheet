@@ -208,6 +208,19 @@ id('doctrine-from').value='corpsec';id('doctrine-from').dispatchEvent(new Event(
 id('scene-name').value='The roof';document.querySelector('#next button.main').click();await w(800);o.next=id('foes').textContent;`, page);
   check("an enemy gets a doctrine, rolled or ready made, and the panel keeps it for the scene", /Two <i>guards<\/i>/.test(foes.told) && /loud show of force/.test(foes.told) && foes.noDie && /below street level/.test(foes.newest) && /guards[^]*Corpsec patrol/.test(foes.panel) && foes.next === "", foes);
 
+  // A printed scenario: a secret held until it surfaces, a track with the player's own step notes, and a table roll.
+  const scenario = await dump(made.hash, PRE + `
+id('scenario').querySelector('.fold-by').click();const send=async(f,v)=>{const x=id(f);x.querySelector('input').value=v;x.querySelector('button').click();await w(500)};
+await send('add-secret','The <b>cab</b> has a bomb');o.hidden=!id('secrets').querySelector('p').checkVisibility();o.held=id('scenario-key').textContent;
+id('add-track').elements.low.value=-3;id('add-track').elements.high.value=3;await send('add-track','Trust');const t=()=>id('tracks').querySelector('.track');
+const n=t().querySelectorAll('details input')[1];n.value='It locks the doors';n.dispatchEvent(new Event('change'));await w(500);
+for(let i=0;i<2;i++)t().querySelector('button').click();await w(1500);o.track=newest();o.at=t().querySelector('output').textContent;
+own(true);id('table-die').value='2d10';id('table-die').dispatchEvent(new Event('change'));[...id('table-typed').querySelectorAll('input')].forEach((x,i)=>x.value=[4,9][i]);await send('table-roll','Scavenger');await settled();o.table=newest();if(id('roll').open)id('continue').click();
+id('secrets').querySelector('.row button').click();await w(800);o.out=newest();o.left=id('secrets').childElementCount;own(false);`, page);
+  check("a held secret stays closed until it surfaces into the story", scenario.hidden && /1 secret/.test(scenario.held) && /The <b>cab<\/b> has a bomb/.test(scenario.out) && scenario.left === 0, scenario);
+  check("quick steps on a track are one entry, with the player's note for the step", /Trust 0 to -2\. It locks the doors/.test(scenario.track) && scenario.at === "-2", scenario);
+  check("a scenario's table is rolled into the story", /Scavenger/.test(scenario.table) && /D10 = 4, D10 = 9/.test(scenario.table) && /13/.test(scenario.table), scenario);
+
   // Another tab saves the same note first: nothing is overwritten until the player chooses.
   const other = `const n=t=>({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:t}]}]});const s0=await server('GET','');`;
   const clash = await dump(made.hash, PRE + other + `

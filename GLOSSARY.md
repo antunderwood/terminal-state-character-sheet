@@ -243,6 +243,12 @@ A scene of rest between Jobs. Closing it may lower one meter by one entry, and e
 **Debrief**:
 The questions asked after a finished Job. Each yes is AP or a change of Rep, which the player marks on the sheet.
 
+**Held secret**:
+Something from a scenario that the player knows and the story does not yet, held like a Lie until it surfaces.
+
+**Track**:
+A scenario's own gauge, such as a Heat Meter, which moves a step at a time beside the Game Meters.
+
 **Doctrine**:
 How an enemy runs itself: what it prefers, what breaks it, and what it never does.
 

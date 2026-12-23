@@ -99,7 +99,7 @@ label.tick{display:flex;gap:10px;align-items:center;min-height:32px;font-size:12
 #job>.stack{gap:12px}.ticks{border:1px solid var(--ink);padding:0 12px}.ticks summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:12px;font-weight:600}.ticks summary::before{content:"+";width:20px;flex:none}.ticks[open] summary::before{content:"-"}.ticks .tick{padding:6px 0;border-top:1px solid #ddd;font:400 14px/1.4 var(--mono);letter-spacing:0}.ticks .tick>span{flex:1;min-width:0}.ticks .tick>b{flex:none;font-size:12px}.ticks .tick select{flex:none;width:auto;min-height:32px}
 #lie-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}#lie-now p{flex:1 1 260px}
 #foes .offer{padding:10px 0;border-bottom:1px solid #ccc}#foes .offer strong{grid-column:1/-1;font:700 14px/1.4 var(--mono)}
-.add{display:flex;gap:6px}.add button{flex:none}.add.cast{display:grid;grid-template-columns:minmax(0,1fr) auto}.add.cast input:not(:last-of-type){grid-column:1/-1}
+.add{display:flex;gap:6px}.add button{flex:none}.add.wrap{flex-wrap:wrap;align-items:center}.add.wrap input[type=text]{flex:1 0 100%}.add.wrap select{width:auto}.add.wrap label{font-size:12px}.add.wrap input[type=number]{width:64px}.add.wrap button{margin-left:auto}#scenario h3{margin:6px 0 -6px}.track{border-bottom:1px solid #ccc;padding-bottom:10px;display:flex;flex-direction:column;gap:6px}.track>div:first-child{display:flex;align-items:center;gap:6px}.track strong{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}.track output{min-width:34px;text-align:center;font-size:17px;font-weight:800}.track>div button{min-width:40px;padding:0;font-size:16px}.track details label{display:flex;align-items:center;gap:8px;font-size:12px}.track details label b{width:30px;flex:none;text-align:right}.track summary{cursor:pointer;font-size:12px;min-height:28px}.track details input[type=text]{font-size:14px;padding:6px 8px;min-height:36px}.ticks>p{margin:0 0 10px;font:400 14px/1.45 var(--mono);letter-spacing:0;overflow-wrap:anywhere}.ticks>.row{padding-bottom:12px}.add.cast{display:grid;grid-template-columns:minmax(0,1fr) auto}.add.cast input:not(:last-of-type){grid-column:1/-1}
 #sheet-close,#phone,#menu{display:none}#phone-levels{font:600 12px/1.5 var(--mono);letter-spacing:0;text-align:center}
 /* The roll, over the page */
 dialog{border:0;border-top:6px solid var(--cyan);padding:20px 24px 24px;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:#fff;color:var(--ink)}dialog::backdrop{background:rgba(17,17,17,.55)}
@@ -152,6 +152,15 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       <form id="doctrine" class="stack"><label class="label" for="foe" style="margin:0">Who opposes you?</label><input type="text" id="foe" maxlength="100" placeholder="Two guards at the gate" list="foe-names"><datalist id="foe-names"></datalist>
       <label class="label" for="doctrine-from" style="margin:0">Where, or what kind?</label><select id="doctrine-from"><optgroup label="Roll a D10 for the place"><option value="street">The Hub, street</option><option value="corporate">The Hub, corporate</option><option value="mesh">The Mesh</option><option value="sprawl">The Sprawl and below</option><option value="nor">The NOR</option></optgroup><optgroup label="Ready made, no roll"><option value="corpsec">Corpsec patrol</option><option value="security">System security</option><option value="gangers">Gangers</option><option value="grell">Grell pack</option><option value="drones">Patrol drones</option></optgroup></select>
       <div class="row"><button id="doctrine-go">Roll their doctrine</button><span id="doctrine-typed"></span></div></form></section>
+    <section class="panel fold" id="scenario" aria-label="Scenario"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Scenario</span><span class="key" id="scenario-key"></span></button></h2>
+      <p class="hint" id="scenario-none">For a printed scenario, or your own: secrets to hold back, tracks that climb a step at a time, and tables to roll on.</p>
+      <h3 class="label">Held secrets</h3><div id="secrets" class="stack"></div>
+      <form class="add" id="add-secret"><input type="text" maxlength="1000" required aria-label="A secret to hold" placeholder="What only you know"><button>Hold</button></form>
+      <h3 class="label">Tracks</h3><div id="tracks" class="stack"></div>
+      <form class="add wrap" id="add-track"><input type="text" name="name" maxlength="100" required aria-label="Name of the track" placeholder="Heat Meter"><label>From <input type="number" name="low" value="1" min="-99" max="98" required></label><label>to <input type="number" name="high" value="12" min="-98" max="99" required></label><button>Add</button></form>
+      <h3 class="label">Roll on a table</h3>
+      <form class="add wrap" id="table-roll"><input type="text" id="table-name" maxlength="100" required aria-label="Name of the table" placeholder="Scavenger table"><select id="table-die" aria-label="Dice"><option value="d6">D6</option><option value="d8">D8</option><option value="d10">D10</option><option value="d12">D12</option><option value="2d6">2D6</option><option value="2d10">2D10</option><option value="d66">D66</option></select><span id="table-typed" class="row"></span><button>Roll</button></form>
+    </section>
     <section class="panel fold" id="so-far" aria-label="Story so far"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Story so far</span><span class="key" id="so-far-key"></span></button></h2><ol id="scenes"></ol></section>
     <section class="panel fold" id="settings" aria-label="Dice and saving"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Dice and saving</span><span class="key" id="settings-key"></span></button></h2><label class="tick"><input type="checkbox" id="own">I roll my own dice, and type in what they show</label><div id="keep"></div></section>
     <button type="button" id="table-close">Back to the story</button>
@@ -162,7 +171,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     <div id="tools" role="toolbar" aria-label="Formatting"><button type="button" data-format="heading" title="Heading" aria-label="Heading">H</button><button type="button" data-format="bold" title="Bold" aria-label="Bold" style="font-weight:800">B</button><button type="button" data-format="italic" title="Italic" aria-label="Italic" style="font-style:italic">I</button><button type="button" data-format="bullets" title="Bulleted list" aria-label="Bulleted list"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="3" cy="4" r="2.4"/><circle cx="3" cy="14" r="2.4"/><path d="M8 3h10v2H8zM8 13h10v2H8z"/></svg></button><button type="button" data-format="numbers" title="Numbered list" aria-label="Numbered list"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 0h2v8H2V2.4L.6 3V1zM0 10h5v4.2H2V16h3v2H0v-5.2h3V12H0zM8 3h10v2H8zM8 13h10v2H8z"/></svg></button><button type="button" data-format="quote" title="Quote" aria-label="Quote"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 3h7v7l-3 5H2l2-5H1zM10 3h7v7l-3 5h-3l2-5h-3z"/></svg></button><span id="saved" role="status"></span></div>
     <div id="log"></div>
     <div id="check-now" hidden><p class="plain"><b>Next, the Check:</b> does the scene start the way you expect? It is the one roll every scene needs.</p><button type="button" id="check" class="main">Make the Check</button></div>
-    <div id="lie-now" hidden><p class="plain"><b>The job strains.</b> Does the lie you are holding come out now?</p><button type="button" id="lie-out" class="main">The lie surfaces</button><button type="button" id="lie-wait">Not yet</button></div>
+    <div id="lie-now" hidden><p class="plain"><b id="strains">The job strains.</b> <span id="strains-ask"></span></p><button type="button" id="lie-out" class="main">The lie surfaces</button><button type="button" data-open="scenario" id="secrets-look">Look at your secrets</button><button type="button" id="lie-wait">Not yet</button></div>
     <form id="spend-now" hidden>
       <p class="plain"><b>The system is armed, and it spends now.</b> One roll, paid from its <span id="spend-pool"></span> Edge.</p>
       <fieldset class="pick"><legend>What is going on?</legend><div><label>Anything else<input type="radio" name="context" value="sprawl" checked></label><label>Combat<input type="radio" name="context" value="combat"></label><label>Hacking<input type="radio" name="context" value="system"></label></div></fieldset>
@@ -490,6 +499,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     return form;
   }
   // ---- The job (pp.14 to 16) ----
+  var TABLE_DICE = { d6: [6], d8: [8], d10: [10], d12: [12], "2d6": [6, 6], "2d10": [10, 10], d66: [6, 6] };
   var JOB_DICE = [10, 10, 6, 6, 6, 6, 10], waited = 0;
   function offerList(o) {
     var list = el("dl", null, { "class": "offer" });
@@ -539,6 +549,10 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       body.replaceChildren(offerList(job.offer), lie, row);
     }
     body.querySelectorAll("button").forEach(function (b) { b.disabled = busy || !!state.openEventId || state.spendDue; });
+    $("lie-out").hidden = !lieHeld();
+    $("secrets-look").hidden = holding().length === (lieHeld() ? 1 : 0);
+    $("strains").textContent = lieHeld() ? "The job strains." : "The story strains.";
+    $("strains-ask").textContent = $("secrets-look").hidden ? "Does the lie you are holding come out now?" : "Does something you are holding come out now?";
     $("lie-now").hidden = !strained() || !!state.openEventId || state.spendDue;
     showTyped();
   }
@@ -564,13 +578,17 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     showDoctrineForm();
   }
   function showDoctrineForm() { $("doctrine-go").textContent = printedDoctrine() ? "Use this doctrine" : "Roll their doctrine"; showTyped(); }
+  function lieHeld() { var job = state.job; return !!job && !!job.taken && !job.finished && !job.taken.surfaced; }
+  // What the player knows and the story does not: the job's Lie and a scenario's secrets, held the same way (p.34).
+  function holding() { return state.aids.filter(function (a) { return a.kind === "secret" && !a.surfaced; }).concat(lieHeld() ? state.job.taken : []); }
   // The Lie comes out the first time the job strains (p.16). Returns the number of the last event that did it, after the last "Not yet".
   function strained() {
-    var job = state.job, last = 0;
-    if (!job || !job.taken || job.finished || job.taken.surfaced) return 0;
+    var last = 0, from = holding().map(function (h) { return h.seq; });
+    if (!from.length) return 0;
+    from = Math.min.apply(null, from);
     state.events.forEach(function (e) {
       var d = e.data, query = e.kind === "query" ? e : (e.kind === "push" || e.kind === "accept") && eventOf(d.queryId);
-      if (e.seq <= Math.max(job.taken.seq, waited)) return;
+      if (e.seq <= Math.max(from, waited)) return;
       var no = query && query.data.check && state.openEventId !== query.id && /^no/.test(d.answer || "no") && !(e.kind === "query" && query.data.open);
       if (no || d.twist || (e.kind === "roll" && (d.pushed || d).outcome === "Failed")) last = e.seq;
     });
@@ -629,7 +647,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   function showTyped() {
     var own = $("own").checked;
     $("typed").hidden = !own;
-    [["typed", rolled()[2]], ["spend-typed", [10]], ["doctrine-typed", printedDoctrine() ? [] : [10]], ["job-typed", !state.job || state.job.finished ? JOB_DICE : state.job.taken ? [] : [10]]].forEach(function (t) {
+    [["typed", rolled()[2]], ["spend-typed", [10]], ["table-typed", TABLE_DICE[$("table-die").value]], ["doctrine-typed", printedDoctrine() ? [] : [10]], ["job-typed", !state.job || state.job.finished ? JOB_DICE : state.job.taken ? [] : [10]]].forEach(function (t) {
       var sizes = own ? t[1].join() : "";
       if ($(t[0]).dataset.sizes === sizes) return;
       $(t[0]).dataset.sizes = sizes;
@@ -666,6 +684,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (event.kind === "job") parts.push(offerList(d));
     if (event.kind === "take") parts.push(el("p", d.lie.text, { "class": "say" }), el("p", "D10 = " + d.lie.roll + (d.typed ? " (your die)" : "") + ". Read it, then hold it. It comes out the first time the job strains: a failed roll that matters, a Check that comes back NO, or a twist that touches the work.", { "class": "dice" }));
     if (event.kind === "doctrine") parts.push(doctrineList(d));
+    if (event.kind === "secret") parts.push(el("p", d.text, { "class": "say" }));
+    if (event.kind === "table") parts.push(diceLine(d, []));
     if (event.kind === "surface") parts.push(el("p", d.lie.text, { "class": "say" }));
     if (event.kind === "keywords") parts.push(el("p", "D66 = " + d.action.dice.join("") + " and " + d.subject.dice.join("") + (d.rerollOf ? ". Second and last search." : "."), { "class": "dice" }));
     if (event.kind === "query") parts.push(diceLine(d, [d.styled ? "1 Style spent: one step up, no push. The system gains 1 Edge" + (d.edge ? ", now " + d.edge + (d.edge >= 3 ? ": armed" : "") : "") : "", stranger(d) ? "One die lower for a stranger" : ""].filter(Boolean)));
@@ -685,6 +705,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (event.kind === "job") return d.ask.name + " / " + d.target.word;
     if (event.kind === "take") return "The lie";
     if (event.kind === "surface") return "The lie surfaces";
+    if (event.kind === "secret") return "A secret surfaces";
+    if (event.kind === "table") return String(d.total);
     if (event.kind === "doctrine") return d.name;
     if (event.kind === "spend") return d.held ? d.name + ": it holds" : d.name;
     if (event.kind === "keywords") return d.action.word + " / " + d.subject.word;
@@ -707,6 +729,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (event.kind === "job") meta = "A job offer";
     if (event.kind === "doctrine") { meta = "Doctrine // " + $("doctrine-from").querySelector("[value=" + d.from + "]").textContent; face = d.roll || "//"; }
     if (event.kind === "surface") meta = "The job";
+    if (event.kind === "secret") meta = "Scenario";
+    if (event.kind === "table") { meta = d.name; face = d.total; }
     if (event.kind === "query") {
       var c = CONFIDENCE.filter(function (x) { return x[0] === d.confidence; })[0];
       face = Math.max.apply(null, d.dice.map(function (x) { return x.value; }));
@@ -737,6 +761,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (event.kind === "take") return el("p", "The job is taken, and its lie is held." + (d.meters ? " Surveillance " + d.meters.surveillance + ", Survival " + d.meters.survival + "." : ""), { "class": "move" });
     if (event.kind === "decline" || event.kind === "finish") return el("p", "Job " + (event.kind === "finish" ? "finished" : "turned down") + ": " + d.ask + ", " + d.place + ".", { "class": "move" });
     if (event.kind === "style") return el("p", d.by.name + " spends 1 Style. System Edge " + d.edge + ".", { "class": "move" });
+    if (event.kind === "track") return el("p", d.name + " " + d.from + " to " + d.to + "." + (d.note ? " " + d.note : ""), { "class": "move" });
     if (event.kind === "edge") return el("p", "System Edge " + d.from + " to " + d.to + ".", { "class": "move" });
     if (event.kind !== "meters") return card(event);
     var moves = METERS.filter(function (m) { return d.from[m] !== d.to[m]; }).map(function (m) { return METER[m] + " " + d.from[m] + " to " + d.to[m]; }).join(", ");
@@ -815,7 +840,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   }
   // ---- Folding panels ----
   // A panel is open because the player left it so, or because this moment of the scene needs it.
-  var FOLDS = ["pressure", "crew", "threads", "people", "job", "opposition", "so-far", "settings", "asking"], needed = {}, left = ["threads", "people"];
+  var FOLDS = ["pressure", "crew", "threads", "people", "job", "opposition", "scenario", "so-far", "settings", "asking"], needed = {}, left = ["threads", "people"];
   try { left = JSON.parse(localStorage.getItem("ts-solo-open")) || left; } catch (e) { /* the usual ones */ }
   function fold(id, open) { $(id).classList.toggle("out", open); $(id).querySelector(".fold-by").setAttribute("aria-expanded", open); }
   function showFolds() {
@@ -833,6 +858,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     $("people-key").textContent = state.items.filter(function (i) { return i.list === "cast"; }).length || "nobody yet";
     $("job-key").textContent = !job ? "none" : job.finished ? "debrief to do" : (job.taken ? "" : "offer: ") + job.offer.ask.name.toLowerCase() + ", " + job.offer.location.name;
     $("opposition-key").textContent = foes.map(function (e) { return e.data.name; }).join(", ") || "none here";
+    var held = state.aids.filter(function (a) { return a.kind === "secret" && !a.surfaced; }).length, tracks = state.aids.filter(function (a) { return a.kind === "track"; });
+    $("scenario-key").textContent = tracks.map(function (t) { return t.name + " " + t.at; }).concat(held ? held + (held === 1 ? " secret" : " secrets") : []).join(", ") || "none";
     $("so-far-key").textContent = all.length + (all.length === 1 ? " scene" : " scenes");
     $("settings-key").textContent = $("own").checked ? "your own dice" : "";
     $("step-meters").hidden = state.events.some(function (e) { return e.kind === "meters" || e.kind === "take"; }); $("step-crew").hidden = state.crew.length > 0; $("step-job").hidden = !!job;
@@ -847,6 +874,60 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     document.body.classList.remove("sheet"); document.body.classList.add("table");
     $(id).scrollIntoView({ block: "nearest" });
     $(id).querySelector(".fold-by").focus();
+  }
+  // ---- Scenario tools ----
+  function askAid(promise) { return promise.catch(function (e) { notice(e.message); return null; }); }
+  function aidMoved(out, aid) { Object.assign(aid, out.aid); return out.event ? add(out).then(show) : showFolds(); }
+  var openSecrets = {}, openTracks = {}, trackSaves = {};
+  function trackRow(t) {
+    var box = el("div", null, { "class": "track", "data-aid": t.id }), top = el("div"), at = el("output", t.at), note = el("p", t.notes[t.at] || "", { "class": "hint" }), steps = el("details");
+    // Several quick steps are one entry in the story, as with the meters.
+    function move(by) {
+      t.at = Math.max(t.low, Math.min(t.high, t.at + by));
+      at.textContent = t.at; note.textContent = t.notes[t.at] || "";
+      if (trackSaves[t.id]) clearTimeout(trackSaves[t.id].timer);
+      function save() {
+        clearTimeout(trackSaves[t.id].timer); delete trackSaves[t.id];
+        askAid(api("PATCH", "/api/solo/aids/" + t.id, { at: t.at })).then(function (out) { return out ? aidMoved(out, t) : load().then(show); });
+      }
+      trackSaves[t.id] = { save: save, timer: setTimeout(save, SAVE_DELAY_MS) };
+    }
+    top.append(el("strong", t.name), button("-", function () { move(-1); }, { "aria-label": "Lower " + t.name }), at, button("+", function () { move(1); }, { "aria-label": "Raise " + t.name }), button("\u00d7", function () { removeAid(t); }, { "aria-label": "Remove " + t.name }));
+    steps.append(el("summary", "What each step does"));
+    steps.open = !!openTracks[t.id];
+    steps.addEventListener("toggle", function () { openTracks[t.id] = steps.open; });
+    for (var n = t.low; n <= t.high; n++) (function (n) {
+      var line = el("label"), input = el("input", null, { type: "text", maxlength: "300", "aria-label": t.name + ", step " + n });
+      input.value = t.notes[n] || "";
+      input.addEventListener("change", function () {
+        var notes = {}; notes[n] = input.value;
+        askAid(api("PATCH", "/api/solo/aids/" + t.id, { notes: notes })).then(function (out) { if (out) { t.notes = out.aid.notes; note.textContent = t.notes[t.at] || ""; } });
+      });
+      line.append(el("b", n), input);
+      steps.append(line);
+    })(n);
+    box.append(top, note, steps);
+    return box;
+  }
+  function removeAid(a) { askAid(api("DELETE", "/api/solo/aids/" + a.id)).then(function (out) { if (out) { state.aids.splice(state.aids.indexOf(a), 1); showAids(); } }); }
+  function showAids() {
+    var secrets = state.aids.filter(function (a) { return a.kind === "secret"; });
+    $("scenario-none").hidden = state.aids.length > 0;
+    // Closed until opened, so a glance at the panel gives nothing away. One that is out is in the story.
+    $("secrets").replaceChildren.apply($("secrets"), secrets.map(function (a, i) {
+      if (a.surfaced) return "";
+      var box = el("details", null, { "class": "ticks", "data-aid": a.id }), row = el("div", null, { "class": "row" });
+      box.open = !!openSecrets[a.id];
+      box.addEventListener("toggle", function () { openSecrets[a.id] = box.open; });
+      row.append(button("It surfaces", function () {
+        if (busy) return;
+        saveMeters().then(function () { return run(api("POST", "/api/solo/aids/" + a.id + "/surface").then(function (out) { a.surfaced = true; return out; })); }).then(function (done) { if (!done) notice($("again").textContent); showAids(); });
+      }), button("Remove", function () { removeAid(a); }));
+      box.append(el("summary", "Secret " + (i + 1)), el("p", a.text), row);
+      return box;
+    }));
+    $("tracks").replaceChildren.apply($("tracks"), state.aids.filter(function (a) { return a.kind === "track"; }).map(trackRow));
+    showFolds();
   }
   function show() { showMeters(); showEdge(); showCrew(); showJob(); showFoes(); showLog(); lock(); saved(); }
 
@@ -908,13 +989,13 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (event.kind === "spend") return [{ size: 10, value: d.roll, kind: "base" }];
     if (event.kind === "take") return [{ size: 10, value: d.lie.roll, kind: "base" }];
     if (event.kind === "job") return [[10, d.client.roll], [10, d.ask.roll], [6, d.target.dice[0]], [6, d.target.dice[1]], [6, d.location.dice[0]], [6, d.location.dice[1]], [10, d.payout.roll]].map(function (x) { return { size: x[0], value: x[1], kind: "base" }; });
-    if (event.kind === "surface") return [];
+    if (event.kind === "surface" || event.kind === "secret") return [];
     if (event.kind === "doctrine") return d.roll ? [{ size: 10, value: d.roll, kind: "base" }] : [];
     var base = (event.kind === "keywords" ? d.action.dice.concat(d.subject.dice).map(function (v) { return { size: 6, value: v }; }) : d.dice || []).map(function (x) { return { size: x.size, value: x.value, kind: "base" }; });
     return d.twist ? base.concat({ size: 10, value: d.twist.roll, kind: base.length ? "twist" : "base" }) : base;
   }
   function openRoll(event) {
-    var asked = ({ spend: "The system spends", job: "A job offer", take: "The job is yours. One more roll", doctrine: "How they fight" })[event.kind] || event.data.question || eventOf(event.data.queryId).data.question;
+    var asked = ({ spend: "The system spends", job: "A job offer", take: "The job is yours. One more roll", doctrine: "How they fight", table: event.data.name })[event.kind] || event.data.question || eventOf(event.data.queryId).data.question;
     $("roll-question").textContent = asked;
     $("said").textContent = "Rolling";
     $("told").replaceChildren(); $("choice").hidden = $("continue").hidden = true;
@@ -947,6 +1028,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       $("name").textContent = data.name; document.title = data.name;
       writeAt(lastSeq());
       showItems();
+      showAids();
     });
   }
   // Puts a recorded event in the story, and a fresh writing place after it.
@@ -957,7 +1039,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (out.crew) state.crew = out.crew;
     if ("job" in out) state.job = out.job;
     if (out.items) { state.items = out.items; showItems(); }
-    if (["meters", "edge", "style"].indexOf(out.event.kind) < 0 || !editor.hasFocus()) writeAt(out.event.seq); // a meter move must not interrupt a sentence
+    if (["meters", "edge", "style", "track"].indexOf(out.event.kind) < 0 || !editor.hasFocus()) writeAt(out.event.seq); // a meter move must not interrupt a sentence
     return Promise.resolve();
   }
   function run(promise) {
@@ -965,7 +1047,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     saveNotes();
     return promise.then(function (out) {
       var dice = out.dice || diceOf(out.event), landed = Promise.resolve();
-      document.body.classList.remove("sheet");
+      document.body.classList.remove("sheet", "table");
       if (dice.length) { openRoll(out.event); landed = throwDice(dice, out.event.data.answer === "no-and"); }
       return landed.then(function () { return add(out); }).then(function () {
         if (dice.length) told(out.event);
@@ -1185,6 +1267,24 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     body.name = $("foe").value.trim(); body.from = $("doctrine-from").value;
     saveMeters().then(function () { return run(api("POST", "/api/solo/doctrines", body)); }).then(function (done) { if (done) $("foe").value = ""; else notice($("again").textContent); });
   });
+  $("add-secret").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var input = this.querySelector("input");
+    askAid(api("POST", "/api/solo/aids", { kind: "secret", text: input.value })).then(function (out) { if (out) { state.aids.push(out.aid); input.value = ""; showAids(); } });
+  });
+  $("add-track").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var f = this;
+    askAid(api("POST", "/api/solo/aids", { kind: "track", name: f.elements.name.value, low: Number(f.elements.low.value), high: Number(f.elements.high.value) })).then(function (out) { if (out) { state.aids.push(out.aid); f.reset(); showAids(); } });
+  });
+  $("table-die").addEventListener("change", showTyped);
+  $("table-roll").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var body = myDice("table-typed");
+    if (busy || !body) return;
+    body.name = $("table-name").value; body.die = $("table-die").value;
+    saveMeters().then(function () { return run(api("POST", "/api/solo/tables", body)); }).then(function (done) { if (!done) notice($("again").textContent); });
+  });
   $("lie-out").addEventListener("click", function () { jobDo("surface", {}); });
   $("lie-wait").addEventListener("click", function () { waited = strained(); showJob(); toWriter(); });
   $("owed-go").addEventListener("click", function () { showSheet(false); $("spend-now").scrollIntoView({ block: "center" }); $("spend").focus(); });
@@ -1220,7 +1320,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     }, function (e) { notice(e.message); });
   });
   window.addEventListener("online", function () { if (state) saveNotes(); });
-  document.addEventListener("visibilitychange", function () { if (document.hidden && state) { saveNotes(); if (!busy) saveMeters(); } else refresh(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden && state) { saveNotes(); Object.keys(trackSaves).forEach(function (id) { trackSaves[id].save(); }); if (!busy) saveMeters(); } else refresh(); });
   $("copy").addEventListener("click", function () {
     navigator.clipboard.writeText(location.href).then(function () { $("copy").textContent = "Copied"; setTimeout(function () { $("copy").textContent = "Copy link"; }, 2000); }, function () { notice("Copy the address from your browser's address bar."); });
   });

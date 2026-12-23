@@ -5,6 +5,7 @@ import { ACCOUNT_SCRIPT } from "./account-script";
 import { addToCrew, crewMember, crewName, gained, listCrew, setRemoved, setStyle, type CrewMember } from "./crew";
 import { isJournalDoc, rollStory, storyMarkdown, type DocNode, type Item } from "./journal";
 import page from "./solo-page.html";
+import { TABLE_DICE, mergeNotes, readRange, tableTotal, type Aid, type Secret, type Track } from "./scenario";
 import { SECTORS } from "./sectors";
 import { DEBRIEF, PAY_QUESTION, TRIGGERS, payHint } from "./triggers";
 import { ARMED_AT, CONFIDENCES, JOB_DICE, MAX_METER, MAX_SENTIENCE, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, jobTarget, pushDie, readJob, readPush, readQuery, relevantMeter, rollDie, searchKeywords, stepDown, stepUp, systemSpend, type Confidence, type JobOffer, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
@@ -20,11 +21,13 @@ const MAX_QUESTION_CHARS = 500;
 const MAX_NOTE_CHARS = 100_000;
 const MAX_ITEM_CHARS = 300;
 const MAX_ITEMS = 200;
+const MAX_AID_CHARS = 1000;
+const MAX_AIDS = 50;
 const MAX_EDGE = 99;
 const LOG_LIMIT = 2000; // the page shows this many events; Markdown has them all
 
 type Adventure = Meters & { id: string; name: string; openEventId: string | null; seq: number; edge: number; spendDue: number };
-type EventKind = "query" | "push" | "accept" | "meters" | "keywords" | "scene" | "edge" | "spend" | "style" | "roll" | "job" | "decline" | "take" | "surface" | "finish" | "doctrine" | "close" | "debrief";
+type EventKind = "query" | "push" | "accept" | "meters" | "keywords" | "scene" | "edge" | "spend" | "style" | "roll" | "job" | "decline" | "take" | "surface" | "finish" | "doctrine" | "close" | "debrief" | "secret" | "track" | "table";
 type Who = { id: string; name: string };
 type Query = QueryRoll & { question: string; confidence: Confidence; judged: Confidence; meter: Meter; typed: boolean; open: boolean; twist: TwistRoll | null; check?: true; by?: Who; styled?: true; edge?: number; twistSpends?: true };
 
@@ -130,11 +133,11 @@ async function readStory(env: Env, adventure: Adventure, limit: number) {
 
 async function loadAdventure(env: Env, adventure: Adventure): Promise<Response> {
   const crew = await listCrew(env, adventure.id);
-  return Response.json({ ...adventure, spendDue: adventure.spendDue === 1, sectors: SECTORS, triggers: TRIGGERS, debrief: DEBRIEF, crew, job: await currentJob(env, adventure.id), ...(await readStory(env, adventure, LOG_LIMIT)) });
+  return Response.json({ ...adventure, spendDue: adventure.spendDue === 1, sectors: SECTORS, triggers: TRIGGERS, debrief: DEBRIEF, crew, job: await currentJob(env, adventure.id), aids: await listAids(env, adventure.id), ...(await readStory(env, adventure, LOG_LIMIT)) });
 }
 
 async function markdown(env: Env, adventure: Adventure): Promise<Response> {
-  return Response.json({ markdown: storyMarkdown({ ...adventure, crew: await listCrew(env, adventure.id), ...(await readStory(env, adventure, -1)) }) });
+  return Response.json({ markdown: storyMarkdown({ ...adventure, crew: await listCrew(env, adventure.id), aids: await listAids(env, adventure.id), ...(await readStory(env, adventure, -1)) }) });
 }
 
 // Writes the event and the state after it together, so the meters always match the log.
@@ -488,6 +491,92 @@ async function setDoctrine(env: Env, adventure: Adventure, body: Record<string, 
   return record(env, adventure, "doctrine", { ...DOCTRINES[from as DoctrineTable][values[0] - 1], name: name || "The opposition", from, roll: values[0], typed: body.typed != null });
 }
 
+// ---- Scenario tools (pp.34 to 36) ----
+async function listAids(env: Env, campaignId: string): Promise<Aid[]> {
+  const { results } = await env.DB.prepare("SELECT id, kind, data FROM solo_aid WHERE campaign_id = ? ORDER BY created_at, rowid").bind(campaignId).all<{ id: string; kind: Aid["kind"]; data: string }>();
+  return results.map((a) => ({ id: a.id, kind: a.kind, ...JSON.parse(a.data) }));
+}
+const setAid = (env: Env, id: string, data: Secret | Track) => env.DB.prepare("UPDATE solo_aid SET data = ? WHERE id = ?").bind(JSON.stringify(data), id);
+
+async function addAid(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
+  let data: Secret | Track;
+  if (body.kind === "secret") {
+    const text = readText(body.text, "text", MAX_AID_CHARS);
+    if (text instanceof Response) return text;
+    data = { text, seq: adventure.seq, surfaced: false };
+  } else if (body.kind === "track") {
+    const name = readText(body.name, "name", MAX_NAME_CHARS);
+    if (name instanceof Response) return name;
+    const range = readRange(body.low, body.high);
+    if (typeof range === "string") return error(400, range);
+    // It starts at 0 where it has one, as the Trust Track does, and otherwise at its first step.
+    data = { name, ...range, at: Math.min(Math.max(range.low, 0), range.high), notes: {} };
+  } else return error(400, "kind must be secret or track");
+  const id = crypto.randomUUID();
+  const added = await env.DB.prepare("INSERT INTO solo_aid (id, campaign_id, kind, data, created_at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE (SELECT COUNT(*) FROM solo_aid WHERE campaign_id = ?2) < ?6")
+    .bind(id, adventure.id, body.kind, JSON.stringify(data), Date.now(), MAX_AIDS)
+    .run();
+  if (added.meta.changes === 0) return error(409, `There is room for ${MAX_AIDS} secrets and tracks. Remove some first`);
+  return Response.json({ aid: { id, kind: body.kind, ...data } }, { status: 201 });
+}
+
+// A step moved is told in the story. New words are not.
+async function changeAid(env: Env, adventure: Adventure, id: string, body: Record<string, unknown>): Promise<Response> {
+  const found = (await listAids(env, adventure.id)).find((a) => a.id === id);
+  if (!found) return error(404, "Not found");
+  if (found.kind === "secret") {
+    const { kind, id: _, ...secret } = found;
+    if (secret.surfaced) return error(409, "This secret is already out");
+    const text = readText(body.text, "text", MAX_AID_CHARS);
+    if (text instanceof Response) return text;
+    await setAid(env, id, { ...secret, text }).run();
+    return Response.json({ aid: { id, kind, ...secret, text } });
+  }
+  const { kind, id: _, ...track } = found;
+  const next = { ...track };
+  if (body.notes !== undefined) {
+    const notes = mergeNotes(track, body.notes);
+    if (typeof notes === "string") return error(400, notes);
+    next.notes = notes;
+  }
+  if (body.at !== undefined) {
+    if (!Number.isInteger(body.at) || (body.at as number) < track.low || (body.at as number) > track.high) return error(400, `at must be a whole number from ${track.low} to ${track.high}`);
+    next.at = body.at as number;
+  }
+  const aid = { id, kind, ...next };
+  if (next.at === track.at) {
+    await setAid(env, id, next).run();
+    return Response.json({ aid });
+  }
+  const told = await record(env, adventure, "track", { name: track.name, from: track.at, to: next.at, note: next.notes[next.at] ?? "" }, { also: [setAid(env, id, next)] });
+  return told.ok ? Response.json({ ...((await told.json()) as object), aid }, { status: 201 }) : told;
+}
+
+async function surfaceSecret(env: Env, adventure: Adventure, id: string): Promise<Response> {
+  const found = (await listAids(env, adventure.id)).find((a) => a.id === id);
+  if (found?.kind !== "secret") return error(404, "Not found");
+  if (found.surfaced) return error(409, "This secret is already out");
+  const { kind, id: _, ...secret } = found;
+  const told = await record(env, adventure, "secret", { text: secret.text }, { also: [setAid(env, id, { ...secret, surfaced: true })] });
+  return told.ok ? Response.json({ ...((await told.json()) as object), aid: { id, kind, ...secret, surfaced: true } }, { status: 201 }) : told;
+}
+
+async function removeAid(env: Env, adventure: Adventure, id: string): Promise<Response> {
+  const gone = await env.DB.prepare("DELETE FROM solo_aid WHERE id = ? AND campaign_id = ?").bind(id, adventure.id).run();
+  return gone.meta.changes > 0 ? Response.json({}) : error(404, "Not found");
+}
+
+// A table from a scenario or the core book: the dice are rolled here, and the player reads the row.
+async function rollTable(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
+  const name = readText(body.name, "name", MAX_NAME_CHARS);
+  if (name instanceof Response) return name;
+  const die = String(body.die);
+  if (!Object.hasOwn(TABLE_DICE, die)) return error(400, `die must be one of ${Object.keys(TABLE_DICE).join(", ")}`);
+  const values = rollOrTyped(TABLE_DICE[die], body.typed);
+  if (values instanceof Response) return values;
+  return record(env, adventure, "table", { name, die, dice: values.map((value, i) => ({ size: TABLE_DICE[die][i], value })), total: tableTotal(die, values), typed: body.typed != null });
+}
+
 function readText(value: unknown, field: string, max: number): string | Response {
   const text = typeof value === "string" ? value.trim() : "";
   return text && text.length <= max ? text : error(400, `${field} must be 1 to ${max} characters`);
@@ -588,6 +677,11 @@ export async function handleSolo(request: Request, env: Env, pathname: string): 
     ...Object.fromEntries((["target", "take", "decline", "surface", "finish", "debrief"] as const).map((v) => [`POST jobs/id/${v}`, (body: Record<string, unknown>) => changeJob(env, adventure, id, v, body)])),
     "POST doctrines": (body) => setDoctrine(env, adventure, body),
     "POST closes": (body) => closeScene(env, adventure, body),
+    "POST aids": (body) => addAid(env, adventure, body),
+    "PATCH aids/id": (body) => changeAid(env, adventure, id, body),
+    "POST aids/id/surface": () => surfaceSecret(env, adventure, id),
+    "DELETE aids/id": () => removeAid(env, adventure, id),
+    "POST tables": (body) => rollTable(env, adventure, body),
     "POST scenes": (body) => startScene(env, adventure, body),
     "PUT notes": (body) => saveNote(env, adventure, body),
     "POST items": (body) => addItem(env, adventure, body),
