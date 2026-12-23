@@ -111,19 +111,23 @@ dialog>div{display:flex;flex-direction:column;gap:12px}#box{height:190px;overflo
 #phone{display:flex;gap:4px 24px;justify-content:center;align-items:center;position:fixed;inset:auto 0 0 0;z-index:6;background:#fff;border-top:2px solid var(--ink);padding:6px 8px 8px}#phone button{min-height:48px;padding:0 6px}#phone-ask{display:none}#phone-table{flex:0 1 400px}
 #left{display:none}.table #left{display:flex;position:fixed;inset:0 auto 0 0;z-index:7;width:400px;max-width:100%;max-height:none;box-shadow:0 0 0 100vmax rgba(17,17,17,.55)}.table #table-close{display:block}.table,.sheet{overflow:hidden}}
 @media(max-width:800px){:root{--bar:52px}#edge-up{top:8px}
-header{gap:4px 8px;padding:4px 8px 8px;position:static}header>span{flex:1 0 40%;white-space:normal;overflow-wrap:anywhere;font-size:0;letter-spacing:0}.views{flex:1 0 100%}#copy,#download{flex:1}.views button{flex:1;padding:0 7px}header button,header button.main{padding:0 9px;font-size:11px}
+header{gap:4px 8px;padding:4px 8px 8px;position:static}header>span{flex:1 0 40%;white-space:normal;overflow-wrap:anywhere;font-size:0;letter-spacing:0}.views{flex:1 0 100%}#copy,#share,#download{flex:1}.views button{flex:1;padding:0 7px}header button,header button.main{padding:0 9px;font-size:11px}
 html{scroll-padding-top:8px}#tools{order:-1;top:0;bottom:auto;padding:2px 6px}#tools button{width:34px;min-height:40px}#writer>div:first-child{padding-top:4px}
 main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:stretch;gap:8px}#right{display:contents}#story{padding:16px}.table #left{inset:auto 0 0 0;width:auto;max-height:92dvh}#left>.panel{padding-left:16px;padding-right:16px}
 .panel{padding:16px}h1{font-size:22px}#steps{gap:2px}#steps li{font-size:11px;padding:8px 0;word-spacing:100vw}.items+.add input{font-size:14px}
 #phone{flex-wrap:wrap;column-gap:8px}#phone p{flex:1 0 100%}#phone-ask,#phone-table{display:block;flex:1 1 0}#menu{display:block;margin-left:auto}header:not(.out)>:not(a):not(span):not(#menu){display:none}
 #asking{display:none}.sheet #asking{display:flex;position:fixed;inset:auto 0 0 0;z-index:7;max-height:92dvh;overflow-y:auto;box-shadow:0 0 0 100vh rgba(17,17,17,.55)}.sheet #sheet-close{display:block}}
-@media print{header,.side,#left,#tools,#steps,#next,#check-now,#closing,#lie-now,#spend-now,#phone,.gap,#notice,.written>button{display:none!important}#play{display:block}}
+/* Someone else's adventure, by a view-only link */
+#view{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;max-width:1180px;margin:0 auto;align-items:start}#view aside{display:flex;flex-direction:column;gap:14px;position:sticky;top:calc(var(--bar) + 16px);max-height:calc(100vh - var(--bar) - 32px);overflow-y:auto}
+#view #view-story{gap:14px;padding:20px 28px 28px}#view aside ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0;overflow-wrap:anywhere}#view .finished{color:#555;text-decoration:line-through}
+@media(max-width:800px){#view{display:flex;flex-direction:column;align-items:stretch;gap:8px}#view #view-story{padding:16px}#view aside{position:static;max-height:none}}
+@media print{#view{display:block}header,.side,#left,#tools,#steps,#next,#check-now,#closing,#lie-now,#spend-now,#phone,.gap,#notice,.written>button{display:none!important}#play{display:block}}
 </style>
 </head>
 <body>
 <header><a href="/">Start page</a><span>ADVENTURE // <b id="name">Terminal State solo</b></span><button type="button" id="menu" aria-expanded="false" hidden>Menu</button>
 <div class="views" id="views" role="group" aria-label="View" hidden><button type="button" data-view="journal" aria-pressed="true">Journal</button><button type="button" data-view="markdown" aria-pressed="false">Markdown</button></div>
-<button id="copy" type="button" hidden>Copy link</button><button id="download" type="button" class="main" hidden>Download .md</button></header>
+<button id="copy" type="button" hidden title="For you only: whoever has it can play and change the adventure">Copy my link</button><button id="share" type="button" hidden>Share</button><button id="download" type="button" class="main" hidden>Download .md</button></header>
 <main>
 <div id="edge-up" popover="manual" role="status"></div>
 <p id="notice" class="plain" role="status" hidden></p>
@@ -135,6 +139,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   <input id="new-name" type="text" maxlength="100" required>
   <div class="row"><button class="main">Create</button></div>
   <p class="hint" id="keep-hint"></p>
+  <div class="row"><button type="button" id="restore">Start from a backup file</button><input type="file" id="restore-pick" accept=".json,application/json" hidden></div>
 </form>
 <div id="play" hidden>
   <div class="side" id="left">
@@ -162,7 +167,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       <form class="add wrap" id="table-roll"><input type="text" id="table-name" maxlength="100" required aria-label="Name of the table" placeholder="Scavenger table"><select id="table-die" aria-label="Dice"><option value="d6">D6</option><option value="d8">D8</option><option value="d10">D10</option><option value="d12">D12</option><option value="2d6">2D6</option><option value="2d10">2D10</option><option value="d66">D66</option></select><span id="table-typed" class="row"></span><button>Roll</button></form>
     </section>
     <section class="panel fold" id="so-far" aria-label="Story so far"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Story so far</span><span class="key" id="so-far-key"></span></button></h2><ol id="scenes"></ol></section>
-    <section class="panel fold" id="settings" aria-label="Dice and saving"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Dice and saving</span><span class="key" id="settings-key"></span></button></h2><label class="tick"><input type="checkbox" id="own">I roll my own dice, and type in what they show</label><div id="keep"></div></section>
+    <section class="panel fold" id="settings" aria-label="Dice and saving"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Dice and saving</span><span class="key" id="settings-key"></span></button></h2><label class="tick"><input type="checkbox" id="own">I roll my own dice, and type in what they show</label><div id="keep"></div><button type="button" id="backup">Download a backup file</button><p class="hint">Everything in this adventure, with what you still hold back. You can start a copy from it.</p></section>
     <button type="button" id="table-close">Back to the story</button>
   </div>
   <section class="panel" id="story" aria-label="Journal">
@@ -221,6 +226,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     </section>
   </div>
 </div>
+<div id="view" hidden><article class="panel" id="view-story" aria-label="Story"></article><aside class="panel" id="view-side" aria-label="The adventure so far"></aside></div>
 <section id="preview" class="panel" aria-label="Markdown preview" hidden><pre id="markdown" tabindex="0"></pre></section>
 </main>
 <div id="phone" hidden><p id="phone-levels"></p><button type="button" class="main" id="phone-ask">Ask PROXIE</button><button type="button" id="phone-table">Crew, meters, cast</button></div>
@@ -231,6 +237,14 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   <div id="told"></div>
   <div id="choice" class="row" hidden></div>
   <button type="button" class="main" id="continue" hidden>Write what it means</button>
+</div></dialog>
+<dialog id="sharing" aria-labelledby="sharing-title"><div>
+  <h2 id="sharing-title">Share this adventure</h2>
+  <p class="plain">A view-only link shows the story, the dice, the crew, Threads and Cast, as they are when it is opened. Nobody can play or change anything with it. Lies and secrets you still hold are left out, but what you wrote yourself is shown.</p>
+  <div id="shared" class="stack" hidden><label class="label" for="view-link" style="margin:0">View-only link</label><input type="text" id="view-link" readonly><div class="row"><button type="button" class="main" id="view-copy">Copy view-only link</button><button type="button" id="view-off">Turn it off</button></div></div>
+  <button type="button" class="main" id="view-on">Make a view-only link</button>
+  <p class="plain" id="sharing-said" role="status"></p>
+  <button type="button" id="sharing-close">Close</button>
 </div></dialog>
 <script src="/journal-editor.js"></script>
 <script>
@@ -243,7 +257,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   var LEVEL = { surveillance: ["Watch", "Warning", "Alert"], survival: ["Benign", "Stressful", "Harsh"] };
   var CHECK = "Does the scene start the way I expect?";
   var SAVE_DELAY_MS = 800, RETRY_MS = 5000;
-  var access = null, state = null, busy = false, checking = false, closing = false, meterTimer = null;
+  var access = null, state = null, viewing = false, busy = false, checking = false, closing = false, meterTimer = null;
 
   function el(tag, text, attrs) {
     var e = document.createElement(tag);
@@ -748,7 +762,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     li.append(el("div", face, { "class": "die", "aria-hidden": "true" }), body);
     return li;
   }
-  function canSearchAgain(event) { return !event.data.rerollOf && !state.events.some(function (e) { return e.kind === "keywords" && e.data.rerollOf === event.id; }); }
+  function canSearchAgain(event) { return !viewing && !event.data.rerollOf && !state.events.some(function (e) { return e.kind === "keywords" && e.data.rerollOf === event.id; }); }
   // The title above names the scene being played. It is named again only below an earlier one that is open.
   function entry(event, apart) {
     var d = event.data;
@@ -1152,7 +1166,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   }
   // Coming back from a sheet, or from another tab: take in what was rolled and changed there.
   function refresh() {
-    if (!state || document.hidden || busy || $("roll").open || Object.keys(drafts).length || moved.meters || moved.edge) return;
+    if (!state || viewing || document.hidden || busy || $("roll").open || Object.keys(drafts).length || moved.meters || moved.edge) return;
     api("GET", "/api/solo").then(function (now) {
       if (busy || Object.keys(drafts).length || moved.meters || moved.edge || $("roll").open) return;
       if (JSON.stringify(now.events) !== JSON.stringify(state.events)) return load().then(show);
@@ -1168,7 +1182,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   }
   function showSheet(on) { document.body.classList.remove("table"); document.body.classList.toggle("sheet", on); if (on) fold("asking", true); if (on) (checking ? $("go") : $("question")).focus(); }
 
-  function markdown() { saveNotes(); return saveMeters().then(notesSaved).then(function () { return api("GET", "/api/solo/markdown"); }).then(function (out) { return out.markdown; }); }
+  function everythingSaved() { saveNotes(); return saveMeters().then(notesSaved); }
+  function markdown() { return everythingSaved().then(function () { return api("GET", "/api/solo/markdown"); }).then(function (out) { return out.markdown; }); }
   // Waits a few seconds for writing that is still on its way, so the file has it.
   function notesSaved() {
     var tries = 0;
@@ -1234,8 +1249,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   });
   $("menu").addEventListener("click", function () { this.setAttribute("aria-expanded", document.querySelector("header").classList.toggle("out")); });
   $("finished").addEventListener("click", function () { allThreads = !allThreads; showItems(); });
-  window.addEventListener("beforeprint", function () { if (state) { printing = true; showLog(); } });
-  window.addEventListener("afterprint", function () { if (state) { printing = false; showLog(); } });
+  window.addEventListener("beforeprint", function () { if (state && !viewing) { printing = true; showLog(); } });
+  window.addEventListener("afterprint", function () { if (state && !viewing) { printing = false; showLog(); } });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("roll").open) showSheet(false); });
   tools.querySelectorAll("[data-format]").forEach(function (b) {
     b.addEventListener("mousedown", function (e) { e.preventDefault(); }); // keeps the cursor in the writing
@@ -1314,17 +1329,75 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   });
   document.querySelectorAll("[data-view]").forEach(function (b) { b.addEventListener("click", function () { view(b.dataset.view); }); });
   $("download").addEventListener("click", function () {
-    markdown().then(function (text) {
-      var url = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
-      var a = el("a", null, { href: url, download: (state.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "adventure") + ".md" });
-      a.click();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
-    }, function (e) { notice(e.message); });
+    markdown().then(function (text) { giveFile(text, "text/markdown", ".md"); }, function (e) { notice(e.message); });
   });
-  window.addEventListener("online", function () { if (state) saveNotes(); });
-  document.addEventListener("visibilitychange", function () { if (document.hidden && state) { saveNotes(); Object.keys(trackSaves).forEach(function (id) { trackSaves[id].save(); }); if (!busy) saveMeters(); } else refresh(); });
+  function giveFile(text, type, ending) {
+    var url = URL.createObjectURL(new Blob([text], { type: type }));
+    el("a", null, { href: url, download: (state.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "adventure") + ending }).click();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  }
+  $("backup").addEventListener("click", function () {
+    everythingSaved().then(function () { return api("GET", "/api/solo/backup"); }).then(function (out) { giveFile(JSON.stringify(out), "application/json", "-backup.json"); }, function (e) { notice(e.message); });
+  });
+  // ---- Sharing ----
+  function showSharing() {
+    $("shared").hidden = !state.viewLink; $("view-on").hidden = !!state.viewLink;
+    $("view-link").value = state.viewLink || "";
+  }
+  function setSharing(on) {
+    api("PUT", "/api/solo/share", { on: on }).then(function (out) {
+      state.viewLink = out.viewLink; showSharing();
+      $("sharing-said").textContent = on ? "" : "The link no longer works. A new one will be different.";
+      (on ? $("view-copy") : $("view-on")).focus();
+    }, function (e) { $("sharing-said").textContent = e.message; });
+  }
+  $("share").addEventListener("click", function () { saveNotes(); $("sharing-said").textContent = ""; showSharing(); $("sharing").showModal(); });
+  $("sharing-close").addEventListener("click", function () { $("sharing").close(); });
+  $("view-on").addEventListener("click", function () { setSharing(true); });
+  $("view-off").addEventListener("click", function () { setSharing(false); });
+  $("view-copy").addEventListener("click", function () {
+    $("view-link").select();
+    navigator.clipboard.writeText(state.viewLink).then(function () { $("sharing-said").textContent = "Copied."; }, function () { $("sharing-said").textContent = "Copy the link from the box."; });
+  });
+  // The whole story to read, for whoever has a view-only link. The Worker has already left out what is held back.
+  function showView() {
+    var story = [el("h1", state.name)], at = {}, side = [];
+    state.notes.forEach(function (n) { if (!isBlank(n.content)) at[n.afterSeq] = noteView(n.content); });
+    if (at[0]) story.push(at[0]);
+    state.events.forEach(function (e) {
+      if (e.kind !== "push" && e.kind !== "accept") story.push(entry(e, true)); // those are told in their question's card
+      if (at[e.seq]) story.push(at[e.seq]);
+    });
+    if (story.length === 1) story.push(el("p", "Nothing has happened yet.", { "class": "plain" }));
+    $("log").replaceChildren(); // its scenes have the same ids
+    $("view-story").replaceChildren.apply($("view-story"), story);
+    function list(title, lines, none) {
+      var ul = el("ul");
+      lines.forEach(function (l) { ul.append(l.nodeType ? l : el("li", l)); });
+      side.push(el("h2", title), lines.length ? ul : el("p", none, { "class": "hint" }));
+    }
+    function items(kind) { return state.items.filter(function (i) { return i.list === kind; }); }
+    if (scenes().length > 1) list("Scenes", scenes().map(function (s, i) {
+      var li = el("li");
+      li.append(el("a", s.data.title, { href: "#scene-" + s.seq }));
+      li.firstChild.addEventListener("click", function (e) { e.preventDefault(); $("scene-" + s.seq).scrollIntoView(); }); // the address keeps the link
+      return li;
+    }));
+    list("Pressure", METERS.map(function (m) { return METER[m] + " " + state[m]; }).concat("System Edge " + state.edge));
+    list("Crew", state.crew.map(function (c) {
+      return c.name + ([c.concept, c.profession].some(Boolean) ? ", " + [c.concept, c.profession].filter(Boolean).join(" / ") : "") + ". " + [["Health", c.health], ["Resolve", c.resolve], ["Firewall", c.firewall], ["Style", c.style]].filter(function (x) { return x[1] != null; }).map(function (x) { return x[0] + " " + x[1]; }).join(", ");
+    }), "Nobody yet.");
+    if (state.job) side.push(el("h2", "Job"), offerList(state.job.offer));
+    if (state.tracks.length) list("Tracks", state.tracks.map(function (t) { return t.name + " " + t.at + " of " + t.high + (t.note ? ". " + t.note : ""); }));
+    list("Threads", items("thread").map(function (i) { return el("li", i.text, i.done ? { "class": "finished" } : {}); }), "None yet.");
+    list("Cast", items("cast").map(function (i) { return i.text + (i.attitude ? ". " + i.attitude : "") + (i.location ? ". At: " + i.location : ""); }), "Nobody yet.");
+    $("view-side").replaceChildren.apply($("view-side"), side);
+    $("view").hidden = false;
+  }
+  window.addEventListener("online", function () { if (state && !viewing) saveNotes(); });
+  document.addEventListener("visibilitychange", function () { if (viewing) return; if (document.hidden && state) { saveNotes(); Object.keys(trackSaves).forEach(function (id) { trackSaves[id].save(); }); if (!busy) saveMeters(); } else refresh(); });
   $("copy").addEventListener("click", function () {
-    navigator.clipboard.writeText(location.href).then(function () { $("copy").textContent = "Copied"; setTimeout(function () { $("copy").textContent = "Copy link"; }, 2000); }, function () { notice("Copy the address from your browser's address bar."); });
+    navigator.clipboard.writeText(location.href).then(function () { $("copy").textContent = "Copied"; setTimeout(function () { $("copy").textContent = "Copy my link"; }, 2000); }, function () { notice("Copy the address from your browser's address bar."); });
   });
   $("retry").addEventListener("click", function () { start(); });
 
@@ -1333,17 +1406,17 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     $("sector").replaceChildren.apply($("sector"), [el("option", "Pick a sector", { value: "" })].concat(state.sectors.map(function (s) {
       return el("option", s.number + " " + s.name + " (" + s.surveillance + " / " + s.survival + ")", { value: s.number });
     })));
-    $("views").hidden = $("download").hidden = $("menu").hidden = false;
+    $("views").hidden = $("download").hidden = $("share").hidden = $("menu").hidden = false;
     view("journal"); show(); showTyped(); saveNotes();
     if (state.events.length && writer.getBoundingClientRect().bottom > innerHeight) writer.scrollIntoView({ block: "center" });
   }
   function start() {
-    var part = /^#(adventure|id)=(.+)$/.exec(location.hash);
-    ["sign-in", "create", "play", "copy", "views", "download", "menu", "phone", "preview"].forEach(function (id) { $(id).hidden = true; });
+    var part = /^#(adventure|id|view)=(.+)$/.exec(location.hash);
+    ["sign-in", "create", "play", "view", "copy", "share", "views", "download", "menu", "phone", "preview"].forEach(function (id) { $(id).hidden = true; });
     notice("");
     if (!part) {
       accountCall("GET", "session").then(function (s) {
-        if (/^#(adventure|id)=/.test(location.hash)) return; // an adventure was opened meanwhile
+        if (/^#(adventure|id|view)=/.test(location.hash)) return; // an adventure was opened meanwhile
         if (s.solo) {
           $("create").hidden = false;
           $("keep-hint").textContent = "It is saved to " + s.email + ", so you can open it from the start page.";
@@ -1358,6 +1431,16 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
           notice("New solo adventures need sign-in by email, which is not set up on this site. An adventure link you already have still works.");
         }
       }, function (e) { notice(e.message); });
+      return;
+    }
+    viewing = part[1] === "view";
+    if (viewing) {
+      notice("Loading");
+      api("GET", "/api/solo/view", undefined, { "x-link-token": part[2] }).then(function (data) {
+        state = data; document.title = $("name").textContent = data.name;
+        notice("View only: this is someone's solo adventure, as it stands now.");
+        showView();
+      }, function (e) { notice(e.status === 401 ? "This view-only link does not work. It may have been turned off, or not copied whole." : e.message, !e.status || e.status >= 500); });
       return;
     }
     var signedIn = part[1] === "id"; // opened from the start page, with the cookie instead of a secret link
@@ -1378,6 +1461,12 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     api("POST", "/api/solo", { name: $("new-name").value }, {}).then(function (made) {
       location.hash = new URL(made.link).hash;
     }, function (err) { notice(err.message); });
+  });
+  $("restore").addEventListener("click", function () { $("restore-pick").click(); });
+  $("restore-pick").addEventListener("change", function () {
+    var f = this.files[0];
+    this.value = "";
+    if (f) f.text().then(JSON.parse).then(function (file) { return api("POST", "/api/solo/restore", file, {}); }, function () { throw new Error("That file could not be read as a backup."); }).then(function (made) { location.hash = new URL(made.link).hash; }).catch(function (e) { notice(e.message); });
   });
   window.addEventListener("hashchange", start);
   start();

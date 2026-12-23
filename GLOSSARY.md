@@ -215,6 +215,12 @@ One play session. Resets Credit checks and grants some Style.
 A solo game run with PROXIE: a campaign row with both Game Meters and its own log, opened by one secret link. It has a Crew, but no GM and no Join link.
 _Avoid_: Solo campaign
 
+**View-only link**:
+A second link to an Adventure, made and turned off by its player, that shows its Journal, Crew, Threads and Cast to anyone who has it and lets them change nothing. A lie or secret the player still holds is left out.
+
+**Backup**:
+A file holding a whole Adventure, held secrets included, from which its player can start a separate copy.
+
 **Query**:
 A yes or no question put to PROXIE at a stated confidence, worded so that YES is the good answer for the player. A NO that can be pushed is open until it is accepted or pushed; every other answer stands at once.
 

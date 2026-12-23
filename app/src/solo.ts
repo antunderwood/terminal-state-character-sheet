@@ -2,11 +2,13 @@
 // in SOLO_EMAILS can create an adventure, because the rulebook's tables are sent to whoever plays one. Its
 // secret link opens it, or signing in with that address.
 import { ACCOUNT_SCRIPT } from "./account-script";
+import { insertCharacter } from "./characters";
 import { addToCrew, crewMember, crewName, gained, listCrew, setRemoved, setStyle, type CrewMember } from "./crew";
 import { isJournalDoc, rollStory, storyMarkdown, type DocNode, type Item } from "./journal";
 import page from "./solo-page.html";
 import { TABLE_DICE, mergeNotes, readRange, tableTotal, type Aid, type Secret, type Track } from "./scenario";
 import { SECTORS } from "./sectors";
+import { MAX_BACKUP_CHARS, backupOf, readBackup, viewerStory } from "./share";
 import { DEBRIEF, PAY_QUESTION, TRIGGERS, payHint } from "./triggers";
 import { ARMED_AT, CONFIDENCES, JOB_DICE, MAX_METER, MAX_SENTIENCE, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, jobTarget, pushDie, readJob, readPush, readQuery, relevantMeter, rollDie, searchKeywords, stepDown, stepUp, systemSpend, type Confidence, type JobOffer, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
 import { DOCTRINES, EDGE_SPENDS, JOB_LIES, PROFILES, type DoctrineTable, type SpendContext } from "./proxie-tables";
@@ -26,8 +28,9 @@ const MAX_AIDS = 50;
 const MAX_EDGE = 99;
 const LOG_LIMIT = 2000; // the page shows this many events; Markdown has them all
 
-type Adventure = Meters & { id: string; name: string; openEventId: string | null; seq: number; edge: number; spendDue: number };
-type EventKind = "query" | "push" | "accept" | "meters" | "keywords" | "scene" | "edge" | "spend" | "style" | "roll" | "job" | "decline" | "take" | "surface" | "finish" | "doctrine" | "close" | "debrief" | "secret" | "track" | "table";
+type Adventure = Meters & { id: string; name: string; openEventId: string | null; seq: number; edge: number; spendDue: number; viewToken: string | null };
+const EVENT_KINDS = ["query", "push", "accept", "meters", "keywords", "scene", "edge", "spend", "style", "roll", "job", "decline", "take", "surface", "finish", "doctrine", "close", "debrief", "secret", "track", "table"] as const;
+type EventKind = (typeof EVENT_KINDS)[number];
 type Who = { id: string; name: string };
 type Query = QueryRoll & { question: string; confidence: Confidence; judged: Confidence; meter: Meter; typed: boolean; open: boolean; twist: TwistRoll | null; check?: true; by?: Who; styled?: true; edge?: number; twistSpends?: true };
 
@@ -73,8 +76,62 @@ async function createAdventure(request: Request, env: Env): Promise<Response> {
   return Response.json({ name, link: `${new URL(request.url).origin}/solo#adventure=${token}` }, { status: 201 });
 }
 
+// A new adventure from a backup file: the same rule for who may, and a separate copy with ids of its own (ADR 0008).
+async function restoreAdventure(request: Request, env: Env): Promise<Response> {
+  const email = await sessionEmail(request, env);
+  if (!email) return error(401, "Sign in first");
+  if (!maySolo(env, email)) return error(403, "This email address is not on the list for solo play");
+  const body = await readBody(request, MAX_BACKUP_CHARS);
+  if (body instanceof Response) return body;
+  const b = readBackup(body, EVENT_KINDS);
+  if (!b) return error(400, "This file is not a backup of a solo adventure");
+  const id = crypto.randomUUID();
+  const token = newToken();
+  const now = Date.now();
+  // One statement for each table, however long the story: D1 limits how many a request may run.
+  const rows = (sql: string, list: object[]) => env.DB.prepare(`${sql} FROM json_each(?2)`).bind(id, JSON.stringify(list));
+  const col = (name: string) => `json_extract(value, '$.${name}')`;
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO campaign (id, name, created_at) VALUES (?, ?, ?)").bind(id, b.name, now),
+    env.DB.prepare("INSERT INTO solo_adventure (campaign_id, token_hash, created_at, surveillance, survival, open_event_id, seq, edge, spend_due) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, await hashToken(token), now, b.surveillance, b.survival, b.openEventId, b.events.length, b.edge, Number(b.spendDue)),
+    saveStatement(env, id, email),
+    ...(await Promise.all(b.crew.map(async (sheet, i) => insertCharacter(env, b.crewIds[i], id, await hashToken(newToken()), sheet)))),
+    rows(`INSERT INTO solo_event (id, campaign_id, seq, kind, data, created_at) SELECT ${col("id")}, ?1, ${col("seq")}, ${col("kind")}, ${col("data")}, ${col("createdAt")}`, b.events),
+    rows(`INSERT INTO solo_note (campaign_id, after_seq, content, rev, updated_at) SELECT ?1, ${col("afterSeq")}, ${col("content")}, 1, ${now}`, b.notes),
+    rows(`INSERT INTO solo_item (id, campaign_id, list, text, attitude, location, done, created_at) SELECT ${col("id")}, ?1, ${col("list")}, ${col("text")}, ${col("attitude")}, ${col("location")}, ${col("done")}, ${now}`, b.items.map((i) => ({ ...i, id: crypto.randomUUID() }))),
+    rows(`INSERT INTO solo_aid (id, campaign_id, kind, data, created_at) SELECT ${col("id")}, ?1, ${col("kind")}, ${col("data")}, ${now}`, b.aids.map(({ kind, id: _, ...data }) => ({ id: crypto.randomUUID(), kind, data }))),
+  ]);
+  return Response.json({ name: b.name, link: `${new URL(request.url).origin}/solo#adventure=${token}` }, { status: 201 });
+}
+
+async function backup(env: Env, adventure: Adventure): Promise<Response> {
+  const { results } = await env.DB.prepare("SELECT id, sheet FROM character WHERE campaign_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid").bind(adventure.id).all<{ id: string; sheet: string }>();
+  const { name, surveillance, survival, edge, openEventId } = adventure;
+  const story = { name, surveillance, survival, edge, openEventId, spendDue: adventure.spendDue === 1, aids: await listAids(env, adventure.id), ...(await readStory(env, adventure, -1)) };
+  return Response.json(backupOf(story, results.map((c) => ({ id: c.id, sheet: JSON.parse(c.sheet) }))));
+}
+
+// ---- The view-only link (ADR 0008) ----
+const viewLink = (request: Request, token: string | null) => (token ? `${new URL(request.url).origin}/solo#view=${token}` : null);
+
+async function setShared(request: Request, env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
+  if (typeof body.on !== "boolean") return error(400, "on (true or false) is required");
+  // Asked for twice, it stays the same link. Turned off, it is gone for good.
+  const row = await env.DB.prepare("UPDATE solo_adventure SET view_token = IIF(?1, COALESCE(view_token, ?2), NULL) WHERE campaign_id = ?3 RETURNING view_token AS token")
+    .bind(Number(body.on), newToken(), adventure.id)
+    .first<{ token: string | null }>();
+  return Response.json({ viewLink: viewLink(request, row!.token) });
+}
+
+async function viewAdventure(request: Request, env: Env): Promise<Response> {
+  const adventure = await env.DB.prepare(ADVENTURE + "view_token = ?").bind(request.headers.get("x-link-token") ?? "").first<Adventure>();
+  if (!adventure) return error(401, "Unknown link token");
+  return Response.json(viewerStory({ ...adventure, crew: await listCrew(env, adventure.id), job: await currentJob(env, adventure.id), aids: await listAids(env, adventure.id), ...(await readStory(env, adventure, -1)) }));
+}
+
 const ADVENTURE =
-  "SELECT campaign.id AS id, campaign.name AS name, surveillance, survival, open_event_id AS openEventId, seq, edge, spend_due AS spendDue " +
+  "SELECT campaign.id AS id, campaign.name AS name, surveillance, survival, open_event_id AS openEventId, seq, edge, spend_due AS spendDue, view_token AS viewToken " +
   "FROM solo_adventure JOIN campaign ON campaign.id = solo_adventure.campaign_id WHERE ";
 
 async function identify(request: Request, env: Env): Promise<Adventure | Response> {
@@ -118,7 +175,7 @@ export async function tellRoll(env: Env, caller: { campaignId: string; character
   return response;
 }
 
-async function readStory(env: Env, adventure: Adventure, limit: number) {
+async function readStory(env: Env, adventure: { id: string }, limit: number) {
   const [events, notes, items] = await env.DB.batch<any>([
     env.DB.prepare("SELECT id, seq, kind, data, created_at AS createdAt FROM solo_event WHERE campaign_id = ? ORDER BY seq DESC LIMIT ?").bind(adventure.id, limit),
     env.DB.prepare("SELECT after_seq AS afterSeq, content, rev FROM solo_note WHERE campaign_id = ? ORDER BY after_seq").bind(adventure.id),
@@ -131,9 +188,9 @@ async function readStory(env: Env, adventure: Adventure, limit: number) {
   };
 }
 
-async function loadAdventure(env: Env, adventure: Adventure): Promise<Response> {
+async function loadAdventure(request: Request, env: Env, { viewToken, ...adventure }: Adventure): Promise<Response> {
   const crew = await listCrew(env, adventure.id);
-  return Response.json({ ...adventure, spendDue: adventure.spendDue === 1, sectors: SECTORS, triggers: TRIGGERS, debrief: DEBRIEF, crew, job: await currentJob(env, adventure.id), aids: await listAids(env, adventure.id), ...(await readStory(env, adventure, LOG_LIMIT)) });
+  return Response.json({ ...adventure, spendDue: adventure.spendDue === 1, sectors: SECTORS, triggers: TRIGGERS, debrief: DEBRIEF, crew, job: await currentJob(env, adventure.id), aids: await listAids(env, adventure.id), viewLink: viewLink(request, viewToken), ...(await readStory(env, adventure, LOG_LIMIT)) });
 }
 
 async function markdown(env: Env, adventure: Adventure): Promise<Response> {
@@ -655,9 +712,12 @@ async function removeItem(env: Env, adventure: Adventure, id: string): Promise<R
 export async function handleSolo(request: Request, env: Env, pathname: string): Promise<Response> {
   const { method } = request;
   if (pathname === "/api/solo" && method === "POST") return createAdventure(request, env);
+  if (pathname === "/api/solo/restore" && method === "POST") return restoreAdventure(request, env);
+  if (pathname === "/api/solo/view" && method === "GET") return viewAdventure(request, env);
   const adventure = await identify(request, env);
   if (adventure instanceof Response) return adventure;
-  if (pathname === "/api/solo" && method === "GET") return loadAdventure(env, adventure);
+  if (pathname === "/api/solo" && method === "GET") return loadAdventure(request, env, adventure);
+  if (pathname === "/api/solo/backup" && method === "GET") return backup(env, adventure);
   if (pathname === "/api/solo/markdown" && method === "GET") return markdown(env, adventure);
   if (pathname === "/api/solo/crew" && method === "POST") return addToCrew(request, env, adventure.id); // a sheet is larger than other bodies
   const [, part, id = "", verb = ""] = /^\/api\/solo\/([a-z]+)(?:\/([A-Za-z0-9-]+))?(?:\/([a-z]+))?$/.exec(pathname) ?? [];
@@ -665,6 +725,7 @@ export async function handleSolo(request: Request, env: Env, pathname: string): 
     "POST queries": (body) => ask(env, adventure, body),
     "POST queries/id/push": (body) => pushQuery(env, adventure, id, body),
     "POST queries/id/accept": () => accept(env, adventure, id),
+    "PUT share": (body) => setShared(request, env, adventure, body),
     "PUT meters": (body) => setMeters(env, adventure, body),
     "PUT edge": (body) => setEdge(env, adventure, body),
     "POST spends": (body) => spend(env, adventure, body),
