@@ -6,6 +6,7 @@ import { addToCrew, crewMember, crewName, gained, listCrew, setRemoved, setStyle
 import { isJournalDoc, rollStory, storyMarkdown, type DocNode, type Item } from "./journal";
 import page from "./solo-page.html";
 import { SECTORS } from "./sectors";
+import { DEBRIEF, PAY_QUESTION, TRIGGERS, payHint } from "./triggers";
 import { ARMED_AT, CONFIDENCES, JOB_DICE, MAX_METER, MAX_SENTIENCE, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, jobTarget, pushDie, readJob, readPush, readQuery, relevantMeter, rollDie, searchKeywords, stepDown, stepUp, systemSpend, type Confidence, type JobOffer, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
 import { DOCTRINES, EDGE_SPENDS, JOB_LIES, PROFILES, type DoctrineTable, type SpendContext } from "./proxie-tables";
 import type { DieSize, RollRequest, RollResult } from "./roll";
@@ -23,7 +24,7 @@ const MAX_EDGE = 99;
 const LOG_LIMIT = 2000; // the page shows this many events; Markdown has them all
 
 type Adventure = Meters & { id: string; name: string; openEventId: string | null; seq: number; edge: number; spendDue: number };
-type EventKind = "query" | "push" | "accept" | "meters" | "keywords" | "scene" | "edge" | "spend" | "style" | "roll" | "job" | "decline" | "take" | "surface" | "finish" | "doctrine";
+type EventKind = "query" | "push" | "accept" | "meters" | "keywords" | "scene" | "edge" | "spend" | "style" | "roll" | "job" | "decline" | "take" | "surface" | "finish" | "doctrine" | "close" | "debrief";
 type Who = { id: string; name: string };
 type Query = QueryRoll & { question: string; confidence: Confidence; judged: Confidence; meter: Meter; typed: boolean; open: boolean; twist: TwistRoll | null; check?: true; by?: Who; styled?: true; edge?: number; twistSpends?: true };
 
@@ -129,7 +130,7 @@ async function readStory(env: Env, adventure: Adventure, limit: number) {
 
 async function loadAdventure(env: Env, adventure: Adventure): Promise<Response> {
   const crew = await listCrew(env, adventure.id);
-  return Response.json({ ...adventure, spendDue: adventure.spendDue === 1, sectors: SECTORS, crew, job: await currentJob(env, adventure.id), ...(await readStory(env, adventure, LOG_LIMIT)) });
+  return Response.json({ ...adventure, spendDue: adventure.spendDue === 1, sectors: SECTORS, triggers: TRIGGERS, debrief: DEBRIEF, crew, job: await currentJob(env, adventure.id), ...(await readStory(env, adventure, LOG_LIMIT)) });
 }
 
 async function markdown(env: Env, adventure: Adventure): Promise<Response> {
@@ -344,16 +345,21 @@ async function searchAgain(env: Env, adventure: Adventure, id: string): Promise<
 
 // ---- Jobs (pp.14 to 16) ----
 // One at a time: an offer stands until it is taken or turned down, and a job taken lasts until it is finished.
-type Job = { id: string; offer: JobOffer; taken: null | { seq: number; lie: { roll: number; text: string }; surfaced: boolean } };
+// finished: a job done and not yet debriefed; the next offer closes that chance.
+type Job = { id: string; offer: JobOffer; taken: null | { seq: number; lie: { roll: number; text: string }; surfaced: boolean }; finished?: { pay: string } };
 
 async function currentJob(env: Env, campaignId: string): Promise<Job | null> {
-  const { results } = await env.DB.prepare("SELECT id, seq, kind, data FROM solo_event WHERE campaign_id = ? AND kind IN ('job', 'decline', 'take', 'surface', 'finish') ORDER BY seq DESC LIMIT 3")
+  const { results } = await env.DB.prepare("SELECT id, seq, kind, data FROM solo_event WHERE campaign_id = ? AND kind IN ('job', 'decline', 'take', 'surface', 'finish', 'debrief') ORDER BY seq DESC LIMIT 5")
     .bind(campaignId)
     .all<{ id: string; seq: number; kind: EventKind; data: string }>();
-  if (!results.length || results[0].kind === "decline" || results[0].kind === "finish") return null;
-  const offer = results.find((e) => e.kind === "job")!;
-  const take = results.find((e) => e.kind === "take" && e.seq > offer.seq);
-  return { id: offer.id, offer: JSON.parse(offer.data), taken: take ? { seq: take.seq, lie: JSON.parse(take.data).lie, surfaced: results[0].kind === "surface" } : null };
+  if (!results.length || results[0].kind === "decline" || results[0].kind === "debrief") return null;
+  const row = results.find((e) => e.kind === "job")!;
+  const since = (kind: EventKind) => results.find((e) => e.kind === kind && e.seq > row.seq);
+  const offer = JSON.parse(row.data) as JobOffer;
+  const take = since("take");
+  if (!take) return { id: row.id, offer, taken: null };
+  const { lie } = JSON.parse(take.data) as { lie: { roll: number; text: string } };
+  return { id: row.id, offer, taken: { seq: take.seq, lie, surfaced: !!since("surface") }, ...(since("finish") && { finished: { pay: payHint(offer.payout.roll, lie.roll) } }) };
 }
 
 // Answers with the job as it now stands, and the lists if the job wrote in them.
@@ -367,7 +373,7 @@ async function offerJob(env: Env, adventure: Adventure, body: Record<string, unk
   const stop = blocked(adventure);
   if (stop) return stop;
   const job = await currentJob(env, adventure.id);
-  if (job) return error(409, job.taken ? "Finish the job you have first" : "Take the offer or turn it down first");
+  if (job && !job.finished) return error(409, job.taken ? "Finish the job you have first" : "Take the offer or turn it down first");
   const values = rollOrTyped(JOB_DICE, body.typed);
   if (values instanceof Response) return values;
   return jobEvent(env, adventure, "job", { ...readJob(values), typed: body.typed != null });
@@ -401,9 +407,11 @@ async function takeJob(env: Env, adventure: Adventure, job: Job, body: Record<st
   return jobEvent(env, adventure, "take", { jobId: job.id, lie: { roll: values[0], text: JOB_LIES[values[0] - 1] }, typed: body.typed != null, ...(meters && { meters }) }, { ...(meters && { meters }), also });
 }
 
-async function changeJob(env: Env, adventure: Adventure, id: string, verb: "target" | "take" | "decline" | "surface" | "finish", body: Record<string, unknown>): Promise<Response> {
+async function changeJob(env: Env, adventure: Adventure, id: string, verb: "target" | "take" | "decline" | "surface" | "finish" | "debrief", body: Record<string, unknown>): Promise<Response> {
   const job = await currentJob(env, adventure.id);
   if (job?.id !== id) return error(404, "Not found");
+  if (verb === "debrief") return job.finished ? debrief(env, adventure, job, body) : error(409, "Finish the job first");
+  if (job.finished) return error(409, "This job is finished");
   const onOffer = verb === "target" || verb === "take" || verb === "decline";
   if (onOffer === !!job.taken) return error(409, job.taken ? "You have taken this job" : "Take the job first");
   if (verb === "target") return rerollTarget(env, adventure, job, body);
@@ -412,6 +420,59 @@ async function changeJob(env: Env, adventure: Adventure, id: string, verb: "targ
   const data = { jobId: id, ask: job.offer.ask.name, place: job.offer.location.name };
   // Clients remember, so an offer turned down is a thread too (p.14).
   return jobEvent(env, adventure, verb, data, verb === "decline" ? { also: [insertItem(env, adventure, crypto.randomUUID(), "thread", `Turned down: ${data.ask}, ${data.place}. The client remembers.`)] } : {});
+}
+
+// Once per job: the core book's questions, answered by the player, for each character (p.19). The result goes on the sheet by hand.
+async function debrief(env: Env, adventure: Adventure, job: Job, body: Record<string, unknown>): Promise<Response> {
+  const crew = await listCrew(env, adventure.id);
+  const answers = Array.isArray(body.members) ? (body.members as { id?: unknown; ap?: unknown; rep?: unknown }[]) : [];
+  if (!answers.length || answers.length > Math.max(crew.length, 1)) return error(400, "members must hold an answer for each character");
+  const yes = (value: unknown, questions: number) => (Array.isArray(value) && new Set(value).size === value.length && value.every((v) => Number.isInteger(v) && v >= 0 && v < questions) ? (value as number[]) : null);
+  const members = [];
+  for (const answer of answers) {
+    const member = crew.find((c) => c.id === answer?.id);
+    const ap = yes(answer?.ap, DEBRIEF.ap.length);
+    const rep = yes(answer?.rep, DEBRIEF.rep.length);
+    if (!ap || !rep || (crew.length && !member)) return error(400, "ap and rep must list the questions answered yes, for characters in the crew");
+    members.push({ name: member ? crewName(member) : "You", ap: ap.length, rep: rep.reduce((sum, i) => sum + DEBRIEF.rep[i].change, 0) });
+  }
+  // Deferred pay still earns nothing, and stays a thread (p.19).
+  const owed = job.offer.payout.roll === 9 && job.taken!.lie.roll !== 4 && !answers.some((a) => (a.rep as number[]).includes(PAY_QUESTION));
+  return jobEvent(env, adventure, "debrief", { jobId: job.id, members }, owed ? { also: [insertItem(env, adventure, crypto.randomUUID(), "thread", `Deferred pay for ${job.offer.ask.name}, ${job.offer.location.name}. When it arrives: Rep +1.`)] } : {});
+}
+
+type LastScene = { seq: number; downtime: boolean; closed: boolean };
+async function lastScene(env: Env, campaignId: string): Promise<LastScene | null> {
+  const { results } = await env.DB.prepare("SELECT seq, kind, data FROM solo_event WHERE campaign_id = ? AND kind IN ('scene', 'close') ORDER BY seq DESC LIMIT 2").bind(campaignId).all<{ seq: number; kind: EventKind; data: string }>();
+  const scene = results.find((e) => e.kind === "scene");
+  return scene ? { seq: scene.seq, downtime: JSON.parse(scene.data).downtime === true, closed: results[0].kind === "close" } : null;
+}
+
+// The Close step (p.18): the meter triggers the scene earned. A downtime scene also takes one entry that lowers a meter, and
+// after a finished job it empties the system's Edge.
+async function closeScene(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
+  const stop = blocked(adventure);
+  if (stop) return stop;
+  const scene = await lastScene(env, adventure.id);
+  if (!scene || scene.closed) return error(409, scene ? "This scene is closed" : "There is no scene to close");
+  const to = { surveillance: adventure.surveillance, survival: adventure.survival };
+  const picked: { meter: Meter; text: string; change: number }[] = [];
+  const list = body.triggers === undefined ? [] : body.triggers;
+  if (!Array.isArray(list) || list.length > 48) return error(400, "triggers must be a list");
+  for (const item of list as { meter?: unknown; row?: unknown; change?: unknown }[]) {
+    const meter = item?.meter as Meter;
+    const trigger = METERS.includes(meter) && Number.isInteger(item.row) ? TRIGGERS[meter][item.row as number] : undefined;
+    if (!trigger || !trigger.changes.includes(item.change as number) || picked.some((p) => p.meter === meter && p.text === trigger.text)) return error(400, "Each trigger must be on its table once, with a change the table allows");
+    picked.push({ meter, text: trigger.text, change: item.change as number });
+  }
+  const lowers = picked.filter((p) => p.change < 0).length;
+  if (lowers > (scene.downtime ? 1 : 0)) return error(400, scene.downtime ? "One recovery per downtime scene" : "Only a downtime scene brings the meters down");
+  for (const p of picked) to[p.meter] += p.change;
+  for (const m of METERS) to[m] = Math.min(MAX_METER, Math.max(0, to[m]));
+  const job = scene.downtime && (await env.DB.prepare("SELECT kind FROM solo_event WHERE campaign_id = ? AND kind IN ('take', 'finish') AND seq < ? ORDER BY seq DESC LIMIT 1").bind(adventure.id, scene.seq).first<{ kind: EventKind }>());
+  const empties = !!job && job.kind === "finish" && adventure.edge > 0;
+  const data = { triggers: picked, from: { surveillance: adventure.surveillance, survival: adventure.survival }, to, ...(empties && { emptied: adventure.edge }) };
+  return record(env, adventure, "close", data, { meters: to, ...(empties && { edge: 0 }) });
 }
 
 // How an enemy fights (p.21): rolled on the table for where the scene is, or one of the printed profiles.
@@ -436,7 +497,11 @@ async function startScene(env: Env, adventure: Adventure, body: Record<string, u
   const stop = blocked(adventure);
   if (stop) return stop;
   const title = readText(body.title, "title", MAX_NAME_CHARS);
-  return title instanceof Response ? title : record(env, adventure, "scene", { title });
+  if (title instanceof Response) return title;
+  if (body.downtime !== true) return record(env, adventure, "scene", { title });
+  const job = await currentJob(env, adventure.id);
+  if (job?.taken && !job.finished) return error(409, "Downtime comes between jobs. Finish the job first");
+  return record(env, adventure, "scene", { title, downtime: true });
 }
 
 // rev is the version the writer started from, 0 for a new note. If another tab saved first, nothing is overwritten.
@@ -520,8 +585,9 @@ export async function handleSolo(request: Request, env: Env, pathname: string): 
     "POST keywords": (body) => search(env, adventure, body),
     "POST keywords/id/again": () => searchAgain(env, adventure, id),
     "POST jobs": (body) => offerJob(env, adventure, body),
-    ...Object.fromEntries((["target", "take", "decline", "surface", "finish"] as const).map((v) => [`POST jobs/id/${v}`, (body: Record<string, unknown>) => changeJob(env, adventure, id, v, body)])),
+    ...Object.fromEntries((["target", "take", "decline", "surface", "finish", "debrief"] as const).map((v) => [`POST jobs/id/${v}`, (body: Record<string, unknown>) => changeJob(env, adventure, id, v, body)])),
     "POST doctrines": (body) => setDoctrine(env, adventure, body),
+    "POST closes": (body) => closeScene(env, adventure, body),
     "POST scenes": (body) => startScene(env, adventure, body),
     "PUT notes": (body) => saveNote(env, adventure, body),
     "POST items": (body) => addItem(env, adventure, body),

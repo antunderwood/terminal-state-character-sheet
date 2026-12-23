@@ -234,6 +234,15 @@ What an Adventure's crew is hired to do: client, ask, target, location and payou
 **Lie**:
 What a Job's briefing hides. Rolled when the Job is taken, known to the player at once, and held out of the story until it surfaces.
 
+**Close**:
+The end of a scene: what happened in it moves the Game Meters, and the Threads and Cast are brought up to date.
+
+**Downtime scene**:
+A scene of rest between Jobs. Closing it may lower one meter by one entry, and empties the System Edge.
+
+**Debrief**:
+The questions asked after a finished Job. Each yes is AP or a change of Rep, which the player marks on the sheet.
+
 **Doctrine**:
 How an enemy runs itself: what it prefers, what breaks it, and what it never does.
 

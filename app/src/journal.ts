@@ -117,9 +117,11 @@ const sentence = (name: string) => (name === "even" ? "Even odds" : (name[0].toU
 const twistText = (twist: any) => `**Twist, ${plainMarkdown(twist.name)}.** ${plainMarkdown(twist.text)}`;
 const quote = (lines: (string | false | null | undefined)[]) => lines.filter(Boolean).join("\n\n").split("\n").map((l) => (l ? "> " + l : ">")).join("\n");
 
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
 function eventMarkdown(event: StoryEvent, events: StoryEvent[]): string {
   const d = event.data;
-  if (event.kind === "scene") return `## Scene ${events.filter((e) => e.kind === "scene" && e.seq <= event.seq).length}: ${plainMarkdown(d.title)}`;
+  if (event.kind === "scene") return `## Scene ${events.filter((e) => e.kind === "scene" && e.seq <= event.seq).length}: ${plainMarkdown(d.title)}${d.downtime ? " (downtime)" : ""}`;
   if (event.kind === "meters") {
     const moves = ["surveillance", "survival"].filter((m) => d.from[m] !== d.to[m]).map((m) => `${METER[m]} ${d.from[m]} to ${d.to[m]}`);
     return quote([d.sector ? `**Sector ${d.sector.number}, ${plainMarkdown(d.sector.name)}.** Surveillance ${d.to.surveillance}, Survival ${d.to.survival}.` : moves.length ? moves.join(", ") + "." : null]);
@@ -133,6 +135,11 @@ function eventMarkdown(event: StoryEvent, events: StoryEvent[]): string {
     return quote(["**A job offer.**", lines.map(([name, text]) => `- ${name}: ${plainMarkdown(text)}`).join("\n")]);
   }
   if (event.kind === "doctrine") return quote([`**${plainMarkdown(d.name)}.**`, [["Prefers", d.prefers], ["Breaks", d.breaks], ["Never", d.never]].map(([name, text]) => `- ${name}: ${plainMarkdown(text)}`).join("\n")]);
+  if (event.kind === "close") {
+    const moves = ["surveillance", "survival"].filter((m) => d.from[m] !== d.to[m]).map((m) => `${METER[m]} ${d.from[m]} to ${d.to[m]}`).concat(d.emptied ? [`System Edge ${d.emptied} to 0`] : []);
+    return quote([`**The scene closes.** ${moves.length ? moves.join(", ") + "." : "The meters stay as they are."}`, d.triggers.map((t: any) => `- ${plainMarkdown(t.text)}: ${METER[t.meter]} ${signed(t.change)}`).join("\n")]);
+  }
+  if (event.kind === "debrief") return quote([`**Debrief.** ${d.members.map((m: any) => `${plainMarkdown(m.name)}: AP ${signed(m.ap)}, Rep ${signed(m.rep)}`).join(". ")}.`]);
   if (event.kind === "take") return quote([`**The job is taken.**${d.meters ? ` Surveillance ${d.meters.surveillance}, Survival ${d.meters.survival}.` : ""}`]); // never the Lie: it is told when it surfaces
   if (event.kind === "surface") return quote([`**The lie surfaces.** ${plainMarkdown(d.lie.text)}`]);
   if (event.kind === "decline" || event.kind === "finish") return quote([`Job ${event.kind === "finish" ? "finished" : "turned down"}: ${d.ask}, ${plainMarkdown(d.place)}.`]);
