@@ -85,6 +85,8 @@ label.tick{display:flex;gap:10px;align-items:center;min-height:32px;font-size:12
 .items{list-style:none;margin:0;padding:0}.items li{display:flex;align-items:center;gap:8px;border-bottom:1px solid #ccc}.items textarea{background:transparent;border:0;font-size:14px;padding:11px 0;min-width:0;min-height:0;resize:none;field-sizing:content}.items textarea:focus{background:var(--grey)}
 .items .done textarea{text-decoration:line-through;color:#555}.items button{border:0;min-width:36px;padding:0;font-size:16px}
 .items .who{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:baseline;padding:4px 0}.who textarea{padding:5px 0}.who textarea:first-child{grid-column:1/-1;font-weight:700}.who span{font-size:12px;color:#555}
+.offer{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font:400 14px/1.45 var(--mono);letter-spacing:0}.offer dt{font:600 12px/1.7 Orbitron,sans-serif}.offer dd{margin:0;overflow-wrap:anywhere}.offer dd b{font-weight:700}.job summary{cursor:pointer;min-height:32px;font-size:12px;font-weight:600}.job details p{margin:0;font:400 14px/1.45 var(--mono);letter-spacing:0}
+#job>.stack{gap:12px}#lie-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}#lie-now p{flex:1 1 260px}
 .add{display:flex;gap:6px}.add button{flex:none}.add.cast{display:grid;grid-template-columns:minmax(0,1fr) auto}.add.cast input:not(:last-of-type){grid-column:1/-1}
 #sheet-close,#phone{display:none}
 /* The roll, over the page */
@@ -96,11 +98,11 @@ dialog>div{display:flex;flex-direction:column;gap:12px}#box{height:190px;overflo
 @media(max-width:800px){:root{--bar:52px}#edge-up{top:8px}
 header{gap:4px 8px;padding:4px 8px 8px;position:static}header>span{flex:1 0 60%;white-space:normal;overflow-wrap:anywhere;font-size:0;letter-spacing:0}.views{flex:1 0 100%}#copy,#download{flex:1}.views button{flex:1;padding:0 7px}header button,header button.main{padding:0 9px;font-size:11px}
 html{scroll-padding-top:8px}#tools{order:-1;top:0;bottom:auto;padding:2px 6px}#tools button{width:34px;min-height:40px}#writer>div:first-child{padding-top:4px}
-main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:stretch;gap:8px}.side{position:static;max-height:none;overflow:visible;gap:8px}#left{display:contents}#pressure{order:0}#story{order:1;padding:16px}#crew{order:2}#right{order:3}#left>:not(#pressure):not(#crew){order:4}
+main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:stretch;gap:8px}.side{position:static;max-height:none;overflow:visible;gap:8px}#left{display:contents}#pressure{order:0}#story{order:1;padding:16px}#job,#crew{order:2}#right{order:3}#left>:not(#pressure):not(#job):not(#crew){order:4}
 .panel{padding:16px}h1{font-size:22px}#steps{gap:2px}#steps li{font-size:11px;padding:8px 0;word-spacing:100vw}.items+.add input{font-size:14px}.meters{display:grid;grid-template-columns:1fr 1fr;gap:16px}.meter>div{flex-wrap:wrap;gap:4px}.meter button{min-width:42px}.meter strong{flex:1 0 100%}.meter output{flex:1}
 #phone{display:block;position:fixed;inset:auto 0 0 0;z-index:6;background:#fff;border-top:2px solid var(--ink);padding:8px}#phone button{width:100%;min-height:52px}
 #asking{display:none}.sheet #asking{display:flex;position:fixed;inset:auto 0 0 0;z-index:7;max-height:92dvh;overflow-y:auto;box-shadow:0 0 0 100vh rgba(17,17,17,.55)}.sheet #sheet-close{display:block}.sheet{overflow:hidden}#edge-meter{grid-column:1/-1}}
-@media print{header,.side,#tools,#steps,#next,#check-now,#spend-now,#phone,.gap,#notice,.written>button{display:none!important}#play{display:block}}
+@media print{header,.side,#tools,#steps,#next,#check-now,#lie-now,#spend-now,#phone,.gap,#notice,.written>button{display:none!important}#play{display:block}}
 </style>
 </head>
 <body>
@@ -126,6 +128,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
       <div class="meter" id="edge-meter"><div><strong id="l-edge">System Edge</strong><button type="button" data-edge="-1" aria-label="Lower System Edge">-</button><output id="edge" aria-labelledby="l-edge">0</output><button type="button" data-edge="1" aria-label="Raise System Edge">+</button></div><div class="bars" id="edge-bars" aria-hidden="true"></div><p class="hint" id="edge-is"></p><button type="button" id="edge-empty">Job done, downtime taken: empty it</button></div></div>
       <form id="sector-form" class="stack"><label class="label" for="sector" style="margin:0">Set both meters from a sector (core p.172 to 215)</label><div class="row" style="flex-wrap:nowrap"><select id="sector"></select><button>Set</button></div></form>
     </section>
+    <section class="panel job" id="job" aria-label="Job"><h2>Job</h2><div class="stack" id="job-body"></div><div class="row" id="job-typed" hidden></div></section>
     <section class="panel" id="crew" aria-label="Crew"><h2>Crew</h2><p class="hint" id="crew-none">Add who you play. Their sheets open from here, and what they roll is told in the story.</p><div id="members"></div>
       <div class="row" id="crew-add"><button type="button" id="crew-new">New character</button><button type="button" id="crew-file">From a saved file</button><input type="file" id="crew-pick" accept=".json,application/json" hidden></div><p class="warn" id="crew-said" role="alert" hidden></p></section>
     <section class="panel" id="so-far" aria-label="Story so far"><h2>Story so far</h2><ol id="scenes"></ol></section>
@@ -137,6 +140,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     <div id="tools" role="toolbar" aria-label="Formatting"><button type="button" data-format="heading" title="Heading" aria-label="Heading">H</button><button type="button" data-format="bold" title="Bold" aria-label="Bold" style="font-weight:800">B</button><button type="button" data-format="italic" title="Italic" aria-label="Italic" style="font-style:italic">I</button><button type="button" data-format="bullets" title="Bulleted list" aria-label="Bulleted list"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="3" cy="4" r="2.4"/><circle cx="3" cy="14" r="2.4"/><path d="M8 3h10v2H8zM8 13h10v2H8z"/></svg></button><button type="button" data-format="numbers" title="Numbered list" aria-label="Numbered list"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 0h2v8H2V2.4L.6 3V1zM0 10h5v4.2H2V16h3v2H0v-5.2h3V12H0zM8 3h10v2H8zM8 13h10v2H8z"/></svg></button><button type="button" data-format="quote" title="Quote" aria-label="Quote"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 3h7v7l-3 5H2l2-5H1zM10 3h7v7l-3 5h-3l2-5h-3z"/></svg></button><span id="saved" role="status"></span></div>
     <div id="log"></div>
     <div id="check-now" hidden><p class="plain"><b>Next, the Check:</b> does the scene start the way you expect? It is the one roll every scene needs.</p><button type="button" id="check" class="main">Make the Check</button></div>
+    <div id="lie-now" hidden><p class="plain"><b>The job strains.</b> Does the lie you are holding come out now?</p><button type="button" id="lie-out" class="main">The lie surfaces</button><button type="button" id="lie-wait">Not yet</button></div>
     <form id="spend-now" hidden>
       <p class="plain"><b>The system is armed, and it spends now.</b> One roll, paid from its <span id="spend-pool"></span> Edge.</p>
       <fieldset class="pick"><legend>What is going on?</legend><div><label>Anything else<input type="radio" name="context" value="sprawl" checked></label><label>Combat<input type="radio" name="context" value="combat"></label><label>Hacking<input type="radio" name="context" value="system"></label></div></fieldset>
@@ -146,7 +150,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     <button type="button" id="close-scene">Close this scene</button>
     <form id="next" hidden>
       <h2 id="next-title">Close the scene</h2>
-      <ul id="first-steps"><li>Set your starting meters: pick a sector, or use - and +.</li><li>Write who your crew is and what they want.</li><li>Name the first scene. Then make its Check, ask PROXIE questions, and write what the answers mean.</li></ul>
+      <ul id="first-steps"><li>Set your starting meters: pick a sector, or use - and +.</li><li>Write who your crew is and what they want.</li><li>Roll a job offer in the Job panel, or make up your own.</li><li>Name the first scene. Then make its Check, ask PROXIE questions, and write what the answers mean.</li></ul>
       <ul id="close-list"><li>Move the meters for what happened (core p.258 and 259).</li><li>Tick off finished threads and add new ones.</li><li>Add anyone new to the cast.</li></ul>
       <label class="label" for="scene-name" style="margin:0" id="scene-label">Name the next scene</label>
       <input type="text" id="scene-name" maxlength="100" required placeholder="The loading dock">
@@ -383,6 +387,65 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     box.textContent = "System Edge +" + up + ", now " + state.edge + "." + (armed ? " The system is armed: it spends at the next scene or twist." : state.edge >= 3 ? " Still armed." : "");
     edgeTimer = setTimeout(function () { box.hidePopover(); }, 8000);
   }
+  // ---- The job (pp.14 to 16) ----
+  var JOB_DICE = [10, 10, 6, 6, 6, 6, 10], waited = 0;
+  function offerList(o) {
+    var list = el("dl", null, { "class": "offer" });
+    function line(name, strong, text) { var dd = el("dd"); if (strong) dd.append(el("b", strong), text ? ": " : ""); dd.append(text || ""); list.append(el("dt", name), dd); }
+    line("Client", "", o.client.text); line("Ask", o.ask.name, o.ask.text);
+    line("Target", o.target.word, o.firstTarget ? "rolled again, first " + o.firstTarget : "");
+    line("Place", o.location.name, o.location.district + " district"); line("Payout", "", o.payout.text);
+    return list;
+  }
+  function sectorOf(o) { return state.sectors.filter(function (s) { return s.number === o.location.sector; })[0]; }
+  function myDice(id) { var mine = [].slice.call($(id).querySelectorAll("input")); return mine.every(function (i) { return i.reportValidity(); }) ? mine.length ? { typed: mine.map(function (i) { return Number(i.value); }) } : {} : null; }
+  function jobDo(what, body) {
+    if (busy || !body) return;
+    saveMeters().then(function () { return run(api("POST", "/api/solo/jobs" + (what ? "/" + state.job.id + "/" + what : ""), body)); }).then(function (done) { if (!done) notice($("again").textContent); });
+  }
+  // What can be done with an offer, over the page and in the panel. The Lie's own die is typed in the panel.
+  function offerChoices() {
+    var box = el("div", null, { "class": "stack", style: "gap:10px;width:100%" }), row = el("div", null, { "class": "row" }), label = el("label", null, { "class": "tick" }), tick = el("input", null, { type: "checkbox" }), s = sectorOf(state.job.offer);
+    tick.checked = true;
+    label.append(tick, "Set the meters from " + state.job.offer.location.name + ": surveillance " + s.surveillance + ", survival " + s.survival);
+    row.append(button("Take the job", function () {
+      if ($("own").checked && $("roll").open) { $("roll").close(); $("job-typed").querySelector("input").focus(); return; }
+      var mine = myDice("job-typed");
+      jobDo("take", mine && Object.assign(mine, { meters: tick.checked }));
+    }, { "class": "main", "data-job": "take" }), button("Turn it down", function () { jobDo("decline", {}); }, { "data-job": "decline" }));
+    if (!state.job.offer.firstTarget) row.append(button("New target", function () { jobDo("target", {}); }, { "data-job": "target", title: "Only once, if no meaning for this one lands (p.15)" }));
+    box.append(label, row);
+    return box;
+  }
+  function showJob() {
+    var job = state.job, body = $("job-body"), wasOpen = !!body.querySelector("details[open]");
+    if (!job) body.replaceChildren(el("p", "No job now. PROXIE can roll one: who is paying, for what, where, and for how much. You can turn it down.", { "class": "hint" }), button("Roll a job offer", function () { jobDo("", myDice("job-typed")); }, { "data-job": "offer" }));
+    else if (!job.taken) body.replaceChildren(offerList(job.offer), offerChoices());
+    else {
+      var lie = el("details");
+      lie.open = wasOpen;
+      lie.append(el("summary", job.taken.surfaced ? "The lie, now out" : "The lie you are holding"), el("p", job.taken.lie.text));
+      var row = el("div", null, { "class": "row" });
+      if (!job.taken.surfaced) row.append(button("The lie surfaces", function () { jobDo("surface", {}); }, { "data-job": "surface" }));
+      row.append(button("Job finished", function () { jobDo("finish", {}); }, { "data-job": "finish" }));
+      body.replaceChildren(offerList(job.offer), lie, row);
+    }
+    body.querySelectorAll("button").forEach(function (b) { b.disabled = busy || !!state.openEventId || state.spendDue; });
+    $("lie-now").hidden = !strained() || !!state.openEventId || state.spendDue;
+    showTyped();
+  }
+  // The Lie comes out the first time the job strains (p.16). Returns the number of the last event that did it, after the last "Not yet".
+  function strained() {
+    var job = state.job, last = 0;
+    if (!job || !job.taken || job.taken.surfaced) return 0;
+    state.events.forEach(function (e) {
+      var d = e.data, query = e.kind === "query" ? e : (e.kind === "push" || e.kind === "accept") && eventOf(d.queryId);
+      if (e.seq <= Math.max(job.taken.seq, waited)) return;
+      var no = query && query.data.check && state.openEventId !== query.id && /^no/.test(d.answer || "no") && !(e.kind === "query" && query.data.open);
+      if (no || d.twist || (e.kind === "roll" && (d.pushed || d).outcome === "Failed")) last = e.seq;
+    });
+    return last;
+  }
   function showEdge() {
     tellEdge();
     var left = 3 - state.edge, bars = [];
@@ -434,7 +497,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   function showTyped() {
     var own = $("own").checked;
     $("typed").hidden = !own;
-    [["typed", rolled()[2]], ["spend-typed", [10]]].forEach(function (t) {
+    [["typed", rolled()[2]], ["spend-typed", [10]], ["job-typed", !state.job ? JOB_DICE : state.job.taken ? [] : [10]]].forEach(function (t) {
       var sizes = own ? t[1].join() : "";
       if ($(t[0]).dataset.sizes === sizes) return;
       $(t[0]).dataset.sizes = sizes;
@@ -468,6 +531,9 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   // What an event says beyond its headline, in the story and over the page.
   function details(event) {
     var d = event.data, parts = [];
+    if (event.kind === "job") parts.push(offerList(d));
+    if (event.kind === "take") parts.push(el("p", d.lie.text, { "class": "say" }), el("p", "D10 = " + d.lie.roll + (d.typed ? " (your die)" : "") + ". Read it, then hold it. It comes out the first time the job strains: a failed roll that matters, a Check that comes back NO, or a twist that touches the work.", { "class": "dice" }));
+    if (event.kind === "surface") parts.push(el("p", d.lie.text, { "class": "say" }));
     if (event.kind === "keywords") parts.push(el("p", "D66 = " + d.action.dice.join("") + " and " + d.subject.dice.join("") + (d.rerollOf ? ". Second and last search." : "."), { "class": "dice" }));
     if (event.kind === "query") parts.push(diceLine(d, [d.styled ? "1 Style spent: one step up, no push. The system gains 1 Edge" + (d.edge ? ", now " + d.edge + (d.edge >= 3 ? ": armed" : "") : "") : "", stranger(d) ? "One die lower for a stranger" : ""].filter(Boolean)));
     if (event.kind === "spend") parts.push(el("p", d.text, { "class": "say" }), el("p", "D10 = " + d.roll + (d.typed ? " (your die)" : "") + ". Edge " + d.from + " to " + d.to + (d.sentience ? ". AI sentience is now " + d.sentience : "") + ".", { "class": "dice" }));
@@ -483,6 +549,9 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   }
   function headline(event) {
     var d = event.data;
+    if (event.kind === "job") return d.ask.name + " / " + d.target.word;
+    if (event.kind === "take") return "The lie";
+    if (event.kind === "surface") return "The lie surfaces";
     if (event.kind === "spend") return d.held ? d.name + ": it holds" : d.name;
     if (event.kind === "keywords") return d.action.word + " / " + d.subject.word;
     return d.answer ? ANSWER[d.answer][0] : "NO stands";
@@ -501,6 +570,8 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   function card(event) {
     var d = event.data, body = el("div"), face = "//", meta = "Keyword search";
     if (event.kind === "spend") { face = d.roll; meta = "The system spends // " + { sprawl: "Sprawl", combat: "Combat", system: "Hacking" }[d.context]; }
+    if (event.kind === "job") meta = "A job offer";
+    if (event.kind === "surface") meta = "The job";
     if (event.kind === "query") {
       var c = CONFIDENCE.filter(function (x) { return x[0] === d.confidence; })[0];
       face = Math.max.apply(null, d.dice.map(function (x) { return x.value; }));
@@ -526,6 +597,8 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
       return el("div", "Scene " + n + ": " + d.title, { "class": "scene", id: "scene-" + n, role: "heading", "aria-level": "2" });
     }
     if (event.kind === "roll") return rollCard(event);
+    if (event.kind === "take") return el("p", "The job is taken, and its lie is held." + (d.meters ? " Surveillance " + d.meters.surveillance + ", Survival " + d.meters.survival + "." : ""), { "class": "move" });
+    if (event.kind === "decline" || event.kind === "finish") return el("p", "Job " + (event.kind === "finish" ? "finished" : "turned down") + ": " + d.ask + ", " + d.place + ".", { "class": "move" });
     if (event.kind === "style") return el("p", d.by.name + " spends 1 Style. System Edge " + d.edge + ".", { "class": "move" });
     if (event.kind === "edge") return el("p", "System Edge " + d.from + " to " + d.to + ".", { "class": "move" });
     if (event.kind !== "meters") return card(event);
@@ -577,7 +650,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
       return li;
     }) : [el("li", "No scenes yet.", { "class": "plain" })]);
   }
-  function show() { showMeters(); showEdge(); showCrew(); showLog(); lock(); saved(); }
+  function show() { showMeters(); showEdge(); showCrew(); showJob(); showLog(); lock(); saved(); }
 
   // ---- Threads and Cast ----
   function showItems() {
@@ -631,11 +704,14 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   function diceOf(event) {
     var d = event.data;
     if (event.kind === "spend") return [{ size: 10, value: d.roll, kind: "base" }];
+    if (event.kind === "take") return [{ size: 10, value: d.lie.roll, kind: "base" }];
+    if (event.kind === "job") return [[10, d.client.roll], [10, d.ask.roll], [6, d.target.dice[0]], [6, d.target.dice[1]], [6, d.location.dice[0]], [6, d.location.dice[1]], [10, d.payout.roll]].map(function (x) { return { size: x[0], value: x[1], kind: "base" }; });
+    if (event.kind === "surface") return [];
     var base = (event.kind === "keywords" ? d.action.dice.concat(d.subject.dice).map(function (v) { return { size: 6, value: v }; }) : d.dice || []).map(function (x) { return { size: x.size, value: x.value, kind: "base" }; });
     return d.twist ? base.concat({ size: 10, value: d.twist.roll, kind: base.length ? "twist" : "base" }) : base;
   }
   function openRoll(event) {
-    var asked = event.kind === "spend" ? "The system spends" : event.data.question || eventOf(event.data.queryId).data.question;
+    var asked = ({ spend: "The system spends", job: "A job offer", take: "The job is yours. One more roll" })[event.kind] || event.data.question || eventOf(event.data.queryId).data.question;
     $("roll-question").textContent = asked;
     $("said").textContent = "Rolling";
     $("told").replaceChildren(); $("choice").hidden = $("continue").hidden = true;
@@ -647,7 +723,8 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     $("told").replaceChildren.apply($("told"), details(event));
     $("choice").hidden = !open;
     $("choice").replaceChildren(open ? choices(event) : "");
-    $("continue").textContent = open ? "Decide later" : "Write what it means";
+    if (event.kind === "job") { open = true; $("choice").hidden = false; $("choice").replaceChildren(offerChoices()); }
+    $("continue").textContent = open ? "Decide later" : event.kind === "take" ? "Hold it" : "Write what it means";
     $("continue").className = open ? "" : "main";
     $("continue").hidden = false;
     if ($("roll").open) (open ? $("choice").querySelector("button") : $("continue")).focus();
@@ -675,6 +752,8 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     state.events.push(out.event);
     METERS.concat("openEventId", "edge", "spendDue").forEach(function (k) { state[k] = out[k]; });
     if (out.crew) state.crew = out.crew;
+    if ("job" in out) state.job = out.job;
+    if (out.items) { state.items = out.items; showItems(); }
     if (["meters", "edge", "style"].indexOf(out.event.kind) < 0 || !editor.hasFocus()) writeAt(out.event.seq); // a meter move must not interrupt a sentence
     return Promise.resolve();
   }
@@ -682,7 +761,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     busy = true; lock(); $("again").hidden = true;
     saveNotes();
     return promise.then(function (out) {
-      var dice = diceOf(out.event), landed = Promise.resolve();
+      var dice = out.dice || diceOf(out.event), landed = Promise.resolve();
       document.body.classList.remove("sheet");
       if (dice.length) { openRoll(out.event); landed = throwDice(dice, out.event.data.answer === "no-and"); }
       return landed.then(function () { return add(out); }).then(function () {
@@ -874,6 +953,8 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     if (mine) body.typed = [Number(mine.value)];
     saveMeters().then(function () { return run(api("POST", "/api/solo/spends", body)); });
   });
+  $("lie-out").addEventListener("click", function () { jobDo("surface", {}); });
+  $("lie-wait").addEventListener("click", function () { waited = strained(); showJob(); toWriter(); });
   $("owed-go").addEventListener("click", function () { showSheet(false); $("spend-now").scrollIntoView({ block: "center" }); $("spend").focus(); });
   $("crew-new").addEventListener("click", function () {
     addMember().then(function (id) { saveNotes(); return notesSaved().then(function () { location.href = "/" + location.hash + "&character=" + id; }); }).catch(function (e) { crewSaid(e.message); });

@@ -128,6 +128,13 @@ function eventMarkdown(event: StoryEvent, events: StoryEvent[]): string {
   if (event.kind === "edge") return quote([`System Edge ${d.from} to ${d.to}.`]);
   if (event.kind === "style") return quote([`${plainMarkdown(d.by.name)} spends 1 Style. System Edge ${d.edge}.`]);
   if (event.kind === "spend") return quote([`**The system spends: ${d.name}.** ${plainMarkdown(d.text)} (D10 = ${d.roll}, Edge ${d.from} to ${d.to})`]);
+  if (event.kind === "job") {
+    const lines = [["Client", d.client.text], ["Ask", `${d.ask.name}: ${d.ask.text}`], ["Target", d.target.word], ["Location", `${d.location.name}, ${d.location.district}`], ["Payout", d.payout.text]];
+    return quote(["**A job offer.**", lines.map(([name, text]) => `- ${name}: ${plainMarkdown(text)}`).join("\n")]);
+  }
+  if (event.kind === "take") return quote([`**The job is taken.**${d.meters ? ` Surveillance ${d.meters.surveillance}, Survival ${d.meters.survival}.` : ""}`]); // never the Lie: it is told when it surfaces
+  if (event.kind === "surface") return quote([`**The lie surfaces.** ${plainMarkdown(d.lie.text)}`]);
+  if (event.kind === "decline" || event.kind === "finish") return quote([`Job ${event.kind === "finish" ? "finished" : "turned down"}: ${d.ask}, ${plainMarkdown(d.place)}.`]);
   if (event.kind === "roll") {
     const line = (r: { outcome: string; dice: string; also: string[] }, first: string) => `**${first}${r.outcome}.** (${[r.dice, ...r.also].join(". ")})`;
     return quote([line(d, `${plainMarkdown(d.by.name)}, ${plainMarkdown(d.label)}: `), d.pushed && line(d.pushed, "Pushed: ")]);

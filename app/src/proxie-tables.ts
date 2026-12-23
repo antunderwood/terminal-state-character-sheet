@@ -101,3 +101,70 @@ export const EDGE_SPENDS: Record<SpendContext, readonly Effect[]> = {
     MALFUNCTION,
   ],
 };
+
+// ---- Jobs (pp.14 to 16) ----
+// D10 each, except the location.
+export const JOB_CLIENTS: readonly string[] = [
+  "A hyper-corp, through an intermediary who “knows nothing.”",
+  "A fixer you’ve worked with — or one you owe.",
+  "A street boss consolidating territory.",
+  "An AI, whose reasons don’t parse.",
+  "A local with nothing left to lose.",
+  "An anonymous datadrop; the credentials check out.",
+  "A rival crew subcontracting overflow.",
+  "An executive, strictly off the books.",
+  "A movement (political, religious, or both).",
+  "Someone from your past who shouldn’t know how to reach you.",
+];
+export const JOB_ASKS: readonly { name: string; text: string }[] = [
+  { name: "RETRIEVAL", text: "steal or recover an object." },
+  { name: "EXTRACTION", text: "move a person out." },
+  { name: "DELIVERY", text: "move something across, no questions asked." },
+  { name: "SABOTAGE", text: "break something so it looks like an accident." },
+  { name: "STAKEOUT", text: "watch, record, report." },
+  { name: "ESCORT", text: "get someone through somewhere that wants them dead, alive." },
+  { name: "WETWORK", text: "someone stops existing." },
+  { name: "INFILTRATE", text: "get in, get the information, get out." },
+  { name: "PLANT", text: "put something where it doesn’t belong." },
+  { name: "TRACKDOWN", text: "find someone who doesn’t want finding." },
+];
+// D66: the first die picks the district, the second the place. sector is the core book's number, for its Game Meters.
+const place = (name: string, sector: number) => ({ name, sector });
+const CBZ = place("CBZ", 1), HUB = place("Hub Terminal", 0), KANOPY = place("Kanopy HQ", 0);
+const STAHL = place("Stahl Port", 4), TOLLMAN = place("Tollman Industrial Park", 2), TRI_POINT = place("Tri-Point Plaza", 3);
+const SHERRILL = place("Sherrill Hills", 6), WHITMANN = place("Whitmann Valley", 7);
+const TOURNESOL = place("Belle Tournesol", 9), MONUMENT = place("Monument Peak & Panoramaville", 10);
+const JORDANIA = place("Little Jordania", 12), LUKERS = place("Luker’s Gate", 13), SCHNURR = place("Schnurr Heights", 11);
+const SLOPE = place("The Slope", 14), HOLLOWS = place("The Hollows", 15), DAKOTA = place("New Dakota", 16);
+export const JOB_LOCATIONS: readonly { district: string; places: readonly { name: string; sector: number }[] }[] = [
+  { district: "Central", places: [CBZ, CBZ, HUB, HUB, KANOPY, KANOPY] },
+  { district: "Gannett & Elbert", places: [STAHL, STAHL, TOLLMAN, TOLLMAN, TRI_POINT, TRI_POINT] },
+  { district: "Chaffee", places: [place("Monroe Canyon", 5), SHERRILL, SHERRILL, place("Delores Estates", 8), WHITMANN, WHITMANN] },
+  { district: "Elkmont", places: [TOURNESOL, TOURNESOL, TOURNESOL, MONUMENT, MONUMENT, MONUMENT] },
+  { district: "Ranchero", places: [JORDANIA, JORDANIA, LUKERS, LUKERS, SCHNURR, SCHNURR] },
+  { district: "Harney", places: [SLOPE, SLOPE, HOLLOWS, HOLLOWS, DAKOTA, DAKOTA] },
+];
+export const JOB_PAYOUTS: readonly string[] = [
+  "Short pay, no room to negotiate, take it or starve.",
+  "Fair rate, half up front.",
+  "Fair rate, all on delivery.",
+  "Generous, suspiciously so.",
+  "Payment in kind: gear, meds, favors.",
+  "Payment in access: codes, introductions, a door that was closed.",
+  "Subscription coverage (someone else carries your costs for a cycle).",
+  "Fair rate, plus a bonus for quiet.",
+  "Deferred with interest, paid when the client’s ship comes in.",
+  "Life-changing money. Nobody pays this unless the job is worse than it looks.",
+];
+export const JOB_LIES: readonly string[] = [
+  "The client isn’t who they claim to be.",
+  "The target knows you’re coming.",
+  "Someone else was hired first.",
+  "The payment doesn’t exist.",
+  "The job is bait (for you, or for someone watching you).",
+  "The target isn’t who/what the briefing says it is.",
+  "There’s an involved party that the briefing never mentioned.",
+  "The intel is stale; the location has changed.",
+  "Success triggers something worse.",
+  "The client wants deniability more than success — loose ends get cut.",
+];

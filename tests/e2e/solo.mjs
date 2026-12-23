@@ -164,6 +164,20 @@ sessionStorage.setItem('o',JSON.stringify(o));id('ts-to-journal').click();await 
   const gone = await dump(crew.links[0].slice(1).replace(/character=.*/, "character=nobody"), SHEET + "await w(1500);o.text=id('ts-host-dialog').textContent;");
   check("a sheet that is not in the crew points back to the journal", /Back to the journal/.test(gone.text), gone);
 
+  // A job: the offer, one new target, the Lie held until the Check comes back NO, then out, and done.
+  const job = await dump(made.hash, PRE + `
+const dice=(...v)=>[...id('job-typed').querySelectorAll('input')].forEach((x,i)=>x.value=v[i]);const jobDo=async(where,what)=>{id(where).querySelector('[data-job="'+what+'"]').click();await w(50);await settled()};
+own(true);o.asks=id('job-typed').querySelectorAll('input').length;dice(9,8,4,3,6,3,6);await jobDo('job','offer');o.offer=id('said').textContent;o.told=id('told').innerText;
+await jobDo('choice','target');o.once=!id('choice').querySelector('[data-job="target"]');await jobDo('choice','take');id('roll').close();dice(5);await jobDo('job','take');o.lie=id('told').textContent;o.meters=id('surveillance').textContent+id('survival').textContent;o.cast=[...id('cast').querySelectorAll('textarea')].some(t=>/^Client: A movement/.test(t.value));id('continue').click();
+o.secret=!/bait/.test(id('log').textContent);o.quiet=id('lie-now').hidden;
+if(!id('edge-empty').hidden){id('edge-empty').click();await w(800)}
+id('scene-name').value='The gate';id('close-scene').click();document.querySelector('#next button.main').click();await w(800);id('check').click();await ask(id('question').value,'even',4);await act('accept');if(id('roll').open)id('roll').close();
+o.strain=!id('lie-now').hidden;id('lie-wait').click();o.waits=id('lie-now').hidden;await jobDo('job','surface');o.out=newest();await jobDo('job','finish');o.done=newest();o.again=!!id('job').querySelector('[data-job="offer"]');`, page);
+  check("a job offer is rolled, and its target once more", job.asks === 7 && job.offer === "INFILTRATE / LIABILITY" && /The Hollows/.test(job.told) && job.once, job);
+  check("taking the job rolls the lie, sets the meters and notes the client", /The job is bait/.test(job.lie) && job.meters === "02" && job.cast, job);
+  check("the lie is held until the job strains, then comes out", job.secret && job.quiet && job.strain && job.waits && /The lie surfaces.*bait/.test(job.out), job);
+  check("a finished job makes room for the next", /Job finished: INFILTRATE, The Hollows/.test(job.done) && job.again, job);
+
   // Another tab saves the same note first: nothing is overwritten until the player chooses.
   const other = `const n=t=>({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:t}]}]});const s0=await server('GET','');`;
   const clash = await dump(made.hash, PRE + other + `

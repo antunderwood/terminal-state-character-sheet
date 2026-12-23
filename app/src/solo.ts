@@ -6,8 +6,8 @@ import { addToCrew, crewMember, crewName, gained, listCrew, setRemoved, setStyle
 import { isJournalDoc, rollStory, storyMarkdown, type DocNode, type Item } from "./journal";
 import page from "./solo-page.html";
 import { SECTORS } from "./sectors";
-import { ARMED_AT, CONFIDENCES, MAX_METER, MAX_SENTIENCE, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, pushDie, readPush, readQuery, relevantMeter, rollDie, searchKeywords, stepDown, stepUp, systemSpend, type Confidence, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
-import { EDGE_SPENDS, type SpendContext } from "./proxie-tables";
+import { ARMED_AT, CONFIDENCES, JOB_DICE, MAX_METER, MAX_SENTIENCE, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, jobTarget, pushDie, readJob, readPush, readQuery, relevantMeter, rollDie, searchKeywords, stepDown, stepUp, systemSpend, type Confidence, type JobOffer, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
+import { EDGE_SPENDS, JOB_LIES, type SpendContext } from "./proxie-tables";
 import type { DieSize, RollRequest, RollResult } from "./roll";
 import { random } from "./rolls";
 import { maySolo, savedCampaignId, saveStatement, sessionEmail } from "./account";
@@ -23,7 +23,7 @@ const MAX_EDGE = 99;
 const LOG_LIMIT = 2000; // the page shows this many events; Markdown has them all
 
 type Adventure = Meters & { id: string; name: string; openEventId: string | null; seq: number; edge: number; spendDue: number };
-type EventKind = "query" | "push" | "accept" | "meters" | "keywords" | "scene" | "edge" | "spend" | "style" | "roll";
+type EventKind = "query" | "push" | "accept" | "meters" | "keywords" | "scene" | "edge" | "spend" | "style" | "roll" | "job" | "decline" | "take" | "surface" | "finish";
 type Who = { id: string; name: string };
 type Query = QueryRoll & { question: string; confidence: Confidence; judged: Confidence; meter: Meter; typed: boolean; open: boolean; twist: TwistRoll | null; check?: true; by?: Who; styled?: true; edge?: number; twistSpends?: true };
 
@@ -129,7 +129,7 @@ async function readStory(env: Env, adventure: Adventure, limit: number) {
 
 async function loadAdventure(env: Env, adventure: Adventure): Promise<Response> {
   const crew = await listCrew(env, adventure.id);
-  return Response.json({ ...adventure, spendDue: adventure.spendDue === 1, sectors: SECTORS, crew, ...(await readStory(env, adventure, LOG_LIMIT)) });
+  return Response.json({ ...adventure, spendDue: adventure.spendDue === 1, sectors: SECTORS, crew, job: await currentJob(env, adventure.id), ...(await readStory(env, adventure, LOG_LIMIT)) });
 }
 
 async function markdown(env: Env, adventure: Adventure): Promise<Response> {
@@ -138,7 +138,7 @@ async function markdown(env: Env, adventure: Adventure): Promise<Response> {
 
 // Writes the event and the state after it together, so the meters always match the log.
 // spends: this is a moment when an armed system spends (p.12); false once it has. style: a sheet's Style afterwards.
-async function record(env: Env, adventure: Adventure, kind: EventKind, data: object, change: { meters?: Meters; open?: boolean; edge?: number; spends?: boolean; style?: { id: string; now: number } } = {}): Promise<Response> {
+async function record(env: Env, adventure: Adventure, kind: EventKind, data: object, change: { meters?: Meters; open?: boolean; edge?: number; spends?: boolean; style?: { id: string; now: number }; also?: D1PreparedStatement[] } = {}): Promise<Response> {
   const id = crypto.randomUUID();
   const seq = adventure.seq + 1;
   const createdAt = Date.now();
@@ -151,6 +151,7 @@ async function record(env: Env, adventure: Adventure, kind: EventKind, data: obj
       env.DB.prepare("INSERT INTO solo_event (id, campaign_id, seq, kind, data, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(id, adventure.id, seq, kind, JSON.stringify(data), createdAt),
       env.DB.prepare("UPDATE solo_adventure SET surveillance = ?, survival = ?, open_event_id = ?, seq = ?, edge = ?, spend_due = ? WHERE campaign_id = ?").bind(surveillance, survival, openEventId, seq, edge, Number(spendDue), adventure.id),
       ...(change.style ? [setStyle(env, change.style.id, change.style.now)] : []),
+      ...(change.also ?? []),
     ]);
   } catch (e) {
     if (/UNIQUE constraint failed: solo_event/.test(String(e))) return error(409, "The adventure changed in another tab");
@@ -341,6 +342,78 @@ async function searchAgain(env: Env, adventure: Adventure, id: string): Promise<
   return record(env, adventure, "keywords", { question: first.question, ...searchKeywords(random), rerollOf: id });
 }
 
+// ---- Jobs (pp.14 to 16) ----
+// One at a time: an offer stands until it is taken or turned down, and a job taken lasts until it is finished.
+type Job = { id: string; offer: JobOffer; taken: null | { seq: number; lie: { roll: number; text: string }; surfaced: boolean } };
+
+async function currentJob(env: Env, campaignId: string): Promise<Job | null> {
+  const { results } = await env.DB.prepare("SELECT id, seq, kind, data FROM solo_event WHERE campaign_id = ? AND kind IN ('job', 'decline', 'take', 'surface', 'finish') ORDER BY seq DESC LIMIT 3")
+    .bind(campaignId)
+    .all<{ id: string; seq: number; kind: EventKind; data: string }>();
+  if (!results.length || results[0].kind === "decline" || results[0].kind === "finish") return null;
+  const offer = results.find((e) => e.kind === "job")!;
+  const take = results.find((e) => e.kind === "take" && e.seq > offer.seq);
+  return { id: offer.id, offer: JSON.parse(offer.data), taken: take ? { seq: take.seq, lie: JSON.parse(take.data).lie, surfaced: results[0].kind === "surface" } : null };
+}
+
+// Answers with the job as it now stands, and the lists if the job wrote in them.
+async function jobEvent(env: Env, adventure: Adventure, kind: EventKind, data: object, change: Parameters<typeof record>[4] = {}): Promise<Response> {
+  const response = await record(env, adventure, kind, data, change);
+  if (!response.ok) return response;
+  return Response.json({ ...((await response.json()) as object), job: await currentJob(env, adventure.id), ...(change.also && { items: (await readStory(env, adventure, 0)).items }) }, { status: 201 });
+}
+
+async function offerJob(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
+  const stop = blocked(adventure);
+  if (stop) return stop;
+  const job = await currentJob(env, adventure.id);
+  if (job) return error(409, job.taken ? "Finish the job you have first" : "Take the offer or turn it down first");
+  const values = rollOrTyped(JOB_DICE, body.typed);
+  if (values instanceof Response) return values;
+  return jobEvent(env, adventure, "job", { ...readJob(values), typed: body.typed != null });
+}
+
+// If no meaning for the target lands, it is rolled once more, but only once (p.15). The offer's own entry changes.
+async function rerollTarget(env: Env, adventure: Adventure, job: Job, body: Record<string, unknown>): Promise<Response> {
+  const values = rollOrTyped([6, 6], body.typed);
+  if (values instanceof Response) return values;
+  const data = { ...job.offer, target: jobTarget(values[0], values[1]), firstTarget: job.offer.target.word };
+  const row = await env.DB.prepare("UPDATE solo_event SET data = ? WHERE id = ? AND json_extract(data, '$.firstTarget') IS NULL RETURNING seq, created_at AS createdAt").bind(JSON.stringify(data), job.id).first<{ seq: number; createdAt: number }>();
+  if (!row) return error(409, "The target can be rolled again only once");
+  return Response.json({ event: { id: job.id, kind: "job", data, ...row }, dice: values.map((value) => ({ size: 6, value, kind: "base" })) });
+}
+
+// Taking it rolls the Lie, puts the client in the Cast and the open questions in Threads (p.16), and can set the meters from the sector.
+async function takeJob(env: Env, adventure: Adventure, job: Job, body: Record<string, unknown>): Promise<Response> {
+  const stop = blocked(adventure);
+  if (stop) return stop;
+  if (body.meters !== undefined && typeof body.meters !== "boolean") return error(400, "meters must be true or false");
+  const values = rollOrTyped([10], body.typed);
+  if (values instanceof Response) return values;
+  const { client, ask, location } = job.offer;
+  const sector = SECTORS.find((s) => s.number === location.sector)!;
+  const meters = body.meters === true ? { surveillance: sector.surveillance, survival: sector.survival } : undefined;
+  const also = [
+    insertItem(env, adventure, crypto.randomUUID(), "cast", `Client: ${client.text}`),
+    insertItem(env, adventure, crypto.randomUUID(), "thread", `${ask.name}, ${location.name}: who is the client, and what do they really want?`),
+    insertItem(env, adventure, crypto.randomUUID(), "thread", `${ask.name}, ${location.name}: why you?`),
+  ];
+  return jobEvent(env, adventure, "take", { jobId: job.id, lie: { roll: values[0], text: JOB_LIES[values[0] - 1] }, typed: body.typed != null, ...(meters && { meters }) }, { ...(meters && { meters }), also });
+}
+
+async function changeJob(env: Env, adventure: Adventure, id: string, verb: "target" | "take" | "decline" | "surface" | "finish", body: Record<string, unknown>): Promise<Response> {
+  const job = await currentJob(env, adventure.id);
+  if (job?.id !== id) return error(404, "Not found");
+  const onOffer = verb === "target" || verb === "take" || verb === "decline";
+  if (onOffer === !!job.taken) return error(409, job.taken ? "You have taken this job" : "Take the job first");
+  if (verb === "target") return rerollTarget(env, adventure, job, body);
+  if (verb === "take") return takeJob(env, adventure, job, body);
+  if (verb === "surface") return job.taken!.surfaced ? error(409, "The lie is already out") : jobEvent(env, adventure, "surface", { jobId: id, lie: job.taken!.lie });
+  const data = { jobId: id, ask: job.offer.ask.name, place: job.offer.location.name };
+  // Clients remember, so an offer turned down is a thread too (p.14).
+  return jobEvent(env, adventure, verb, data, verb === "decline" ? { also: [insertItem(env, adventure, crypto.randomUUID(), "thread", `Turned down: ${data.ask}, ${data.place}. The client remembers.`)] } : {});
+}
+
 function readText(value: unknown, field: string, max: number): string | Response {
   const text = typeof value === "string" ? value.trim() : "";
   return text && text.length <= max ? text : error(400, `${field} must be 1 to ${max} characters`);
@@ -376,6 +449,9 @@ function readDetail(body: Record<string, unknown>, field: "attitude" | "location
   return typeof value === "string" && value.trim().length <= MAX_ITEM_CHARS ? value.trim() : error(400, `${field} must be at most ${MAX_ITEM_CHARS} characters`);
 }
 
+const insertItem = (env: Env, adventure: Adventure, id: string, list: Item["list"], text: string, attitude = "", location = "") =>
+  env.DB.prepare("INSERT INTO solo_item (id, campaign_id, list, text, created_at, attitude, location) SELECT ?1, ?2, ?3, ?4, ?5, ?7, ?8 WHERE (SELECT COUNT(*) FROM solo_item WHERE campaign_id = ?2) < ?6").bind(id, adventure.id, list, text, Date.now(), MAX_ITEMS, attitude, location);
+
 async function addItem(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
   if (body.list !== "thread" && body.list !== "cast") return error(400, "list must be thread or cast");
   const text = readText(body.text, "text", MAX_ITEM_CHARS);
@@ -385,9 +461,7 @@ async function addItem(env: Env, adventure: Adventure, body: Record<string, unkn
   const location = body.list === "cast" ? readDetail(body, "location") : null;
   if (location instanceof Response) return location;
   const id = crypto.randomUUID();
-  const added = await env.DB.prepare("INSERT INTO solo_item (id, campaign_id, list, text, created_at, attitude, location) SELECT ?1, ?2, ?3, ?4, ?5, ?7, ?8 WHERE (SELECT COUNT(*) FROM solo_item WHERE campaign_id = ?2) < ?6")
-    .bind(id, adventure.id, body.list, text, Date.now(), MAX_ITEMS, attitude ?? "", location ?? "")
-    .run();
+  const added = await insertItem(env, adventure, id, body.list, text, attitude ?? "", location ?? "").run();
   if (added.meta.changes === 0) return error(409, `The lists hold ${MAX_ITEMS} lines. Remove some first`);
   return Response.json({ item: { id, list: body.list, text, attitude: attitude ?? "", location: location ?? "", done: false } }, { status: 201 });
 }
@@ -432,6 +506,8 @@ export async function handleSolo(request: Request, env: Env, pathname: string): 
     "POST crew/id/restore": () => setRemoved(env, adventure.id, id, false),
     "POST keywords": (body) => search(env, adventure, body),
     "POST keywords/id/again": () => searchAgain(env, adventure, id),
+    "POST jobs": (body) => offerJob(env, adventure, body),
+    ...Object.fromEntries((["target", "take", "decline", "surface", "finish"] as const).map((v) => [`POST jobs/id/${v}`, (body: Record<string, unknown>) => changeJob(env, adventure, id, v, body)])),
     "POST scenes": (body) => startScene(env, adventure, body),
     "PUT notes": (body) => saveNote(env, adventure, body),
     "POST items": (body) => addItem(env, adventure, body),

@@ -1,0 +1,128 @@
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { env, exports } from "cloudflare:workers";
+import { JOB_LOCATIONS } from "../src/proxie-tables";
+import { SECTORS } from "../src/sectors";
+import { setRandomSource } from "../src/rolls";
+import { hashToken } from "../src/tokens";
+
+const ORIGIN = "https://terminal-state.test";
+
+async function call(method: string, path: string, headers: Record<string, string>, body?: object) {
+  const res = await exports.default.fetch(`${ORIGIN}${path}`, { method, headers: { "content-type": "application/json", ...headers }, body: body && JSON.stringify(body) });
+  return { status: res.status, body: (await res.json()) as any };
+}
+beforeAll(async () => {
+  await env.DB.prepare("INSERT INTO session (token_hash, email, expires_at) VALUES (?, ?, ?)").bind(await hashToken("jobs-session"), "solo@example.com", Date.now() + 3_600_000).run();
+});
+afterEach(() => setRandomSource(null));
+
+async function adventure() {
+  const made = await call("POST", "/api/solo", { cookie: "__Host-ts_session=jobs-session" }, { name: "Hollows" });
+  const token = new URL(made.body.link).hash.replace("#adventure=", "");
+  return (method: string, path: string, body?: object) => call(method, `/api/solo${path}`, { "x-link-token": token }, body);
+}
+// Client, ask, target row and column, district and place, payout. The printed example (p.16), apart from its place: it reads
+// 63 as The Slope, but the table on p.15 has The Hollows there, and the table rules.
+const PRINTED = [9, 8, 4, 3, 6, 3, 6];
+
+describe("jobs (pp.14 to 16)", () => {
+  it("rolls the printed example's offer", async () => {
+    const api = await adventure();
+    const { status, body } = await api("POST", "/jobs", { typed: PRINTED });
+    expect(status).toBe(201);
+    expect(body.event).toMatchObject({
+      kind: "job",
+      data: {
+        client: { roll: 9, text: "A movement (political, religious, or both)." },
+        ask: { roll: 8, name: "INFILTRATE", text: "get in, get the information, get out." },
+        target: { dice: [4, 3], word: "LIABILITY" },
+        location: { dice: [6, 3], district: "Harney", name: "The Hollows", sector: 15 },
+        payout: { roll: 6, text: "Payment in access: codes, introductions, a door that was closed." },
+        typed: true,
+      },
+    });
+    expect(body.job).toMatchObject({ id: body.event.id, taken: null });
+    expect((await api("GET", "")).body.job).toEqual(body.job);
+  });
+
+  it("rolls seven dice of its own, and refuses typed dice that do not fit", async () => {
+    const api = await adventure();
+    for (const typed of [[1], [11, 1, 1, 1, 1, 1, 1], [1, 1, 7, 1, 1, 1, 1], "x"]) expect((await api("POST", "/jobs", { typed })).status).toBe(400);
+    expect((await api("POST", "/jobs")).body.event.data).toMatchObject({ typed: false, client: { text: expect.any(String) }, target: { word: expect.any(String) } });
+  });
+
+  it("p.15: every place on the location table has the core book's sector", () => {
+    const plain = (s: string) => s.replace("CBZ", "Commercial Business Zone").replace("’", "'").replace("&", "and");
+    for (const { places } of JOB_LOCATIONS) {
+      expect(places).toHaveLength(6);
+      for (const p of places) expect(SECTORS.find((s) => s.number === p.sector)!.name).toContain(plain(p.name));
+    }
+    // Typed from the printed table.
+    expect(JOB_LOCATIONS.map((d) => d.places.map((p) => p.sector).join(" "))).toEqual(["1 1 0 0 0 0", "4 4 2 2 3 3", "5 6 6 8 7 7", "9 9 9 10 10 10", "12 12 13 13 11 11", "14 14 15 15 16 16"]);
+  });
+
+  it("p.15: the target can be rolled once more, but only once", async () => {
+    const api = await adventure();
+    const { id } = (await api("POST", "/jobs", { typed: PRINTED })).body.event;
+    const again = await api("POST", `/jobs/${id}/target`, { typed: [2, 3] });
+    expect(again.body.event).toMatchObject({ id, seq: 1, data: { target: { dice: [2, 3], word: "CURFEW" }, firstTarget: "LIABILITY", client: { roll: 9 } } });
+    expect((await api("POST", `/jobs/${id}/target`)).status).toBe(409);
+    expect((await api("GET", "")).body).toMatchObject({ seq: 1, job: { offer: { target: { word: "CURFEW" } } } });
+  });
+
+  it("p.16: taking it rolls the lie, sets the meters if asked, and writes the client and the questions down", async () => {
+    const api = await adventure();
+    const { id } = (await api("POST", "/jobs", { typed: PRINTED })).body.event;
+    const { body } = await api("POST", `/jobs/${id}/take`, { typed: [5], meters: true });
+    expect(body).toMatchObject({ surveillance: 0, survival: 2, job: { id, taken: { seq: 2, surfaced: false, lie: { roll: 5, text: "The job is bait (for you, or for someone watching you)." } } } }); // core p.212
+    expect(body.items.map((i: any) => [i.list, i.text])).toEqual([
+      ["cast", "Client: A movement (political, religious, or both)."],
+      ["thread", "INFILTRATE, The Hollows: who is the client, and what do they really want?"],
+      ["thread", "INFILTRATE, The Hollows: why you?"],
+    ]);
+    expect((await api("POST", "/jobs")).status).toBe(409);
+    for (const verb of ["take", "decline", "target"]) expect((await api("POST", `/jobs/${id}/${verb}`)).status).toBe(409);
+  });
+
+  it("leaves the meters alone unless asked", async () => {
+    const api = await adventure();
+    await api("PUT", "/meters", { surveillance: 4, survival: 1 });
+    const { id } = (await api("POST", "/jobs", { typed: PRINTED })).body.event;
+    expect((await api("POST", `/jobs/${id}/take`)).body).toMatchObject({ surveillance: 4, survival: 1 });
+  });
+
+  it("keeps the lie out of the Markdown until it surfaces, once", async () => {
+    const api = await adventure();
+    const { id } = (await api("POST", "/jobs", { typed: PRINTED })).body.event;
+    expect((await api("POST", `/jobs/${id}/surface`)).status).toBe(409);
+    await api("POST", `/jobs/${id}/take`, { typed: [5], meters: true });
+    const held = (await api("GET", "/markdown")).body.markdown;
+    expect(held).toContain("> **A job offer.**\n>\n> - Client: A movement (political, religious, or both).\n> - Ask: INFILTRATE: get in, get the information, get out.\n> - Target: LIABILITY\n> - Location: The Hollows, Harney\n> - Payout: Payment in access");
+    expect(held).toContain("> **The job is taken.** Surveillance 0, Survival 2.");
+    expect(held).not.toMatch(/bait|\blie\b/i);
+    expect((await api("POST", `/jobs/${id}/surface`)).body.job.taken.surfaced).toBe(true);
+    expect((await api("POST", `/jobs/${id}/surface`)).status).toBe(409);
+    expect((await api("GET", "/markdown")).body.markdown).toContain("> **The lie surfaces.** The job is bait");
+  });
+
+  it("p.14: an offer can be turned down, which leaves a thread, and a finished job makes room for the next", async () => {
+    const api = await adventure();
+    const first = (await api("POST", "/jobs", { typed: PRINTED })).body.event.id;
+    expect((await api("POST", "/jobs")).status).toBe(409);
+    expect((await api("POST", `/jobs/${first}/finish`)).status).toBe(409);
+    const no = (await api("POST", `/jobs/${first}/decline`)).body;
+    expect(no).toMatchObject({ job: null, items: [{ list: "thread", text: "Turned down: INFILTRATE, The Hollows. The client remembers." }] });
+    expect((await api("POST", `/jobs/${first}/take`)).status).toBe(404);
+    const second = (await api("POST", "/jobs", { typed: PRINTED })).body.event.id;
+    await api("POST", `/jobs/${second}/take`);
+    expect((await api("POST", `/jobs/${second}/finish`)).body.job).toBeNull();
+    expect((await api("POST", "/jobs")).status).toBe(201);
+  });
+
+  it("belongs to its own adventure", async () => {
+    const [one, two] = [await adventure(), await adventure()];
+    const { id } = (await one("POST", "/jobs")).body.event;
+    expect((await two("POST", `/jobs/${id}/take`)).status).toBe(404);
+    expect((await two("GET", "")).body.job).toBeNull();
+  });
+});

@@ -1,6 +1,6 @@
 // The PROXIE solo rules for questions and twists (Alpha v2, pp.3 to 10). No I/O.
 import type { DieSize, Random } from "./roll";
-import { ACTIONS, EDGE_SPENDS, SUBJECTS, TWISTS, type SpendContext, type Twist } from "./proxie-tables";
+import { ACTIONS, EDGE_SPENDS, JOB_ASKS, JOB_CLIENTS, JOB_LOCATIONS, JOB_PAYOUTS, SUBJECTS, TWISTS, type SpendContext, type Twist } from "./proxie-tables";
 
 export const CONFIDENCES = ["very-unlikely", "unlikely", "even", "likely", "near-certain"] as const;
 export type Confidence = (typeof CONFIDENCES)[number];
@@ -71,6 +71,22 @@ export function searchKeywords(random: Random) {
   };
   return { action: pick(ACTIONS), subject: pick(SUBJECTS) };
 }
+
+// ---- Jobs (pp.14 to 16) ----
+// Client, ask, target, location, payout, in the order they are rolled. The target is a word from the keyword subjects.
+export const JOB_DICE: DieSize[] = [10, 10, 6, 6, 6, 6, 10];
+export const jobTarget = (row: number, column: number) => ({ dice: [row, column], word: SUBJECTS[row - 1][column - 1] });
+export function readJob([client, ask, row, column, district, spot, payout]: number[]) {
+  const where = JOB_LOCATIONS[district - 1];
+  return {
+    client: { roll: client, text: JOB_CLIENTS[client - 1] },
+    ask: { roll: ask, ...JOB_ASKS[ask - 1] },
+    target: jobTarget(row, column),
+    location: { dice: [district, spot], district: where.district, ...where.places[spot - 1] },
+    payout: { roll: payout, text: JOB_PAYOUTS[payout - 1] },
+  };
+}
+export type JobOffer = ReturnType<typeof readJob> & { typed: boolean; firstTarget?: string };
 
 // ---- System Edge (pp.11 to 13) ----
 export const ARMED_AT = 3;
