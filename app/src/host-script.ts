@@ -597,12 +597,20 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     if (character.campaign.partyView && !document.getElementById("ts-party-btn")) barButton("ts-party-btn", "Party", showParty);
   }
   // A solo character has no link of its own, only the way back. Changes still being saved go first.
+  // It comes first in the bar at the top, which stays in view; on a phone only this button does, so the sheet has room.
+  // The builder covers it on a phone, so then the bottom bar has it too.
   function addJournalButton() {
-    barButton("ts-journal-btn", "Journal", function () {
+    function toJournal() {
       if (loadedPath === null || status.dataset.state === "saved") { location.href = link.journal; return; }
       afterSave = function () { location.href = link.journal; };
       clearTimeout(timer); save();
-    });
+    }
+    var back = el("button", "\u2190 Back to journal", { type: "button", id: "ts-to-journal" });
+    back.addEventListener("click", toJournal);
+    document.querySelector(".bar").prepend(back);
+    barButton("ts-journal-btn", "Back to journal", toJournal);
+    document.head.appendChild(el("style", ".bar #ts-to-journal{background:#00aeef;font-size:13px;margin-right:auto;padding:7px 18px}.bar #ts-to-journal:hover,.bar #ts-to-journal:focus-visible{background:#fff}#ts-journal-btn{display:none}" +
+      "@media(max-width:760px){.bar{position:static;padding-top:56px}.bar #ts-to-journal{position:fixed;top:0;left:0;right:0;z-index:6;min-height:48px;clip-path:none}body.bo #ts-journal-btn{display:block}}"));
   }
   // The way back to the link later, above all in apps that hide the address bar.
   function addMyLinkButton() {
