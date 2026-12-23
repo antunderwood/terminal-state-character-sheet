@@ -1,5 +1,6 @@
 // The solo journal: which editor documents are accepted as notes, how a sheet roll is told, and the whole story as Markdown.
-import type { DieResult, RollRequest, RollResult } from "./roll";
+import type { Aid } from "./scenario";
+import { CONDITIONS, type DieResult, type RollRequest, type RollResult } from "./roll";
 
 export type DocNode = { type: string; attrs?: Record<string, unknown>; content?: DocNode[]; marks?: { type: string }[]; text?: string };
 export type StoryEvent = { id: string; seq: number; kind: string; data: any };
@@ -52,8 +53,10 @@ function checkOutcome(request: RollRequest, r: RollResult): string {
 export function rollStory(request: RollRequest, r: RollResult): { face: number; outcome: string; dice: string; also: string[]; pushed?: { outcome: string; dice: string; also: string[] } } {
   const face = Math.max(...(r.push?.after ?? r.dice).map((d) => d.value));
   if (request.check) return { face, outcome: checkOutcome(request, r), dice: faces(r.dice), also: [] };
+  const condition = request.attribute && CONDITIONS[request.attribute];
   const also = [
-    r.mishap && "Mishap",
+    request.pressure && `${METER[request.pressure.meter]} ${request.pressure.level}: ${steps(request.pressure.steps)} down`,
+    r.mishap && (condition ? `Mishap: ${condition}${request.gear ? ", or the item drops 1 Step" : ""}` : "Mishap"),
     request.styleSpent && `${request.styleSpent} Style spent, the system gains ${request.styleSpent} Edge`,
     r.style > 0 && `Gain ${r.style} Style`,
     r.ammo && (r.ammo.empty ? "The weapon is empty" : "Ammo holds"),
@@ -62,7 +65,7 @@ export function rollStory(request: RollRequest, r: RollResult): { face: number; 
   const p = r.push;
   if (!p) return told;
   const after = [
-    p.condition && `Take a ${p.condition} Condition`,
+    p.condition && condition,
     p.styleGained > 0 && `Gain ${p.styleGained} Style`,
     p.fumble && "Fumble",
     p.jam && "Jam",
@@ -117,9 +120,11 @@ const sentence = (name: string) => (name === "even" ? "Even odds" : (name[0].toU
 const twistText = (twist: any) => `**Twist, ${plainMarkdown(twist.name)}.** ${plainMarkdown(twist.text)}`;
 const quote = (lines: (string | false | null | undefined)[]) => lines.filter(Boolean).join("\n\n").split("\n").map((l) => (l ? "> " + l : ">")).join("\n");
 
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
 function eventMarkdown(event: StoryEvent, events: StoryEvent[]): string {
   const d = event.data;
-  if (event.kind === "scene") return `## Scene ${events.filter((e) => e.kind === "scene" && e.seq <= event.seq).length}: ${plainMarkdown(d.title)}`;
+  if (event.kind === "scene") return `## Scene ${events.filter((e) => e.kind === "scene" && e.seq <= event.seq).length}: ${plainMarkdown(d.title)}${d.downtime ? " (downtime)" : ""}`;
   if (event.kind === "meters") {
     const moves = ["surveillance", "survival"].filter((m) => d.from[m] !== d.to[m]).map((m) => `${METER[m]} ${d.from[m]} to ${d.to[m]}`);
     return quote([d.sector ? `**Sector ${d.sector.number}, ${plainMarkdown(d.sector.name)}.** Surveillance ${d.to.surveillance}, Survival ${d.to.survival}.` : moves.length ? moves.join(", ") + "." : null]);
@@ -128,6 +133,22 @@ function eventMarkdown(event: StoryEvent, events: StoryEvent[]): string {
   if (event.kind === "edge") return quote([`System Edge ${d.from} to ${d.to}.`]);
   if (event.kind === "style") return quote([`${plainMarkdown(d.by.name)} spends 1 Style. System Edge ${d.edge}.`]);
   if (event.kind === "spend") return quote([`**The system spends: ${d.name}.** ${plainMarkdown(d.text)} (D10 = ${d.roll}, Edge ${d.from} to ${d.to})`]);
+  if (event.kind === "job") {
+    const lines = [["Client", d.client.text], ["Ask", `${d.ask.name}: ${d.ask.text}`], ["Target", d.target.word], ["Location", `${d.location.name}, ${d.location.district}`], ["Payout", d.payout.text]];
+    return quote(["**A job offer.**", lines.map(([name, text]) => `- ${name}: ${plainMarkdown(text)}`).join("\n")]);
+  }
+  if (event.kind === "doctrine") return quote([`**${plainMarkdown(d.name)}.**`, [["Prefers", d.prefers], ["Breaks", d.breaks], ["Never", d.never]].map(([name, text]) => `- ${name}: ${plainMarkdown(text)}`).join("\n")]);
+  if (event.kind === "close") {
+    const moves = ["surveillance", "survival"].filter((m) => d.from[m] !== d.to[m]).map((m) => `${METER[m]} ${d.from[m]} to ${d.to[m]}`).concat(d.emptied ? [`System Edge ${d.emptied} to 0`] : []);
+    return quote([`**The scene closes.** ${moves.length ? moves.join(", ") + "." : "The meters stay as they are."}`, d.triggers.map((t: any) => `- ${plainMarkdown(t.text)}: ${METER[t.meter]} ${signed(t.change)}`).join("\n")]);
+  }
+  if (event.kind === "debrief") return quote([`**Debrief.** ${d.members.map((m: any) => `${plainMarkdown(m.name)}: AP ${signed(m.ap)}, Rep ${signed(m.rep)}`).join(". ")}.`]);
+  if (event.kind === "secret") return quote([`**A secret surfaces.** ${plainMarkdown(d.text)}`]);
+  if (event.kind === "track") return quote([`**${plainMarkdown(d.name)}, ${d.from} to ${d.to}.**${d.note ? " " + plainMarkdown(d.note) : ""}`]);
+  if (event.kind === "table") return quote([`**${plainMarkdown(d.name)}: ${d.total}.** (${diceText(d.dice)})`]);
+  if (event.kind === "take") return quote([`**The job is taken.**${d.meters ? ` Meters set for ${plainMarkdown(events.find((e) => e.id === d.jobId)!.data.location.name)}: Surveillance ${d.meters.surveillance}, Survival ${d.meters.survival}.` : ""}`]); // never the Lie: it is told when it surfaces
+  if (event.kind === "surface") return quote([`**The lie surfaces.** ${plainMarkdown(d.lie.text)}`]);
+  if (event.kind === "decline" || event.kind === "finish") return quote([`Job ${event.kind === "finish" ? "finished" : "turned down"}: ${d.ask}, ${plainMarkdown(d.place)}.`]);
   if (event.kind === "roll") {
     const line = (r: { outcome: string; dice: string; also: string[] }, first: string) => `**${first}${r.outcome}.** (${[r.dice, ...r.also].join(". ")})`;
     return quote([line(d, `${plainMarkdown(d.by.name)}, ${plainMarkdown(d.label)}: `), d.pushed && line(d.pushed, "Pushed: ")]);
@@ -142,7 +163,7 @@ function eventMarkdown(event: StoryEvent, events: StoryEvent[]): string {
   ]);
 }
 
-export function storyMarkdown(story: { name: string; surveillance: number; survival: number; edge: number; crew: { name: string | null; concept: string | null; profession: string | null }[]; events: StoryEvent[]; notes: { afterSeq: number; content: DocNode }[]; items: Item[] }): string {
+export function storyMarkdown(story: { name: string; surveillance: number; survival: number; edge: number; crew: { name: string | null; concept: string | null; profession: string | null }[]; events: StoryEvent[]; notes: { afterSeq: number; content: DocNode }[]; items: Item[]; aids: Aid[] }): string {
   const notes = new Map(story.notes.map((n) => [n.afterSeq, noteMarkdown(n.content)]));
   const list = (title: string, items: string[]) => (items.length ? [`## ${title}`, items.join("\n")] : []);
   return (
@@ -152,6 +173,8 @@ export function storyMarkdown(story: { name: string; surveillance: number; survi
       ...story.events.flatMap((e) => [eventMarkdown(e, story.events), notes.get(e.seq)]),
       "---",
       `Surveillance ${story.surveillance}, Survival ${story.survival}, System Edge ${story.edge}`,
+      // Never a held secret: it is told when it surfaces.
+      ...list("Tracks", story.aids.flatMap((a) => (a.kind === "track" ? [`- ${plainMarkdown(a.name)}: ${a.at} (${a.low} to ${a.high})`] : []))),
       ...list("Crew", story.crew.map((c) => `- ${[c.name?.trim() || "(unnamed)", ...[c.concept, c.profession].filter(Boolean)].map((t) => plainMarkdown(t!)).join(", ")}`)),
       ...list("Threads", story.items.filter((i) => i.list === "thread").map((i) => `- [${i.done ? "x" : " "}] ${plainMarkdown(i.text)}`)),
       ...list("Cast", story.items.filter((i) => i.list === "cast").map((i) => `- ${[i.text, i.attitude && `Attitude: ${i.attitude}`, i.location && `Location: ${i.location}`].filter(Boolean).map(plainMarkdown).join(" / ")}`)),

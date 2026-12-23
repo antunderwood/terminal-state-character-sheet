@@ -1,7 +1,7 @@
 // Rolls and the Campaign roll log (spec #20, ticket #25). index.ts has identified the caller;
 // every query is scoped to that caller's Campaign. Responses never carry sheet data: only the
 // roller's name, the label, the request and the result.
-import { ATTACKS, CHECKS, DIE_SIZES, MAX_FIREWALL, MAX_HELPERS, MAX_STEPS, MAX_STYLE_SPEND, cryptoRandom, push, pushRefusal, roll, rollCheck, type Attack, type Attribute, type Check, type DieSize, type Random, type RollRequest, type RollResult } from "./roll";
+import { ATTACKS, CHECKS, DIE_SIZES, MAX_FIREWALL, MAX_HELPERS, MAX_STEPS, MAX_STYLE_SPEND, cryptoRandom, pressureOn, push, pushRefusal, roll, rollCheck, type Attack, type Attribute, type Check, type DieSize, type Random, type RollRequest, type RollResult } from "./roll";
 
 const MAX_BODY_CHARS = 4096;
 const MAX_LABEL_CHARS = 100;
@@ -11,7 +11,7 @@ const ATTRIBUTES: readonly Attribute[] = ["body", "flex", "tech", "cool"];
 export type RollCaller =
   | { kind: "gm"; campaignId: string }
   | { kind: "join"; campaignId: string }
-  | { kind: "edit"; campaignId: string; characterId: string };
+  | { kind: "edit"; campaignId: string; characterId: string; meters?: { surveillance: number; survival: number } }; // meters: a solo adventure's, which weigh on its rolls
 
 // The random source. Production uses the platform's cryptographic one; tests swap in a fixed
 // source here, so the HTTP interface is unchanged.
@@ -90,6 +90,8 @@ async function createRoll(request: Request, env: Env, caller: RollCaller): Promi
     if (passive === true) rollRequest.passive = true;
     if (fabricantLowSkill === true) rollRequest.fabricantLowSkill = true;
     if (attribute != null) rollRequest.attribute = attribute as Attribute;
+    const pressure = attribute != null && caller.kind === "edit" && caller.meters && pressureOn(attribute as Attribute, caller.meters);
+    if (pressure) rollRequest.pressure = pressure;
     if (attack != null) rollRequest.attack = attack as Attack;
     if (ammoDie != null) rollRequest.ammoDie = ammoDie as DieSize;
     if (styleSpent) rollRequest.styleSpent = styleSpent as number;

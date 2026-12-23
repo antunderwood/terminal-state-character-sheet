@@ -40,8 +40,18 @@ main{padding:16px}#edge-up{position:fixed;inset:calc(var(--bar) + 12px) 12px aut
 .bars{display:flex;gap:3px}.bars i{flex:1;height:14px;background:#fff;box-shadow:inset 0 0 0 1px var(--ink);transform:skewX(-20deg)}.bars i.on{background:var(--ink)}.bars.high i.on{background:var(--red)}
 #scenes{margin:0;padding:0;list-style:none}#scenes button{width:100%;border:0;border-bottom:1px solid #ccc;padding:8px 0;text-align:left;overflow-wrap:anywhere}
 #keep button{width:100%}#keep section{display:flex;flex-direction:column;gap:10px}#keep p{font:400 13px/1.45 var(--mono);letter-spacing:0}form.ts-signin{display:flex;flex-direction:column;gap:8px}
-/* Crew: one panel with Pressure where they stand together */
-#crew{margin-top:-16px;border-top:0;padding-top:4px}#members{display:flex;flex-direction:column}.member{display:flex;flex-direction:column;gap:10px;padding:0 0 14px}.member+.member{border-top:1px solid #ccc;padding-top:14px}
+/* Folding panels. What is folded still shows its key value. The left side is one sheet of them. */
+.fold>h2::after{display:none}.fold-by{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:0;border:0;background:none;font:inherit;text-transform:inherit;text-align:left}.fold-by:hover{background:none;color:#005f86}.fold-by::after{content:"+";flex:none;margin-left:auto;font:600 20px/1 var(--mono);font-style:normal}.out>h2 .fold-by::after{content:"\2212"}
+.key{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right;font:400 13px/1.45 var(--mono);letter-spacing:0;text-transform:none}.out>h2 .key{display:none}.fold:not(.out)>:not(h2){display:none}
+#left{gap:0;background:#fff;border-top:6px solid var(--ink)}#left>.panel{border-top:1px solid #bbb;padding:6px 20px 18px}#left>.panel:first-child{border-top:0}#left>.fold:not(.out){padding-bottom:6px}#left>#crew:not(.out),#left>#pressure:not(.out){gap:8px;padding-bottom:14px}
+#asking:not(.out){padding-top:8px;padding-bottom:8px}
+#pressure:not(.out)>.meters,#crew:not(.out)>#members,#crew:not(.out)>#crew-none,#crew:not(.out)>#crew-said{display:flex}#crew:not(.out)>#crew-add.first{display:flex}
+#pressure:not(.out) .meters{display:flex;gap:6px!important}#pressure:not(.out) .meter{display:grid;grid-template-columns:112px minmax(0,1fr) 30px;gap:2px 10px;align-items:center}#pressure:not(.out) .meter>div:first-child{display:contents}#pressure:not(.out) .meter output{order:2;text-align:right}#pressure:not(.out) .bars{order:1}#pressure:not(.out) .bars i{height:11px}#pressure:not(.out) .hint{order:3;grid-column:1/-1}
+#pressure:not(.out) .meter button,#pressure:not(.out) .bars:not(.high)+.hint{display:none}#pressure:not(.out) strong{font-size:12px}
+#crew:not(.out) .stats,#crew:not(.out) .member .row{display:none}#crew.out .brief{display:none}#crew:not(.out) .member{padding-bottom:0}#crew:not(.out) .member+.member{border:0;padding-top:8px}.brief{display:block;font:400 13px/1.45 var(--mono);letter-spacing:0}
+#next li button,#closing li button{min-height:32px;padding:0 10px;margin:3px 2px}#finished{align-self:flex-start;min-height:32px;border:0;padding:0;text-decoration:underline}
+.scene.past{font-size:14px;border-bottom:1px solid #bbb;padding:2px 0 8px}.scene.now{height:0;padding:0;border:0;margin-top:-14px;overflow:hidden}.scene button{all:unset;box-sizing:border-box;width:100%;display:flex;gap:12px;align-items:baseline;cursor:pointer}.scene button>span:first-child{flex:1;min-width:0}.scene button>span+span{flex:none;font:400 13px/1.45 var(--mono);letter-spacing:0;text-transform:none}.scene button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}.scene button:hover{color:#005f86}
+#table-close{display:none;margin:12px 20px 20px}#members{display:flex;flex-direction:column}.member{display:flex;flex-direction:column;gap:10px;padding:0 0 14px}.member+.member{border-top:1px solid #ccc;padding-top:14px}
 .member>div:first-child{display:flex;gap:8px;align-items:center;justify-content:space-between}.member b{display:block;font-size:16px;font-weight:800;line-height:1.3}.member>div:first-child>div{min-width:0;overflow-wrap:anywhere}
 .open{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--ink);color:var(--ink);font-weight:600;font-size:12px;text-decoration:none}.open:hover{background:var(--pale)}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);margin:0;text-align:center}.stats div{display:flex;flex-direction:column-reverse;align-items:center;gap:4px;font-size:11px}.stats dd{margin:0;width:50px;height:56px;background:var(--ink);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:grid;place-items:center;position:relative;font-size:17px;font-weight:800}.stats dd::before{content:"";position:absolute;inset:3px;background:#fff;clip-path:inherit}.stats dd span{position:relative}
@@ -72,7 +82,7 @@ main{padding:16px}#edge-up{position:fixed;inset:calc(var(--bar) + 12px) 12px aut
 .clash{border:2px solid var(--red);padding:12px 14px;display:flex;flex-direction:column;gap:10px;margin-top:10px;cursor:default}.clash .note{background:var(--grey);padding:10px}
 #next{border:1px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:12px}#spend-now{background:var(--ink);color:#fff;padding:16px;display:flex;flex-direction:column;gap:12px}#spend-now .pick>div{display:flex;gap:3px}#spend-now .pick label{flex:1 1 0;justify-content:center;background:#fff;color:var(--ink);margin:0;min-height:44px}#spend-now .pick label:has(:checked){background:var(--cyan)}#spend-now legend{color:#fff}#spend-now select{width:auto}
 #check-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}#check-now p{flex:1 1 260px}
-#next ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0}
+#next ul,#closing ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0}
 /* Ask */
 fieldset{border:0;padding:0;margin:0;min-width:0}legend,.label{padding:0;font-size:12px;font-weight:600;margin-bottom:6px}
 .pick label{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid var(--ink);margin-bottom:3px;font-weight:600;font-size:12px;cursor:pointer}
@@ -85,26 +95,33 @@ label.tick{display:flex;gap:10px;align-items:center;min-height:32px;font-size:12
 .items{list-style:none;margin:0;padding:0}.items li{display:flex;align-items:center;gap:8px;border-bottom:1px solid #ccc}.items textarea{background:transparent;border:0;font-size:14px;padding:11px 0;min-width:0;min-height:0;resize:none;field-sizing:content}.items textarea:focus{background:var(--grey)}
 .items .done textarea{text-decoration:line-through;color:#555}.items button{border:0;min-width:36px;padding:0;font-size:16px}
 .items .who{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:baseline;padding:4px 0}.who textarea{padding:5px 0}.who textarea:first-child{grid-column:1/-1;font-weight:700}.who span{font-size:12px;color:#555}
-.add{display:flex;gap:6px}.add button{flex:none}.add.cast{display:grid;grid-template-columns:minmax(0,1fr) auto}.add.cast input:not(:last-of-type){grid-column:1/-1}
-#sheet-close,#phone{display:none}
+.offer{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font:400 14px/1.45 var(--mono);letter-spacing:0}.offer dt{font:600 12px/1.7 Orbitron,sans-serif}.offer dd{margin:0;overflow-wrap:anywhere}.offer dd b{font-weight:700}.job summary{cursor:pointer;min-height:32px;font-size:12px;font-weight:600}.job details p{margin:0;font:400 14px/1.45 var(--mono);letter-spacing:0}
+#job>.stack{gap:12px}.ticks{border:1px solid var(--ink);padding:0 12px}.ticks summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:12px;font-weight:600}.ticks summary::before{content:"+";width:20px;flex:none}.ticks[open] summary::before{content:"-"}.ticks .tick{padding:6px 0;border-top:1px solid #ddd;font:400 14px/1.4 var(--mono);letter-spacing:0}.ticks .tick>span{flex:1;min-width:0}.ticks .tick>b{flex:none;font-size:12px}.ticks .tick select{flex:none;width:auto;min-height:32px}
+#lie-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}#lie-now p{flex:1 1 260px}
+#foes .offer{padding:10px 0;border-bottom:1px solid #ccc}#foes .offer strong{grid-column:1/-1;font:700 14px/1.4 var(--mono)}
+.add{display:flex;gap:6px}.add button{flex:none}.add.wrap{flex-wrap:wrap;align-items:center}.add.wrap input[type=text]{flex:1 0 100%}.add.wrap select{width:auto}.add.wrap label{font-size:12px}.add.wrap input[type=number]{width:64px}.add.wrap button{margin-left:auto}#scenario h3{margin:6px 0 -6px}.track{border-bottom:1px solid #ccc;padding-bottom:10px;display:flex;flex-direction:column;gap:6px}.track>div:first-child{display:flex;align-items:center;gap:6px}.track strong{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}.track output{min-width:34px;text-align:center;font-size:17px;font-weight:800}.track>div button{min-width:40px;padding:0;font-size:16px}.track details label{display:flex;align-items:center;gap:8px;font-size:12px}.track details label b{width:30px;flex:none;text-align:right}.track summary{cursor:pointer;font-size:12px;min-height:28px}.track details input[type=text]{font-size:14px;padding:6px 8px;min-height:36px}.ticks>p{margin:0 0 10px;font:400 14px/1.45 var(--mono);letter-spacing:0;overflow-wrap:anywhere}.ticks>.row{padding-bottom:12px}.add.cast{display:grid;grid-template-columns:minmax(0,1fr) auto}.add.cast input:not(:last-of-type){grid-column:1/-1}
+#sheet-close,#phone,#menu{display:none}#phone-levels{font:600 12px/1.5 var(--mono);letter-spacing:0;text-align:center}
 /* The roll, over the page */
 dialog{border:0;border-top:6px solid var(--cyan);padding:20px 24px 24px;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:#fff;color:var(--ink)}dialog::backdrop{background:rgba(17,17,17,.55)}
 dialog>div{display:flex;flex-direction:column;gap:12px}#box{height:190px;overflow:hidden;position:relative;border:1px solid #ccc}#box canvas{display:block}#said{font-size:24px;line-height:1.25;font-weight:800;min-height:30px}
 #preview pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:400 14px/1.6 var(--mono);letter-spacing:0;background:var(--grey);padding:18px}#preview{max-width:900px;margin:0 auto}
 @media(hover:none){.written>button,.gap button{opacity:1}.written{padding-right:64px}.gap{height:32px;margin:-10px 0}.gap button{border:0;color:#555;background:none}}
-@media(max-width:1180px){#play{grid-template-columns:minmax(0,1fr) minmax(300px,340px)}#left{grid-column:1/-1;position:static;max-height:none;display:grid;grid-template-columns:1fr 1fr;align-items:start}#crew{margin:0;border-top:6px solid var(--ink);padding-top:20px}}
+/* Without room for three columns, the left side opens over the story */
+@media(max-width:1180px){#play{grid-template-columns:minmax(0,1fr) minmax(300px,340px)}main{padding-bottom:84px}
+#phone{display:flex;gap:4px 24px;justify-content:center;align-items:center;position:fixed;inset:auto 0 0 0;z-index:6;background:#fff;border-top:2px solid var(--ink);padding:6px 8px 8px}#phone button{min-height:48px;padding:0 6px}#phone-ask{display:none}#phone-table{flex:0 1 400px}
+#left{display:none}.table #left{display:flex;position:fixed;inset:0 auto 0 0;z-index:7;width:400px;max-width:100%;max-height:none;box-shadow:0 0 0 100vmax rgba(17,17,17,.55)}.table #table-close{display:block}.table,.sheet{overflow:hidden}}
 @media(max-width:800px){:root{--bar:52px}#edge-up{top:8px}
-header{gap:4px 8px;padding:4px 8px 8px;position:static}header>span{flex:1 0 60%;white-space:normal;overflow-wrap:anywhere;font-size:0;letter-spacing:0}.views{flex:1 0 100%}#copy,#download{flex:1}.views button{flex:1;padding:0 7px}header button,header button.main{padding:0 9px;font-size:11px}
+header{gap:4px 8px;padding:4px 8px 8px;position:static}header>span{flex:1 0 40%;white-space:normal;overflow-wrap:anywhere;font-size:0;letter-spacing:0}.views{flex:1 0 100%}#copy,#download{flex:1}.views button{flex:1;padding:0 7px}header button,header button.main{padding:0 9px;font-size:11px}
 html{scroll-padding-top:8px}#tools{order:-1;top:0;bottom:auto;padding:2px 6px}#tools button{width:34px;min-height:40px}#writer>div:first-child{padding-top:4px}
-main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:stretch;gap:8px}.side{position:static;max-height:none;overflow:visible;gap:8px}#left{display:contents}#pressure{order:0}#story{order:1;padding:16px}#crew{order:2}#right{order:3}#left>:not(#pressure):not(#crew){order:4}
-.panel{padding:16px}h1{font-size:22px}#steps{gap:2px}#steps li{font-size:11px;padding:8px 0;word-spacing:100vw}.items+.add input{font-size:14px}.meters{display:grid;grid-template-columns:1fr 1fr;gap:16px}.meter>div{flex-wrap:wrap;gap:4px}.meter button{min-width:42px}.meter strong{flex:1 0 100%}.meter output{flex:1}
-#phone{display:block;position:fixed;inset:auto 0 0 0;z-index:6;background:#fff;border-top:2px solid var(--ink);padding:8px}#phone button{width:100%;min-height:52px}
-#asking{display:none}.sheet #asking{display:flex;position:fixed;inset:auto 0 0 0;z-index:7;max-height:92dvh;overflow-y:auto;box-shadow:0 0 0 100vh rgba(17,17,17,.55)}.sheet #sheet-close{display:block}.sheet{overflow:hidden}#edge-meter{grid-column:1/-1}}
-@media print{header,.side,#tools,#steps,#next,#check-now,#spend-now,#phone,.gap,#notice,.written>button{display:none!important}#play{display:block}}
+main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:stretch;gap:8px}#right{display:contents}#story{padding:16px}.table #left{inset:auto 0 0 0;width:auto;max-height:92dvh}#left>.panel{padding-left:16px;padding-right:16px}
+.panel{padding:16px}h1{font-size:22px}#steps{gap:2px}#steps li{font-size:11px;padding:8px 0;word-spacing:100vw}.items+.add input{font-size:14px}
+#phone{flex-wrap:wrap;column-gap:8px}#phone p{flex:1 0 100%}#phone-ask,#phone-table{display:block;flex:1 1 0}#menu{display:block;margin-left:auto}header:not(.out)>:not(a):not(span):not(#menu){display:none}
+#asking{display:none}.sheet #asking{display:flex;position:fixed;inset:auto 0 0 0;z-index:7;max-height:92dvh;overflow-y:auto;box-shadow:0 0 0 100vh rgba(17,17,17,.55)}.sheet #sheet-close{display:block}}
+@media print{header,.side,#left,#tools,#steps,#next,#check-now,#closing,#lie-now,#spend-now,#phone,.gap,#notice,.written>button{display:none!important}#play{display:block}}
 </style>
 </head>
 <body>
-<header><a href="/">Start page</a><span>ADVENTURE // <b id="name">Terminal State solo</b></span>
+<header><a href="/">Start page</a><span>ADVENTURE // <b id="name">Terminal State solo</b></span><button type="button" id="menu" aria-expanded="false" hidden>Menu</button>
 <div class="views" id="views" role="group" aria-label="View" hidden><button type="button" data-view="journal" aria-pressed="true">Journal</button><button type="button" data-view="markdown" aria-pressed="false">Markdown</button></div>
 <button id="copy" type="button" hidden>Copy link</button><button id="download" type="button" class="main" hidden>Download .md</button></header>
 <main>
@@ -121,15 +138,32 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
 </form>
 <div id="play" hidden>
   <div class="side" id="left">
-    <section class="panel" id="pressure" aria-label="Pressure"><h2>Pressure</h2>
+    <section class="panel fold" id="pressure" aria-label="Pressure"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Pressure</span></button></h2>
       <div class="meters stack" style="gap:16px"><div class="meter"><div><strong id="l-surveillance">Surveillance</strong><button type="button" data-m="surveillance" data-by="-1" aria-label="Lower surveillance">-</button><output id="surveillance" aria-labelledby="l-surveillance">0</output><button type="button" data-m="surveillance" data-by="1" aria-label="Raise surveillance">+</button></div><div class="bars" id="surveillance-bars" aria-hidden="true"></div><p class="hint" id="surveillance-is"></p></div><div class="meter"><div><strong id="l-survival">Survival</strong><button type="button" data-m="survival" data-by="-1" aria-label="Lower survival">-</button><output id="survival" aria-labelledby="l-survival">0</output><button type="button" data-m="survival" data-by="1" aria-label="Raise survival">+</button></div><div class="bars" id="survival-bars" aria-hidden="true"></div><p class="hint" id="survival-is"></p></div>
       <div class="meter" id="edge-meter"><div><strong id="l-edge">System Edge</strong><button type="button" data-edge="-1" aria-label="Lower System Edge">-</button><output id="edge" aria-labelledby="l-edge">0</output><button type="button" data-edge="1" aria-label="Raise System Edge">+</button></div><div class="bars" id="edge-bars" aria-hidden="true"></div><p class="hint" id="edge-is"></p><button type="button" id="edge-empty">Job done, downtime taken: empty it</button></div></div>
       <form id="sector-form" class="stack"><label class="label" for="sector" style="margin:0">Set both meters from a sector (core p.172 to 215)</label><div class="row" style="flex-wrap:nowrap"><select id="sector"></select><button>Set</button></div></form>
     </section>
-    <section class="panel" id="crew" aria-label="Crew"><h2>Crew</h2><p class="hint" id="crew-none">Add who you play. Their sheets open from here, and what they roll is told in the story.</p><div id="members"></div>
+    <section class="panel fold" id="crew" aria-label="Crew"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Crew</span></button></h2><p class="hint" id="crew-none">Add who you play. Their sheets open from here, and what they roll is told in the story.</p><div id="members"></div>
       <div class="row" id="crew-add"><button type="button" id="crew-new">New character</button><button type="button" id="crew-file">From a saved file</button><input type="file" id="crew-pick" accept=".json,application/json" hidden></div><p class="warn" id="crew-said" role="alert" hidden></p></section>
-    <section class="panel" id="so-far" aria-label="Story so far"><h2>Story so far</h2><ol id="scenes"></ol></section>
-    <div class="panel" id="keep"></div>
+    <section class="panel job fold" id="job" aria-label="Job"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Job</span><span class="key" id="job-key"></span></button></h2><div class="stack" id="job-body"></div><div class="row" id="job-typed"></div></section>
+    <section class="panel fold" id="threads" aria-label="Threads"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Threads</span><span class="key" id="threads-key"></span></button></h2><ul class="items" id="thread"></ul><button type="button" id="finished" aria-expanded="false" hidden></button><form class="add" data-list="thread"><input type="text" name="text" maxlength="300" required aria-label="An open question or a debt" placeholder="A question or a debt"><button>Add</button></form></section>
+    <section class="panel fold" id="people" aria-label="Cast"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Cast</span><span class="key" id="people-key"></span></button></h2><ul class="items" id="cast"></ul><form class="add cast" data-list="cast"><input type="text" name="text" maxlength="300" required aria-label="Name" placeholder="Name"><input type="text" name="attitude" maxlength="300" aria-label="Attitude" placeholder="Attitude"><input type="text" name="location" maxlength="300" aria-label="Location" placeholder="Location"><button>Add</button></form></section>
+    <section class="panel fold" id="opposition" aria-label="Opposition"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Opposition</span><span class="key" id="opposition-key"></span></button></h2><p class="hint" id="foes-none">When a fight or a stand-off starts, give the other side a doctrine. It then runs itself: what it prefers, what breaks it, and what it never does, which is your way out.</p><div id="foes"></div>
+      <form id="doctrine" class="stack"><label class="label" for="foe" style="margin:0">Who opposes you?</label><input type="text" id="foe" maxlength="100" placeholder="Two guards at the gate" list="foe-names"><datalist id="foe-names"></datalist>
+      <label class="label" for="doctrine-from" style="margin:0">Where, or what kind?</label><select id="doctrine-from"><optgroup label="Roll a D10 for the place"><option value="street">The Hub, street</option><option value="corporate">The Hub, corporate</option><option value="mesh">The Mesh</option><option value="sprawl">The Sprawl and below</option><option value="nor">The NOR</option></optgroup><optgroup label="Ready made, no roll"><option value="corpsec">Corpsec patrol</option><option value="security">System security</option><option value="gangers">Gangers</option><option value="grell">Grell pack</option><option value="drones">Patrol drones</option></optgroup></select>
+      <div class="row"><button id="doctrine-go">Roll their doctrine</button><span id="doctrine-typed"></span></div></form></section>
+    <section class="panel fold" id="scenario" aria-label="Scenario"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Scenario</span><span class="key" id="scenario-key"></span></button></h2>
+      <p class="hint" id="scenario-none">For a printed scenario, or your own: secrets to hold back, tracks that climb a step at a time, and tables to roll on.</p>
+      <h3 class="label">Held secrets</h3><div id="secrets" class="stack"></div>
+      <form class="add" id="add-secret"><input type="text" maxlength="1000" required aria-label="A secret to hold" placeholder="What only you know"><button>Hold</button></form>
+      <h3 class="label">Tracks</h3><div id="tracks" class="stack"></div>
+      <form class="add wrap" id="add-track"><input type="text" name="name" maxlength="100" required aria-label="Name of the track" placeholder="Heat Meter"><label>From <input type="number" name="low" value="1" min="-99" max="98" required></label><label>to <input type="number" name="high" value="12" min="-98" max="99" required></label><button>Add</button></form>
+      <h3 class="label">Roll on a table</h3>
+      <form class="add wrap" id="table-roll"><input type="text" id="table-name" maxlength="100" required aria-label="Name of the table" placeholder="Scavenger table"><select id="table-die" aria-label="Dice"><option value="d6">D6</option><option value="d8">D8</option><option value="d10">D10</option><option value="d12">D12</option><option value="2d6">2D6</option><option value="2d10">2D10</option><option value="d66">D66</option></select><span id="table-typed" class="row"></span><button>Roll</button></form>
+    </section>
+    <section class="panel fold" id="so-far" aria-label="Story so far"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Story so far</span><span class="key" id="so-far-key"></span></button></h2><ol id="scenes"></ol></section>
+    <section class="panel fold" id="settings" aria-label="Dice and saving"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Dice and saving</span><span class="key" id="settings-key"></span></button></h2><label class="tick"><input type="checkbox" id="own">I roll my own dice, and type in what they show</label><div id="keep"></div></section>
+    <button type="button" id="table-close">Back to the story</button>
   </div>
   <section class="panel" id="story" aria-label="Journal">
     <h1 id="title"></h1>
@@ -137,6 +171,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     <div id="tools" role="toolbar" aria-label="Formatting"><button type="button" data-format="heading" title="Heading" aria-label="Heading">H</button><button type="button" data-format="bold" title="Bold" aria-label="Bold" style="font-weight:800">B</button><button type="button" data-format="italic" title="Italic" aria-label="Italic" style="font-style:italic">I</button><button type="button" data-format="bullets" title="Bulleted list" aria-label="Bulleted list"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="3" cy="4" r="2.4"/><circle cx="3" cy="14" r="2.4"/><path d="M8 3h10v2H8zM8 13h10v2H8z"/></svg></button><button type="button" data-format="numbers" title="Numbered list" aria-label="Numbered list"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 0h2v8H2V2.4L.6 3V1zM0 10h5v4.2H2V16h3v2H0v-5.2h3V12H0zM8 3h10v2H8zM8 13h10v2H8z"/></svg></button><button type="button" data-format="quote" title="Quote" aria-label="Quote"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 3h7v7l-3 5H2l2-5H1zM10 3h7v7l-3 5h-3l2-5h-3z"/></svg></button><span id="saved" role="status"></span></div>
     <div id="log"></div>
     <div id="check-now" hidden><p class="plain"><b>Next, the Check:</b> does the scene start the way you expect? It is the one roll every scene needs.</p><button type="button" id="check" class="main">Make the Check</button></div>
+    <div id="lie-now" hidden><p class="plain"><b id="strains">The job strains.</b> <span id="strains-ask"></span></p><button type="button" id="lie-out" class="main">The lie surfaces</button><button type="button" data-open="scenario" id="secrets-look">Look at your secrets</button><button type="button" id="lie-wait">Not yet</button></div>
     <form id="spend-now" hidden>
       <p class="plain"><b>The system is armed, and it spends now.</b> One roll, paid from its <span id="spend-pool"></span> Edge.</p>
       <fieldset class="pick"><legend>What is going on?</legend><div><label>Anything else<input type="radio" name="context" value="sprawl" checked></label><label>Combat<input type="radio" name="context" value="combat"></label><label>Hacking<input type="radio" name="context" value="system"></label></div></fieldset>
@@ -144,17 +179,26 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
       <div class="row"><button class="main" id="spend">Roll what it spends</button><span id="spend-typed"></span></div>
     </form>
     <button type="button" id="close-scene">Close this scene</button>
+    <form id="closing" class="stack" style="gap:12px" hidden>
+      <h2>Close the scene</h2>
+      <p class="plain" id="closing-how"></p>
+      <div id="closing-triggers" class="stack" style="gap:8px"></div>
+      <p class="plain" id="closing-sum" role="status"></p>
+      <ul id="close-list"><li>Tick off finished <button type="button" data-open="threads">Threads</button> and add new ones.</li><li>Add anyone new to the <button type="button" data-open="people">Cast</button></li></ul>
+      <div class="row"><button class="main" id="close-done">Scene closed</button><button type="button" id="next-cancel">Not yet</button></div>
+    </form>
     <form id="next" hidden>
       <h2 id="next-title">Close the scene</h2>
-      <ul id="first-steps"><li>Set your starting meters: pick a sector, or use - and +.</li><li>Write who your crew is and what they want.</li><li>Name the first scene. Then make its Check, ask PROXIE questions, and write what the answers mean.</li></ul>
-      <ul id="close-list"><li>Move the meters for what happened (core p.258 and 259).</li><li>Tick off finished threads and add new ones.</li><li>Add anyone new to the cast.</li></ul>
+      <ul id="first-steps"><li id="step-meters"><button type="button" data-open="pressure">Set your starting meters</button> by hand or from a sector.</li><li id="step-crew"><button type="button" data-open="crew">Add your crew</button> and write what they want.</li><li id="step-job"><button type="button" data-open="job">Roll a job offer</button> or make up your own.</li><li>Name the first scene. Then make its Check, ask PROXIE questions, and write what the answers mean.</li></ul>
+      <button type="button" id="job-next" data-open="job" style="align-self:flex-start" hidden></button>
       <label class="label" for="scene-name" style="margin:0" id="scene-label">Name the next scene</label>
       <input type="text" id="scene-name" maxlength="100" required placeholder="The loading dock">
-      <div class="row"><button class="main">Start the scene</button><button type="button" id="next-cancel">Not yet</button></div>
+      <label class="tick" id="downtime-line"><input type="checkbox" id="downtime">A downtime scene: rest between jobs</label>
+      <div class="row"><button class="main">Start the scene</button></div>
     </form>
   </section>
   <div class="side" id="right">
-    <section class="panel oracle" id="asking" aria-label="Ask PROXIE"><h2>Ask PROXIE</h2>
+    <section class="panel oracle fold" id="asking" aria-label="Ask PROXIE"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Ask PROXIE</span><span class="key" id="asking-key"></span></button></h2>
       <form id="ask" class="stack" style="gap:14px">
         <div class="stack"><label class="label" id="question-label" for="question" style="margin:0">1. Ask it so that YES is good for you</label>
         <textarea id="question" maxlength="500" placeholder="Does the guard let me pass?"></textarea>
@@ -167,7 +211,6 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
         <label class="tick" id="stranger-line" hidden><input type="checkbox" id="stranger">About whether a stranger trusts you: one die lower at surveillance 4 or more</label>
         <div class="stack" id="by-line" hidden><label class="label" for="by" style="margin:0">Who asks? The Style is theirs</label><select id="by"></select></div>
         <label class="tick"><input type="checkbox" id="styled"><span>Spend 1 Style: one step up, no push</span></label><p class="hint" id="styled-why" hidden></p>
-        <label class="tick"><input type="checkbox" id="own">I roll my own dice</label>
         <div class="row" id="typed" hidden></div>
         </div>
         <p id="again" class="warn" role="alert" hidden></p>
@@ -176,12 +219,11 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
         <button type="button" id="sheet-close">Back to the story</button>
       </form>
     </section>
-    <section class="panel" aria-label="Threads and Cast"><h2>Threads</h2><ul class="items" id="thread"></ul><form class="add" data-list="thread"><input type="text" name="text" maxlength="300" required aria-label="An open question or a debt" placeholder="A question or a debt"><button>Add</button></form><h2>Cast</h2><ul class="items" id="cast"></ul><form class="add cast" data-list="cast"><input type="text" name="text" maxlength="300" required aria-label="Name" placeholder="Name"><input type="text" name="attitude" maxlength="300" aria-label="Attitude" placeholder="Attitude"><input type="text" name="location" maxlength="300" aria-label="Location" placeholder="Location"><button>Add</button></form></section>
   </div>
 </div>
 <section id="preview" class="panel" aria-label="Markdown preview" hidden><pre id="markdown" tabindex="0"></pre></section>
 </main>
-<div id="phone" hidden><button type="button" class="main" id="phone-ask">Ask PROXIE</button></div>
+<div id="phone" hidden><p id="phone-levels"></p><button type="button" class="main" id="phone-ask">Ask PROXIE</button><button type="button" id="phone-table">Crew, meters, cast</button></div>
 <dialog id="roll" aria-labelledby="roll-question"><div>
   <p class="q" id="roll-question"></p>
   <div id="box" aria-hidden="true"></div>
@@ -354,10 +396,11 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
 
   // ---- Showing things ----
   function meterMeans(meter, level) {
-    if (level >= 6) return meter === "surveillance" ? "Lockdown." : "Collapse.";
+    if (level >= 6) return meter === "surveillance" ? "Lockdown. TECH and COOL stay 3 Steps down." : "Collapse. BODY and FLEX stay 3 Steps down.";
     if (level < 3) return LEVEL[meter][level] + ".";
     return (meter === "surveillance" ? "TECH and COOL" : "BODY and FLEX") + " " + (level - 2) + (level === 3 ? " Step" : " Steps") + " down.";
   }
+  function showLevels() { $("phone-levels").textContent = "Surveillance " + state.surveillance + ", Survival " + state.survival + ", Edge " + state.edge; }
   function showMeters() {
     METERS.forEach(function (m) {
       $(m).textContent = state[m];
@@ -366,6 +409,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
       $(m + "-bars").replaceChildren.apply($(m + "-bars"), [1, 2, 3, 4, 5, 6].map(function (n) { return el("i", null, state[m] >= n ? { "class": "on" } : {}); }));
     });
     $("stranger-line").hidden = state.surveillance < 4;
+    showLevels();
     var level = about() === "higher" ? Math.max(state.surveillance, state.survival) : state[about()];
     $("twist-at").textContent = level ? "A final roll of " + level + " or less also brings a twist." : "No twists while this meter is 0.";
   }
@@ -383,6 +427,173 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     box.textContent = "System Edge +" + up + ", now " + state.edge + "." + (armed ? " The system is armed: it spends at the next scene or twist." : state.edge >= 3 ? " Still armed." : "");
     edgeTimer = setTimeout(function () { box.hidePopover(); }, 8000);
   }
+  // ---- Closing a scene (p.18) ----
+  function signed(n) { return n > 0 ? "+" + n : String(n); }
+  function isDowntime() { var all = scenes(); return !!all.length && !!all[all.length - 1].data.downtime; }
+  // Every entry that raises a meter, and in a downtime scene one that lowers one.
+  function showClosing() {
+    var rest = isDowntime(), box = $("closing-triggers");
+    function group(title, rows, single) {
+      var d = el("details", null, { "class": "ticks" });
+      d.append(el("summary", title));
+      rows.forEach(function (r) {
+        var label = el("label", null, { "class": "tick" }), input = el("input", null, single ? { type: "radio", name: "recovery" } : { type: "checkbox" });
+        input.dataset.meter = r.meter; input.dataset.row = r.row;
+        label.append(input, el("span", r.t.text));
+        if (r.t.changes.length === 1) label.append(el("b", (single ? METER[r.meter] + " " : "") + signed(r.t.changes[0])));
+        else {
+          var pick = el("select", null, { "aria-label": "How much for " + r.t.text });
+          r.t.changes.forEach(function (c) { pick.append(el("option", (single ? METER[r.meter] + " " : "") + signed(c), { value: c })); });
+          pick.value = single ? r.t.changes[0] : r.t.changes[1]; // in doubt, the higher (p.11)
+          label.append(pick);
+        }
+        d.append(label);
+      });
+      return d;
+    }
+    function rows(meters, lower) { return [].concat.apply([], meters.map(function (m) { return state.triggers[m].map(function (t, i) { return { meter: m, row: i, t: t }; }).filter(function (r) { return r.t.changes[0] < 0 === lower; }); })); }
+    var none = el("label", null, { "class": "tick" }), last = el("input", null, { type: "radio", name: "recovery" });
+    last.checked = true; none.append(last, el("span", "None"));
+    box.replaceChildren.apply(box, (rest ? [group("What the rest did: one entry", rows(METERS, true), true)] : []).concat(METERS.map(function (m) { return group("What raised " + METER[m].toLowerCase(), rows([m], false)); })));
+    if (rest) { box.firstChild.append(none); box.firstChild.open = true; }
+    $("closing-how").textContent = rest ? "A downtime scene brings a meter down by one entry. Even rest can go sideways, so tick what raised one too." : "Tick what happened in this scene (core p.258 and 259). Where there is a choice, take the lower if it was contained, and the higher if it was loud, public or severe.";
+    showClosingSum();
+  }
+  function pickedTriggers() {
+    return [].slice.call($("closing-triggers").querySelectorAll("input:checked")).filter(function (i) { return i.dataset.meter; }).map(function (i) {
+      var pick = i.parentNode.querySelector("select");
+      return { meter: i.dataset.meter, row: Number(i.dataset.row), change: pick ? Number(pick.value) : state.triggers[i.dataset.meter][i.dataset.row].changes[0] };
+    });
+  }
+  function showClosingSum() {
+    var picked = pickedTriggers();
+    $("closing-sum").textContent = METERS.map(function (m) {
+      var to = Math.max(0, Math.min(12, picked.reduce(function (sum, p) { return p.meter === m ? sum + p.change : sum; }, state[m])));
+      return METER[m] + (to === state[m] ? " stays " + to : " " + state[m] + " to " + to);
+    }).join(". ") + ".";
+  }
+  // ---- The debrief, once per job (p.19) ----
+  function debriefForm(job) {
+    var form = el("form", null, { "class": "stack", style: "gap:10px" });
+    form.append(el("p", "Debrief: tick each yes, for each character. Then mark the AP and Rep on the sheet yourself.", { "class": "hint" }));
+    (state.crew.length ? state.crew : [{ name: "Your character" }]).forEach(function (c) {
+      var box = el("details", null, { "class": "ticks" }), sum = el("summary", memberName(c));
+      box.dataset.id = c.id || "";
+      function line(kind, i, text, hint) {
+        var label = el("label", null, { "class": "tick" }), input = el("input", null, { type: "checkbox", "data-kind": kind, "data-row": i }), words = el("span", text);
+        if (hint) words.append(el("br"), el("i", hint));
+        label.append(input, words, el("b", kind === "ap" ? "AP +1" : "Rep " + signed(state.debrief.rep[i].change)));
+        box.append(label);
+      }
+      box.append(sum);
+      state.debrief.ap.forEach(function (q, i) { line("ap", i, q); });
+      state.debrief.rep.forEach(function (q, i) { line("rep", i, q.text, i === 3 ? "Ask PROXIE, judged at your surveillance." : i === 4 ? job.finished.pay : ""); });
+      form.append(box);
+    });
+    form.append(button("Debrief done", function () {
+      jobDo("debrief", { members: [].map.call(form.querySelectorAll("details"), function (box) {
+        function yes(kind) { return [].map.call(box.querySelectorAll("[data-kind=" + kind + "]:checked"), function (i) { return Number(i.dataset.row); }); }
+        return Object.assign({ ap: yes("ap"), rep: yes("rep") }, box.dataset.id && { id: box.dataset.id });
+      }) });
+    }, { "class": "main", "data-job": "debrief" }));
+    return form;
+  }
+  // ---- The job (pp.14 to 16) ----
+  var TABLE_DICE = { d6: [6], d8: [8], d10: [10], d12: [12], "2d6": [6, 6], "2d10": [10, 10], d66: [6, 6] };
+  var JOB_DICE = [10, 10, 6, 6, 6, 6, 10], waited = 0;
+  function offerList(o) {
+    var list = el("dl", null, { "class": "offer" });
+    function line(name, strong, text) { var dd = el("dd"); if (strong) dd.append(el("b", strong), text ? ": " : ""); dd.append(text || ""); list.append(el("dt", name), dd); }
+    line("Client", "", o.client.text); line("Ask", o.ask.name, o.ask.text);
+    line("Target", o.target.word, o.firstTarget ? "rolled again, first " + o.firstTarget : "");
+    line("Place", o.location.name, o.location.district + " district"); line("Payout", "", o.payout.text);
+    return list;
+  }
+  function sectorOf(o) { return state.sectors.filter(function (s) { return s.number === o.location.sector; })[0]; }
+  function myDice(id) { var mine = [].slice.call($(id).querySelectorAll("input")); return mine.every(function (i) { return i.reportValidity(); }) ? mine.length ? { typed: mine.map(function (i) { return Number(i.value); }) } : {} : null; }
+  function jobDo(what, body) {
+    if (busy || !body) return;
+    saveMeters().then(function () { return run(api("POST", "/api/solo/jobs" + (what ? "/" + state.job.id + "/" + what : ""), body)); }).then(function (done) { if (!done) notice($("again").textContent); });
+  }
+  // What can be done with an offer, over the page and in the panel. The Lie's own die is typed in the panel.
+  function offerChoices() {
+    var box = el("div", null, { "class": "stack", style: "gap:10px;width:100%" }), row = el("div", null, { "class": "row" }), label = el("label", null, { "class": "tick" }), tick = el("input", null, { type: "checkbox" }), s = sectorOf(state.job.offer);
+    tick.checked = true;
+    label.append(tick, "Set the meters from " + state.job.offer.location.name + ": surveillance " + s.surveillance + ", survival " + s.survival);
+    row.append(button("Take the job", function () {
+      if ($("own").checked && $("roll").open) { $("roll").close(); $("job-typed").querySelector("input").focus(); return; }
+      var mine = myDice("job-typed");
+      jobDo("take", mine && Object.assign(mine, { meters: tick.checked }));
+    }, { "class": "main", "data-job": "take" }), button("Turn it down", function () { jobDo("decline", {}); }, { "data-job": "decline" }));
+    if (!state.job.offer.firstTarget) row.append(button("New target", function () { jobDo("target", {}); }, { "data-job": "target", title: "Only once, if no meaning for this one lands (p.15)" }));
+    box.append(label, row);
+    return box;
+  }
+  function showJob() {
+    var job = state.job, body = $("job-body"), wasOpen = !!body.querySelector("details[open]");
+    if (job && job.finished) {
+      // Kept as it is while being filled in.
+      if (body.dataset.debrief !== job.id) body.replaceChildren(el("p", "Finished: " + job.offer.ask.name + ", " + job.offer.location.name + ".", { "class": "plain" }), debriefForm(job), button("Skip it, and roll a new offer", function () { jobDo("", myDice("job-typed")); }, { "data-job": "offer" }));
+      body.dataset.debrief = job.id;
+    } else delete body.dataset.debrief;
+    if (job && job.finished) { /* shown above */ }
+    else if (!job) body.replaceChildren(el("p", "No job now. PROXIE can roll one: who is paying, for what, where, and for how much. You can turn it down.", { "class": "hint" }), button("Roll a job offer", function () { jobDo("", myDice("job-typed")); }, { "data-job": "offer" }));
+    else if (!job.taken) body.replaceChildren(offerList(job.offer), offerChoices());
+    else {
+      var lie = el("details");
+      lie.open = wasOpen;
+      lie.append(el("summary", job.taken.surfaced ? "The lie, now out" : "The lie you are holding"), el("p", job.taken.lie.text));
+      var row = el("div", null, { "class": "row" });
+      if (!job.taken.surfaced) row.append(button("The lie surfaces", function () { jobDo("surface", {}); }, { "data-job": "surface" }));
+      row.append(button("Job finished", function () { jobDo("finish", {}); }, { "data-job": "finish" }));
+      body.replaceChildren(offerList(job.offer), lie, row);
+    }
+    body.querySelectorAll("button").forEach(function (b) { b.disabled = busy || !!state.openEventId || state.spendDue; });
+    $("lie-out").hidden = !lieHeld();
+    $("secrets-look").hidden = holding().length === (lieHeld() ? 1 : 0);
+    $("strains").textContent = lieHeld() ? "The job strains." : "The story strains.";
+    $("strains-ask").textContent = $("secrets-look").hidden ? "Does the lie you are holding come out now?" : "Does something you are holding come out now?";
+    $("lie-now").hidden = !strained() || !!state.openEventId || state.spendDue;
+    showTyped();
+  }
+  // ---- The opposition (pp.21 to 25) ----
+  function printedDoctrine() { return $("doctrine-from").selectedOptions[0].parentNode === $("doctrine-from").lastElementChild; }
+  function doctrineList(d, name) {
+    var list = el("dl", null, { "class": "offer" });
+    [["Prefers", d.prefers], ["Breaks", d.breaks], ["Never", d.never]].forEach(function (x) { list.append(el("dt", x[0]), el("dd", x[1])); });
+    if (name) list.prepend(el("strong", name));
+    return list;
+  }
+  var placedFor = null;
+  // The panel keeps this scene's enemies at hand. The table starts at the one for the job's district.
+  function showFoes() {
+    var all = scenes(), from = all.length ? all[all.length - 1].seq : 0, foes = state.events.filter(function (e) { return e.kind === "doctrine" && e.seq > from; });
+    $("foes").replaceChildren.apply($("foes"), foes.map(function (e) { return doctrineList(e.data, e.data.name); }));
+    $("foes-none").hidden = foes.length > 0;
+    $("foe-names").replaceChildren.apply($("foe-names"), state.items.filter(function (i) { return i.list === "cast"; }).map(function (i) { return el("option", null, { value: i.text.slice(0, 100) }); }));
+    if (state.job && state.job.taken && placedFor !== state.job.id) {
+      placedFor = state.job.id;
+      $("doctrine-from").value = ["Harney", "Gannett & Elbert", "Ranchero"].indexOf(state.job.offer.location.district) < 0 ? "corporate" : "street";
+    }
+    showDoctrineForm();
+  }
+  function showDoctrineForm() { $("doctrine-go").textContent = printedDoctrine() ? "Use this doctrine" : "Roll their doctrine"; showTyped(); }
+  function lieHeld() { var job = state.job; return !!job && !!job.taken && !job.finished && !job.taken.surfaced; }
+  // What the player knows and the story does not: the job's Lie and a scenario's secrets, held the same way (p.34).
+  function holding() { return state.aids.filter(function (a) { return a.kind === "secret" && !a.surfaced; }).concat(lieHeld() ? state.job.taken : []); }
+  // The Lie comes out the first time the job strains (p.16). Returns the number of the last event that did it, after the last "Not yet".
+  function strained() {
+    var last = 0, from = holding().map(function (h) { return h.seq; });
+    if (!from.length) return 0;
+    from = Math.min.apply(null, from);
+    state.events.forEach(function (e) {
+      var d = e.data, query = e.kind === "query" ? e : (e.kind === "push" || e.kind === "accept") && eventOf(d.queryId);
+      if (e.seq <= Math.max(from, waited)) return;
+      var no = query && query.data.check && state.openEventId !== query.id && /^no/.test(d.answer || "no") && !(e.kind === "query" && query.data.open);
+      if (no || d.twist || (e.kind === "roll" && (d.pushed || d).outcome === "Failed")) last = e.seq;
+    });
+    return last;
+  }
   function showEdge() {
     tellEdge();
     var left = 3 - state.edge, bars = [];
@@ -392,6 +603,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     $("edge-bars").replaceChildren.apply($("edge-bars"), bars);
     $("edge-is").textContent = left > 0 ? left + " more and the system is armed." : state.spendDue ? "Armed (3+), and it spends now." : "Armed (3+). It spends at the next scene or twist.";
     $("edge-empty").hidden = !state.edge;
+    showLevels();
   }
   function memberName(c) { return (c.name || "").trim() || "(unnamed)"; }
   function showCrew() {
@@ -400,6 +612,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     $("members").replaceChildren.apply($("members"), crew.map(function (c) {
       var box = el("div", null, { "class": "member", "data-member": c.id }), top = el("div"), who = el("div"), stats = el("dl", null, { "class": "stats" }), row = el("div", null, { "class": "row" });
       who.append(el("b", memberName(c)), [c.concept, c.profession].filter(Boolean).join(" / "));
+      who.append(el("span", [["Style", c.style], ["Health", c.health], ["Resolve", c.resolve]].map(function (s) { return s[0] + " " + (s[1] == null ? "-" : s[1]); }).join(", "), { "class": "brief" }));
       top.append(who, el("a", "Open sheet", { "class": "open", href: "/" + location.hash + "&character=" + c.id, "aria-label": "Open the sheet of " + memberName(c) }));
       [["Health", c.health], ["Resolve", c.resolve], ["Firewall", c.firewall], ["Style", c.style]].forEach(function (s) {
         var d = el("div"), value = el("dd");
@@ -434,7 +647,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   function showTyped() {
     var own = $("own").checked;
     $("typed").hidden = !own;
-    [["typed", rolled()[2]], ["spend-typed", [10]]].forEach(function (t) {
+    [["typed", rolled()[2]], ["spend-typed", [10]], ["table-typed", TABLE_DICE[$("table-die").value]], ["doctrine-typed", printedDoctrine() ? [] : [10]], ["job-typed", !state.job || state.job.finished ? JOB_DICE : state.job.taken ? [] : [10]]].forEach(function (t) {
       var sizes = own ? t[1].join() : "";
       if ($(t[0]).dataset.sizes === sizes) return;
       $(t[0]).dataset.sizes = sizes;
@@ -468,6 +681,12 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   // What an event says beyond its headline, in the story and over the page.
   function details(event) {
     var d = event.data, parts = [];
+    if (event.kind === "job") parts.push(offerList(d));
+    if (event.kind === "take") parts.push(el("p", d.lie.text, { "class": "say" }), el("p", "D10 = " + d.lie.roll + (d.typed ? " (your die)" : "") + ". Read it, then hold it. It comes out the first time the job strains: a failed roll that matters, a Check that comes back NO, or a twist that touches the work.", { "class": "dice" }));
+    if (event.kind === "doctrine") parts.push(doctrineList(d));
+    if (event.kind === "secret") parts.push(el("p", d.text, { "class": "say" }));
+    if (event.kind === "table") parts.push(diceLine(d, []));
+    if (event.kind === "surface") parts.push(el("p", d.lie.text, { "class": "say" }));
     if (event.kind === "keywords") parts.push(el("p", "D66 = " + d.action.dice.join("") + " and " + d.subject.dice.join("") + (d.rerollOf ? ". Second and last search." : "."), { "class": "dice" }));
     if (event.kind === "query") parts.push(diceLine(d, [d.styled ? "1 Style spent: one step up, no push. The system gains 1 Edge" + (d.edge ? ", now " + d.edge + (d.edge >= 3 ? ": armed" : "") : "") : "", stranger(d) ? "One die lower for a stranger" : ""].filter(Boolean)));
     if (event.kind === "spend") parts.push(el("p", d.text, { "class": "say" }), el("p", "D10 = " + d.roll + (d.typed ? " (your die)" : "") + ". Edge " + d.from + " to " + d.to + (d.sentience ? ". AI sentience is now " + d.sentience : "") + ".", { "class": "dice" }));
@@ -483,6 +702,12 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   }
   function headline(event) {
     var d = event.data;
+    if (event.kind === "job") return d.ask.name + " / " + d.target.word;
+    if (event.kind === "take") return "The lie";
+    if (event.kind === "surface") return "The lie surfaces";
+    if (event.kind === "secret") return "A secret surfaces";
+    if (event.kind === "table") return String(d.total);
+    if (event.kind === "doctrine") return d.name;
     if (event.kind === "spend") return d.held ? d.name + ": it holds" : d.name;
     if (event.kind === "keywords") return d.action.word + " / " + d.subject.word;
     return d.answer ? ANSWER[d.answer][0] : "NO stands";
@@ -501,6 +726,11 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   function card(event) {
     var d = event.data, body = el("div"), face = "//", meta = "Keyword search";
     if (event.kind === "spend") { face = d.roll; meta = "The system spends // " + { sprawl: "Sprawl", combat: "Combat", system: "Hacking" }[d.context]; }
+    if (event.kind === "job") meta = "A job offer";
+    if (event.kind === "doctrine") { meta = "Doctrine // " + $("doctrine-from").querySelector("[value=" + d.from + "]").textContent; face = d.roll || "//"; }
+    if (event.kind === "surface") meta = "The job";
+    if (event.kind === "secret") meta = "Scenario";
+    if (event.kind === "table") { meta = d.name; face = d.total; }
     if (event.kind === "query") {
       var c = CONFIDENCE.filter(function (x) { return x[0] === d.confidence; })[0];
       face = Math.max.apply(null, d.dice.map(function (x) { return x.value; }));
@@ -519,18 +749,33 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     return li;
   }
   function canSearchAgain(event) { return !event.data.rerollOf && !state.events.some(function (e) { return e.kind === "keywords" && e.data.rerollOf === event.id; }); }
-  function entry(event) {
+  // The title above names the scene being played. It is named again only below an earlier one that is open.
+  function entry(event, apart) {
     var d = event.data;
     if (event.kind === "scene") {
-      var all = scenes(), n = all.indexOf(event) + 1;
-      return el("div", "Scene " + n + ": " + d.title, { "class": "scene", id: "scene-" + n, role: "heading", "aria-level": "2" });
+      return el("div", sceneName(event), { "class": apart ? "scene" : "scene now", id: "scene-" + event.seq, role: "heading", "aria-level": "2" });
     }
     if (event.kind === "roll") return rollCard(event);
+    if (event.kind === "close") return el("p", "The scene closes. " + (METERS.filter(function (m) { return d.from[m] !== d.to[m]; }).map(function (m) { return METER[m] + " " + d.from[m] + " to " + d.to[m]; }).concat(d.emptied ? "System Edge " + d.emptied + " to 0, the job is behind you" : []).join(", ") || "The meters stay as they are") + "." + (d.triggers.length ? " " + d.triggers.map(function (t) { return t.text + " (" + signed(t.change) + ")"; }).join(". ") + "." : ""), { "class": "move" });
+    if (event.kind === "debrief") return el("p", "Debrief. " + d.members.map(function (m) { return m.name + ": AP " + signed(m.ap) + ", Rep " + signed(m.rep); }).join(". ") + ". Mark it on the sheet.", { "class": "move" });
+    if (event.kind === "take") return el("p", "The job is taken, and its lie is held." + (d.meters ? " Meters set for " + state.events.filter(function (e) { return e.id === d.jobId; })[0].data.location.name + ": Surveillance " + d.meters.surveillance + ", Survival " + d.meters.survival + "." : ""), { "class": "move" });
+    if (event.kind === "decline" || event.kind === "finish") return el("p", "Job " + (event.kind === "finish" ? "finished" : "turned down") + ": " + d.ask + ", " + d.place + ".", { "class": "move" });
     if (event.kind === "style") return el("p", d.by.name + " spends 1 Style. System Edge " + d.edge + ".", { "class": "move" });
+    if (event.kind === "track") return el("p", d.name + " " + d.from + " to " + d.to + "." + (d.note ? " " + d.note : ""), { "class": "move" });
     if (event.kind === "edge") return el("p", "System Edge " + d.from + " to " + d.to + ".", { "class": "move" });
     if (event.kind !== "meters") return card(event);
     var moves = METERS.filter(function (m) { return d.from[m] !== d.to[m]; }).map(function (m) { return METER[m] + " " + d.from[m] + " to " + d.to[m]; }).join(", ");
     return el("p", d.sector ? "Sector " + d.sector.number + ", " + d.sector.name + ". Surveillance " + d.to.surveillance + ", Survival " + d.to.survival + "." : moves || "Meters unchanged", { "class": "move" });
+  }
+  var unfolded = {}, printing = false;
+  function sceneName(event) { return "Scene " + (scenes().indexOf(event) + 1) + ": " + event.data.title + (event.data.downtime ? " // downtime" : ""); }
+  function sceneHead(name, seq, open) {
+    var head = el("div", null, { "class": open ? "scene" : "scene past", id: "scene-" + seq, role: "heading", "aria-level": "2" });
+    var by = button("", function () { if (open && key(active) === seq) writeAt(lastSeq()); unfolded[seq] = !open; showLog(); $("scene-" + seq).querySelector("button").focus(); }, { "aria-expanded": open });
+    function key(at) { var s = scenes().filter(function (x) { return x.seq <= at; }).pop(); return s ? s.seq : 0; }
+    by.append(el("span", name), el("span", open ? "Fold" : "Read"));
+    head.append(by);
+    return head;
   }
   function showLog() {
     var focused = editor.hasFocus(), out = [], events = state.events;
@@ -545,11 +790,22 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
       }
       out.push.apply(out, parts);
     }
+    // Only the scene being played is written out. An earlier one is its name, until opened.
+    var starts = scenes(), last = starts.length ? starts[starts.length - 1].seq : 0;
+    function sceneOf(seq) { return starts.filter(function (s) { return s.seq <= seq; }).pop(); }
+    function key(seq) { var s = sceneOf(seq); return s ? s.seq : 0; }
+    var keep = [active].concat(Object.keys(drafts), Object.keys(clashes)).map(function (seq) { return key(Number(seq)); });
+    function shown(seq) { var k = key(seq); return printing || k === last || unfolded[k] || keep.indexOf(k) >= 0; }
     if (events.length && events[0].seq > 1) out.push(el("p", "The start of this long story is in the Markdown.", { "class": "plain" }));
-    else after(0, events[0]);
+    else {
+      if (last) out.push(sceneHead("Before the first scene", 0, shown(0)));
+      if (shown(0)) after(0, events[0]);
+    }
     events.forEach(function (e, i) {
-      if (!folded(e)) out.push(entry(e));
-      after(e.seq, events[i + 1]);
+      if (e.kind === "scene" && e.seq !== last) out.push(sceneHead(sceneName(e), e.seq, shown(e.seq)));
+      else if (!shown(e.seq)) return;
+      else if (!folded(e)) out.push(entry(e, e.kind === "scene" && (printing || shown(0) || starts.some(function (s) { return s.seq !== last && shown(s.seq); }))));
+      if (shown(e.seq)) after(e.seq, events[i + 1]);
     });
     $("log").replaceChildren.apply($("log"), out);
     if (focused) editor.refocus();
@@ -559,33 +815,130 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     var all = scenes(), now = all[all.length - 1];
     var checked = !!now && state.events.some(function (e) { return e.seq > now.seq && e.data.check; });
     $("title").textContent = now ? "Scene " + all.length + ": " + now.data.title : state.name;
-    var at = !now ? 0 : closing ? 4 : state.spendDue ? 2 : checked ? 3 : 1;
+    var shut = !!now && state.events.some(function (e) { return e.kind === "close" && e.seq > now.seq; });
+    if (shut) closing = false;
+    var at = !now ? 0 : closing || shut ? 4 : state.spendDue ? 2 : checked ? 3 : 1;
     $("steps").replaceChildren.apply($("steps"), ["Frame", "Check", "Spend", "Play", "Close"].map(function (s, i) {
       return el("li", i + 1 + " " + s, i === at ? { "aria-current": "step" } : i < at ? { "class": "done" } : {});
     }));
     $("check-now").hidden = at !== 1;
     $("spend-now").hidden = !state.spendDue || !!state.openEventId;
-    $("close-scene").hidden = !now || closing;
-    $("next").hidden = !!now && !closing;
-    $("next-cancel").hidden = $("close-list").hidden = !now;
+    $("close-scene").hidden = !now || closing || shut;
+    $("next").hidden = !!now && !shut;
+    $("closing").hidden = !closing;
+    showFolds();
+    $("downtime-line").hidden = !now || !!(state.job && state.job.taken && !state.job.finished);
+    if ($("downtime-line").hidden) $("downtime").checked = false;
     $("first-steps").hidden = !!now;
-    $("next-title").textContent = now ? "Close the scene" : "Frame the first scene";
+    $("next-title").textContent = now ? "Frame the next scene" : "Frame the first scene";
     $("scene-label").textContent = now ? "Name the next scene" : "Name the scene";
     $("scenes").replaceChildren.apply($("scenes"), all.length ? all.map(function (s, i) {
       var li = el("li");
-      li.append(button(i + 1 + ". " + s.data.title, function () { $("scene-" + (i + 1)).scrollIntoView(); }));
+      li.append(button(i + 1 + ". " + s.data.title, function () { unfolded[s.seq] = true; showLog(); showSheet(false); (s === now ? $("title") : $("scene-" + s.seq)).scrollIntoView(); }));
       return li;
     }) : [el("li", "No scenes yet.", { "class": "plain" })]);
   }
-  function show() { showMeters(); showEdge(); showCrew(); showLog(); lock(); saved(); }
+  // ---- Folding panels ----
+  // A panel is open because the player left it so, or because this moment of the scene needs it.
+  var FOLDS = ["pressure", "crew", "threads", "people", "job", "opposition", "scenario", "so-far", "settings", "asking"], needed = {}, left = ["threads", "people"];
+  try { left = JSON.parse(localStorage.getItem("ts-solo-open")) || left; } catch (e) { /* the usual ones */ }
+  function fold(id, open) { $(id).classList.toggle("out", open); $(id).querySelector(".fold-by").setAttribute("aria-expanded", open); }
+  function showFolds() {
+    var all = scenes(), now = all[all.length - 1], job = state.job, open = state.items.filter(function (i) { return i.list === "thread" && !i.done; }).length;
+    var shut = !!now && state.events.some(function (e) { return e.kind === "close" && e.seq > now.seq; }), foes = state.events.filter(function (e) { return e.kind === "doctrine" && now && e.seq > now.seq; });
+    var asks = state.openEventId || now && !shut && !closing && !state.spendDue;
+    var need = { threads: closing, people: closing, job: !!job && (!job.taken || !!job.finished), asking: !!asks };
+    FOLDS.forEach(function (id) {
+      if (needed[id] === !!need[id]) return;
+      needed[id] = !!need[id];
+      fold(id, needed[id] || left.indexOf(id) >= 0);
+    });
+    $("asking-key").textContent = !now ? "once a scene starts" : state.spendDue ? "the system goes first" : "between scenes";
+    $("threads-key").textContent = open ? open + " open" : "none open";
+    $("people-key").textContent = state.items.filter(function (i) { return i.list === "cast"; }).length || "nobody yet";
+    $("job-key").textContent = !job ? "none" : job.finished ? "debrief to do" : (job.taken ? "" : "offer: ") + job.offer.ask.name.toLowerCase() + ", " + job.offer.location.name;
+    $("opposition-key").textContent = foes.map(function (e) { return e.data.name; }).join(", ") || "none here";
+    var held = state.aids.filter(function (a) { return a.kind === "secret" && !a.surfaced; }).length, tracks = state.aids.filter(function (a) { return a.kind === "track"; });
+    $("scenario-key").textContent = tracks.map(function (t) { return t.name + " " + t.at; }).concat(held ? held + (held === 1 ? " secret" : " secrets") : []).join(", ") || "none";
+    $("so-far-key").textContent = all.length + (all.length === 1 ? " scene" : " scenes");
+    $("settings-key").textContent = $("own").checked ? "your own dice" : "";
+    $("step-meters").hidden = state.events.some(function (e) { return e.kind === "meters" || e.kind === "take"; }); $("step-crew").hidden = state.crew.length > 0; $("step-job").hidden = !!job;
+    $("job-next").hidden = !now && !job || !!job && !!job.taken && !job.finished;
+    $("job-next").textContent = !job ? "Roll a job offer" : job.finished ? "Debrief the finished job" : "Answer the job offer";
+    showLevels();
+    $("crew-add").classList.toggle("first", !state.crew.length);
+  }
+  // Brings a panel up from anywhere: on a small screen, over the story.
+  function openPanel(id) {
+    fold(id, true);
+    document.body.classList.remove("sheet"); document.body.classList.add("table");
+    $(id).scrollIntoView({ block: "nearest" });
+    $(id).querySelector(".fold-by").focus();
+  }
+  // ---- Scenario tools ----
+  function askAid(promise) { return promise.catch(function (e) { notice(e.message); return null; }); }
+  function aidMoved(out, aid) { Object.assign(aid, out.aid); return out.event ? add(out).then(show) : showFolds(); }
+  var openSecrets = {}, openTracks = {}, trackSaves = {};
+  function trackRow(t) {
+    var box = el("div", null, { "class": "track", "data-aid": t.id }), top = el("div"), at = el("output", t.at), note = el("p", t.notes[t.at] || "", { "class": "hint" }), steps = el("details");
+    // Several quick steps are one entry in the story, as with the meters.
+    function move(by) {
+      t.at = Math.max(t.low, Math.min(t.high, t.at + by));
+      at.textContent = t.at; note.textContent = t.notes[t.at] || "";
+      if (trackSaves[t.id]) clearTimeout(trackSaves[t.id].timer);
+      function save() {
+        clearTimeout(trackSaves[t.id].timer); delete trackSaves[t.id];
+        askAid(api("PATCH", "/api/solo/aids/" + t.id, { at: t.at })).then(function (out) { return out ? aidMoved(out, t) : load().then(show); });
+      }
+      trackSaves[t.id] = { save: save, timer: setTimeout(save, SAVE_DELAY_MS) };
+    }
+    top.append(el("strong", t.name), button("-", function () { move(-1); }, { "aria-label": "Lower " + t.name }), at, button("+", function () { move(1); }, { "aria-label": "Raise " + t.name }), button("\u00d7", function () { removeAid(t); }, { "aria-label": "Remove " + t.name }));
+    steps.append(el("summary", "What each step does"));
+    steps.open = !!openTracks[t.id];
+    steps.addEventListener("toggle", function () { openTracks[t.id] = steps.open; });
+    for (var n = t.low; n <= t.high; n++) (function (n) {
+      var line = el("label"), input = el("input", null, { type: "text", maxlength: "300", "aria-label": t.name + ", step " + n });
+      input.value = t.notes[n] || "";
+      input.addEventListener("change", function () {
+        var notes = {}; notes[n] = input.value;
+        askAid(api("PATCH", "/api/solo/aids/" + t.id, { notes: notes })).then(function (out) { if (out) { t.notes = out.aid.notes; note.textContent = t.notes[t.at] || ""; } });
+      });
+      line.append(el("b", n), input);
+      steps.append(line);
+    })(n);
+    box.append(top, note, steps);
+    return box;
+  }
+  function removeAid(a) { askAid(api("DELETE", "/api/solo/aids/" + a.id)).then(function (out) { if (out) { state.aids.splice(state.aids.indexOf(a), 1); showAids(); } }); }
+  function showAids() {
+    var secrets = state.aids.filter(function (a) { return a.kind === "secret"; });
+    $("scenario-none").hidden = state.aids.length > 0;
+    // Closed until opened, so a glance at the panel gives nothing away. One that is out is in the story.
+    $("secrets").replaceChildren.apply($("secrets"), secrets.map(function (a, i) {
+      if (a.surfaced) return "";
+      var box = el("details", null, { "class": "ticks", "data-aid": a.id }), row = el("div", null, { "class": "row" });
+      box.open = !!openSecrets[a.id];
+      box.addEventListener("toggle", function () { openSecrets[a.id] = box.open; });
+      row.append(button("It surfaces", function () {
+        if (busy) return;
+        saveMeters().then(function () { return run(api("POST", "/api/solo/aids/" + a.id + "/surface").then(function (out) { a.surfaced = true; return out; })); }).then(function (done) { if (!done) notice($("again").textContent); showAids(); });
+      }), button("Remove", function () { removeAid(a); }));
+      box.append(el("summary", "Secret " + (i + 1)), el("p", a.text), row);
+      return box;
+    }));
+    $("tracks").replaceChildren.apply($("tracks"), state.aids.filter(function (a) { return a.kind === "track"; }).map(trackRow));
+    showFolds();
+  }
+  function show() { showMeters(); showEdge(); showCrew(); showJob(); showFoes(); showLog(); lock(); saved(); }
 
   // ---- Threads and Cast ----
+  var allThreads = false;
   function showItems() {
     ["thread", "cast"].forEach(function (list) {
-      $(list).replaceChildren.apply($(list), state.items.filter(function (i) { return i.list === list; }).map(function (item) {
+      $(list).replaceChildren.apply($(list), state.items.filter(function (i) { return i.list === list && (allThreads || !i.done); }).map(function (item) {
         var li = el("li", null, item.done ? { "class": "done" } : {});
         function change(body) {
-          api("PATCH", "/api/solo/items/" + item.id, body).then(function (out) { Object.assign(item, out.item); li.className = item.done ? "done" : ""; }, function (e) { notice(e.message); showItems(); });
+          api("PATCH", "/api/solo/items/" + item.id, body).then(function (out) { Object.assign(item, out.item); if ("done" in body) showItems(); }, function (e) { notice(e.message); showItems(); });
         }
         function line(field, label) {
           var text = el("textarea", null, { rows: "1", maxlength: "300", placeholder: "Not set", "aria-label": label });
@@ -612,6 +965,9 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
         return li;
       }));
     });
+    var done = state.items.filter(function (i) { return i.done; }).length;
+    $("finished").hidden = !done; $("finished").textContent = (allThreads ? "Hide " : "Show ") + done + " finished"; $("finished").setAttribute("aria-expanded", allThreads);
+    showFolds();
   }
 
   // ---- Dice, over the page ----
@@ -631,11 +987,15 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   function diceOf(event) {
     var d = event.data;
     if (event.kind === "spend") return [{ size: 10, value: d.roll, kind: "base" }];
+    if (event.kind === "take") return [{ size: 10, value: d.lie.roll, kind: "base" }];
+    if (event.kind === "job") return [[10, d.client.roll], [10, d.ask.roll], [6, d.target.dice[0]], [6, d.target.dice[1]], [6, d.location.dice[0]], [6, d.location.dice[1]], [10, d.payout.roll]].map(function (x) { return { size: x[0], value: x[1], kind: "base" }; });
+    if (event.kind === "surface" || event.kind === "secret") return [];
+    if (event.kind === "doctrine") return d.roll ? [{ size: 10, value: d.roll, kind: "base" }] : [];
     var base = (event.kind === "keywords" ? d.action.dice.concat(d.subject.dice).map(function (v) { return { size: 6, value: v }; }) : d.dice || []).map(function (x) { return { size: x.size, value: x.value, kind: "base" }; });
     return d.twist ? base.concat({ size: 10, value: d.twist.roll, kind: base.length ? "twist" : "base" }) : base;
   }
   function openRoll(event) {
-    var asked = event.kind === "spend" ? "The system spends" : event.data.question || eventOf(event.data.queryId).data.question;
+    var asked = ({ spend: "The system spends", job: "A job offer", take: "The job is yours. One more roll", doctrine: "How they fight", table: event.data.name })[event.kind] || event.data.question || eventOf(event.data.queryId).data.question;
     $("roll-question").textContent = asked;
     $("said").textContent = "Rolling";
     $("told").replaceChildren(); $("choice").hidden = $("continue").hidden = true;
@@ -647,7 +1007,8 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     $("told").replaceChildren.apply($("told"), details(event));
     $("choice").hidden = !open;
     $("choice").replaceChildren(open ? choices(event) : "");
-    $("continue").textContent = open ? "Decide later" : "Write what it means";
+    if (event.kind === "job") { open = true; $("choice").hidden = false; $("choice").replaceChildren(offerChoices()); }
+    $("continue").textContent = open ? "Decide later" : event.kind === "take" ? "Hold it" : "Write what it means";
     $("continue").className = open ? "" : "main";
     $("continue").hidden = false;
     if ($("roll").open) (open ? $("choice").querySelector("button") : $("continue")).focus();
@@ -667,6 +1028,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
       $("name").textContent = data.name; document.title = data.name;
       writeAt(lastSeq());
       showItems();
+      showAids();
     });
   }
   // Puts a recorded event in the story, and a fresh writing place after it.
@@ -675,15 +1037,17 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     state.events.push(out.event);
     METERS.concat("openEventId", "edge", "spendDue").forEach(function (k) { state[k] = out[k]; });
     if (out.crew) state.crew = out.crew;
-    if (["meters", "edge", "style"].indexOf(out.event.kind) < 0 || !editor.hasFocus()) writeAt(out.event.seq); // a meter move must not interrupt a sentence
+    if ("job" in out) state.job = out.job;
+    if (out.items) { state.items = out.items; showItems(); }
+    if (["meters", "edge", "style", "track"].indexOf(out.event.kind) < 0 || !editor.hasFocus()) writeAt(out.event.seq); // a meter move must not interrupt a sentence
     return Promise.resolve();
   }
   function run(promise) {
     busy = true; lock(); $("again").hidden = true;
     saveNotes();
     return promise.then(function (out) {
-      var dice = diceOf(out.event), landed = Promise.resolve();
-      document.body.classList.remove("sheet");
+      var dice = out.dice || diceOf(out.event), landed = Promise.resolve();
+      document.body.classList.remove("sheet", "table");
       if (dice.length) { openRoll(out.event); landed = throwDice(dice, out.event.data.answer === "no-and"); }
       return landed.then(function () { return add(out); }).then(function () {
         if (dice.length) told(out.event);
@@ -797,12 +1161,12 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   }
   function startScene(title) {
     if (busy) return;
-    saveMeters().then(function () { return run(api("POST", "/api/solo/scenes", { title: title })); }).then(function (done) {
+    saveMeters().then(function () { return run(api("POST", "/api/solo/scenes", $("downtime").checked ? { title: title, downtime: true } : { title: title })); }).then(function (done) {
       if (!done) { notice($("again").textContent); return; }
-      closing = false; $("scene-name").value = ""; showScenes();
+      closing = false; $("downtime").checked = false; $("scene-name").value = ""; showScenes();
     });
   }
-  function showSheet(on) { document.body.classList.toggle("sheet", on); if (on) (checking ? $("go") : $("question")).focus(); }
+  function showSheet(on) { document.body.classList.remove("table"); document.body.classList.toggle("sheet", on); if (on) fold("asking", true); if (on) (checking ? $("go") : $("question")).focus(); }
 
   function markdown() { saveNotes(); return saveMeters().then(notesSaved).then(function () { return api("GET", "/api/solo/markdown"); }).then(function (out) { return out.markdown; }); }
   // Waits a few seconds for writing that is still on its way, so the file has it.
@@ -837,18 +1201,41 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   ["by", "styled"].forEach(function (id) { $(id).addEventListener("change", showStyled); });
   $("meter").addEventListener("change", showMeters);
   $("stranger").addEventListener("change", showStyled);
-  $("own").addEventListener("change", function () { showTyped(); if (state.openEventId) showLog(); });
+  // Kept on this device, so a visit to a character sheet does not hand the dice back to the app.
+  try { $("own").checked = localStorage.getItem("ts-solo-own") === "1"; } catch (e) { /* only for this visit */ }
+  $("own").addEventListener("change", function () { try { localStorage.setItem("ts-solo-own", $("own").checked ? "1" : "0"); } catch (e) { /* only for this visit */ } showTyped(); showFolds(); if (state.openEventId) showLog(); });
   $("question").addEventListener("input", function () { showKind(); $("again").hidden = true; });
   $("yes-no-after-all").addEventListener("click", function () { isYesNo = true; showKind(); $("question").focus(); });
   $("ask").addEventListener("submit", function (e) { e.preventDefault(); ask(false); });
   ["keywords", "search-now"].forEach(function (id) { $(id).addEventListener("click", function () { search(false); }); });
   $("check").addEventListener("click", function () { setChecking(true); showSheet(true); });
   $("check-cancel").addEventListener("click", function () { setChecking(false); $("question").focus(); });
-  $("close-scene").addEventListener("click", function () { closing = true; showScenes(); $("next").scrollIntoView({ block: "nearest" }); });
+  $("close-scene").addEventListener("click", function () { closing = true; showClosing(); showScenes(); $("closing").scrollIntoView({ block: "nearest" }); });
+  $("closing").addEventListener("change", showClosingSum);
+  $("closing").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (busy) return;
+    saveMeters().then(function () { return run(api("POST", "/api/solo/closes", { triggers: pickedTriggers() })); }).then(function (done) { if (done) { closing = false; showScenes(); $("next").scrollIntoView({ block: "nearest" }); } else notice($("again").textContent); });
+  });
   $("next-cancel").addEventListener("click", function () { closing = false; showScenes(); });
   $("next").addEventListener("submit", function (e) { e.preventDefault(); startScene($("scene-name").value); });
   $("phone-ask").addEventListener("click", function () { showSheet(true); });
-  $("sheet-close").addEventListener("click", function () { showSheet(false); });
+  ["sheet-close", "table-close"].forEach(function (id) { $(id).addEventListener("click", function () { showSheet(false); }); });
+  $("phone-table").addEventListener("click", function () { document.body.classList.add("table"); $("left").scrollTop = 0; $("left").querySelector(".fold-by").focus(); });
+  document.querySelectorAll("[data-open]").forEach(function (b) { b.addEventListener("click", function () { openPanel(b.dataset.open); }); });
+  FOLDS.forEach(function (id) {
+    $(id).querySelector(".fold-by").addEventListener("click", function () {
+      var open = !$(id).classList.contains("out");
+      fold(id, open);
+      if (id === "asking") return;
+      left = left.filter(function (x) { return x !== id; }).concat(open ? [id] : []);
+      try { localStorage.setItem("ts-solo-open", JSON.stringify(left)); } catch (e) { /* only for this visit */ }
+    });
+  });
+  $("menu").addEventListener("click", function () { this.setAttribute("aria-expanded", document.querySelector("header").classList.toggle("out")); });
+  $("finished").addEventListener("click", function () { allThreads = !allThreads; showItems(); });
+  window.addEventListener("beforeprint", function () { if (state) { printing = true; showLog(); } });
+  window.addEventListener("afterprint", function () { if (state) { printing = false; showLog(); } });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("roll").open) showSheet(false); });
   tools.querySelectorAll("[data-format]").forEach(function (b) {
     b.addEventListener("mousedown", function (e) { e.preventDefault(); }); // keeps the cursor in the writing
@@ -874,6 +1261,34 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     if (mine) body.typed = [Number(mine.value)];
     saveMeters().then(function () { return run(api("POST", "/api/solo/spends", body)); });
   });
+  $("doctrine-from").addEventListener("change", showDoctrineForm);
+  $("doctrine").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var body = myDice("doctrine-typed");
+    if (busy || !body) return;
+    body.name = $("foe").value.trim(); body.from = $("doctrine-from").value;
+    saveMeters().then(function () { return run(api("POST", "/api/solo/doctrines", body)); }).then(function (done) { if (done) $("foe").value = ""; else notice($("again").textContent); });
+  });
+  $("add-secret").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var input = this.querySelector("input");
+    askAid(api("POST", "/api/solo/aids", { kind: "secret", text: input.value })).then(function (out) { if (out) { state.aids.push(out.aid); input.value = ""; showAids(); } });
+  });
+  $("add-track").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var f = this;
+    askAid(api("POST", "/api/solo/aids", { kind: "track", name: f.elements.name.value, low: Number(f.elements.low.value), high: Number(f.elements.high.value) })).then(function (out) { if (out) { state.aids.push(out.aid); f.reset(); showAids(); } });
+  });
+  $("table-die").addEventListener("change", showTyped);
+  $("table-roll").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var body = myDice("table-typed");
+    if (busy || !body) return;
+    body.name = $("table-name").value; body.die = $("table-die").value;
+    saveMeters().then(function () { return run(api("POST", "/api/solo/tables", body)); }).then(function (done) { if (!done) notice($("again").textContent); });
+  });
+  $("lie-out").addEventListener("click", function () { jobDo("surface", {}); });
+  $("lie-wait").addEventListener("click", function () { waited = strained(); showJob(); toWriter(); });
   $("owed-go").addEventListener("click", function () { showSheet(false); $("spend-now").scrollIntoView({ block: "center" }); $("spend").focus(); });
   $("crew-new").addEventListener("click", function () {
     addMember().then(function (id) { saveNotes(); return notesSaved().then(function () { location.href = "/" + location.hash + "&character=" + id; }); }).catch(function (e) { crewSaid(e.message); });
@@ -907,7 +1322,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     }, function (e) { notice(e.message); });
   });
   window.addEventListener("online", function () { if (state) saveNotes(); });
-  document.addEventListener("visibilitychange", function () { if (document.hidden && state) { saveNotes(); if (!busy) saveMeters(); } else refresh(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden && state) { saveNotes(); Object.keys(trackSaves).forEach(function (id) { trackSaves[id].save(); }); if (!busy) saveMeters(); } else refresh(); });
   $("copy").addEventListener("click", function () {
     navigator.clipboard.writeText(location.href).then(function () { $("copy").textContent = "Copied"; setTimeout(function () { $("copy").textContent = "Copy link"; }, 2000); }, function () { notice("Copy the address from your browser's address bar."); });
   });
@@ -918,13 +1333,13 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     $("sector").replaceChildren.apply($("sector"), [el("option", "Pick a sector", { value: "" })].concat(state.sectors.map(function (s) {
       return el("option", s.number + " " + s.name + " (" + s.surveillance + " / " + s.survival + ")", { value: s.number });
     })));
-    $("views").hidden = $("download").hidden = false;
+    $("views").hidden = $("download").hidden = $("menu").hidden = false;
     view("journal"); show(); showTyped(); saveNotes();
     if (state.events.length && writer.getBoundingClientRect().bottom > innerHeight) writer.scrollIntoView({ block: "center" });
   }
   function start() {
     var part = /^#(adventure|id)=(.+)$/.exec(location.hash);
-    ["sign-in", "create", "play", "copy", "views", "download", "phone", "preview"].forEach(function (id) { $(id).hidden = true; });
+    ["sign-in", "create", "play", "copy", "views", "download", "menu", "phone", "preview"].forEach(function (id) { $(id).hidden = true; });
     notice("");
     if (!part) {
       accountCall("GET", "session").then(function (s) {
@@ -952,7 +1367,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
       notice("");
       $("keep").replaceChildren(saveBox("adventure", function () { return access; }));
       if (!state.events.length && !signedIn) accountCall("GET", "saved", access).then(function (s) {
-        if (!s.savedTo) notice("Bookmark this page now, or save the adventure to your email under Keep this adventure. Without either there is no way back to it.");
+        if (!s.savedTo) notice("Bookmark this page now, or save the adventure to your email under Dice and saving. Without either there is no way back to it.");
       }, function () {});
       $("copy").hidden = signedIn;
       opened();

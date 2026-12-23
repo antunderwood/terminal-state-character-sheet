@@ -30,6 +30,22 @@ export interface DieResult {
 
 export type Attribute = "body" | "flex" | "tech" | "cool";
 
+// Surveillance weighs on TECH and COOL, survival on BODY and FLEX (core p.258).
+export interface Pressure {
+  meter: "surveillance" | "survival";
+  level: number;
+  steps: number;
+}
+// Level 3 is one Step down, 4 two and 5 three. From 6 the table names a Lockdown or Collapse and no Steps; a ruling
+// keeps the three, so that a rise never makes a roll easier.
+export function pressureOn(attribute: Attribute, meters: { surveillance: number; survival: number }): Pressure | null {
+  const meter = attribute === "tech" || attribute === "cool" ? "surveillance" : "survival";
+  const level = meters[meter];
+  return level < 3 ? null : { meter, level, steps: Math.min(level - 2, 3) };
+}
+// The Condition each attribute takes (core p.60).
+export const CONDITIONS: Record<Attribute, string> = { body: "Wounded", flex: "Fatigued", tech: "Confused", cool: "Unnerved" };
+
 export interface RollRequest {
   dice: DieSize[]; // the base dice as the sheet shows them (at most two; none when the attribute is below D6)
   modifier: number; // net steps, positive up, negative down; applies to the base dice only
@@ -43,6 +59,7 @@ export interface RollRequest {
   attribute?: Attribute; // the attribute rolled: decides a push's Condition
   gear?: boolean; // an item is used: a push 1 is a jam, and a failed push rolls its reliability
   reliabilityDie?: DieSize; // the item's reliability die
+  pressure?: Pressure; // solo only: the Steps a Game Meter takes off, on top of modifier
   passive?: boolean; // a passive roll cannot be pushed
   fabricantLowSkill?: boolean; // a Fabricant's skill below D8, which cannot be pushed (core p.58)
 }
@@ -126,7 +143,7 @@ const isMishap = (dice: DieResult[]): boolean => {
 
 export function roll(request: RollRequest, random: Random): RollResult {
   // Each full-auto attack is one Step down (core p.236).
-  const stepped = applySteps(request.dice, request.modifier - (isFullAuto(request) ? 1 : 0));
+  const stepped = applySteps(request.dice, request.modifier - (isFullAuto(request) ? 1 : 0) - (request.pressure?.steps ?? 0));
   const zeroDice = stepped.dice.length === 0;
   const sizes: DieSize[] = zeroDice ? [6, 6] : stepped.dice;
   const rollDie = (size: DieSize, kind: DieKind): DieResult => ({ size, value: 1 + Math.floor(random() * size), kind });

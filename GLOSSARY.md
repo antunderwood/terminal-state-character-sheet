@@ -228,6 +228,30 @@ The one Query every scene starts with: does it begin the way the player expects?
 **Threads and Cast**:
 An Adventure's two lists: open questions and debts, and the people met, each with a name, an attitude and a location.
 
+**Job**:
+What an Adventure's crew is hired to do: client, ask, target, location and payout. An offer until it is taken or turned down.
+
+**Lie**:
+What a Job's briefing hides. Rolled when the Job is taken, known to the player at once, and held out of the story until it surfaces.
+
+**Close**:
+The end of a scene: what happened in it moves the Game Meters, and the Threads and Cast are brought up to date.
+
+**Downtime scene**:
+A scene of rest between Jobs. Closing it may lower one meter by one entry, and empties the System Edge.
+
+**Debrief**:
+The questions asked after a finished Job. Each yes is AP or a change of Rep, which the player marks on the sheet.
+
+**Held secret**:
+Something from a scenario that the player knows and the story does not yet, held like a Lie until it surfaces.
+
+**Track**:
+A scenario's own gauge, such as a Heat Meter, which moves a step at a time beside the Game Meters.
+
+**Doctrine**:
+How an enemy runs itself: what it prefers, what breaks it, and what it never does.
+
 **Crew**:
 The characters of an Adventure, all played by one person. They share its Game Meters and System Edge; each has their own sheet, Style and Conditions.
 _Avoid_: Party (a group's characters)
@@ -242,4 +266,4 @@ A Query on which 1 Style was spent: one Step up, and no push.
 An event from the relevant Game Meter's D10 table, when the die read for the final answer is equal to or under that meter.
 
 **Game Meters**:
-Surveillance and survival, from 0. PROXIE reads them for Twists.
+Surveillance and survival, from 0. PROXIE reads them for Twists. From 3 they also take Steps off an Adventure's sheet rolls: surveillance off TECH and COOL, survival off BODY and FLEX.

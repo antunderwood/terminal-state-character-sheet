@@ -31,7 +31,7 @@
 import { ARMED_AT } from "./proxie";
 import { ACCOUNT_SCRIPT, START_SCRIPT } from "./account-script";
 import { RECENT_SCRIPT } from "./recent-script";
-import { DIE_SIZES, MAX_FIREWALL, MAX_HELPERS, MAX_STEPS, MAX_STYLE_SPEND } from "./roll";
+import { CONDITIONS, DIE_SIZES, MAX_FIREWALL, MAX_HELPERS, MAX_STEPS, MAX_STYLE_SPEND } from "./roll";
 
 export const HOST_SCRIPT = `<script>
 (function () {
@@ -924,6 +924,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         return res.json().then(function (data) { return { ok: res.ok, data: data }; });
       }).then(function (out) {
         if (!out.ok) { b.disabled = false; onDone(null, out.data.error || "The push could not be made."); return; }
+        applyToSheet(out.data);
         onDone(out.data);
       }, function () { b.disabled = false; onDone(null, "The push could not be made. Try again."); });
     });
@@ -984,10 +985,10 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       "#ts-dice *{box-sizing:border-box}#ts-dice [hidden]{display:none!important}#ts-dice button,#ts-dice select,#ts-dice input{font:600 12px Orbitron,sans-serif;color:#111;background:#fff;border:1px solid #111;border-radius:0;min-height:36px;min-width:36px;padding:0 6px}" +
       "#ts-dice button{cursor:pointer}#ts-dice button:hover{background:#e3f5fd}#ts-dice button:disabled{opacity:.35;cursor:default}#ts-dice :focus-visible{outline:3px solid #00aeef;outline-offset:1px}" +
       "#ts-dice-tray{position:relative}#ts-dice-box{height:150px;position:relative;overflow:hidden;border:1px solid #111}#ts-dice-box.ts-many{height:210px}#ts-dice-box canvas{display:block}#ts-dice .ts-mishap{border-color:#a00}#ts-dice strong.ts-mishap{color:#a00}" +
-      "#ts-dice #ts-dice-hide{position:absolute;right:1px;top:1px;z-index:1;border:0;font-size:18px;background:none}#ts-dice-out{display:flex;gap:10px;align-items:center;padding:8px 0;min-height:52px}#ts-dice-out>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}#ts-dice-head{display:block;font:800 16px Orbitron,sans-serif;text-transform:uppercase}" +
+      "#ts-dice #ts-dice-hide{position:absolute;right:1px;top:1px;z-index:1;border:0;font-size:18px;background:none}#ts-dice-box[hidden]+#ts-dice-out{padding-right:44px}#ts-dice-out{display:flex;gap:10px;align-items:center;padding:8px 0;min-height:52px}#ts-dice-out>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}#ts-dice-head{display:block;font:800 16px Orbitron,sans-serif;text-transform:uppercase}" +
       "#ts-dice #ts-roll-push-slot button{background:#111;color:#fff;min-height:44px;padding:0 14px}.ts-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}.ts-line>:first-child{width:64px}.ts-line select,.ts-line input{flex:1;min-width:0}.ts-line b{min-width:24px;text-align:center}" +
       "#ts-dice summary{cursor:pointer;min-height:32px;padding-top:8px;font-weight:600}#ts-dice-set{float:right;font-weight:400;max-width:190px;text-align:right}" +
-      "@media screen{body.ts-dice-on{padding-bottom:380px}}@media print{#ts-dice{display:none!important}}"));
+      "@media screen{body.ts-dice-on{padding-bottom:380px}}@media screen and (min-width:1280px){body.ts-dice-on{padding-right:346px}body.ts-dice-on .bar{margin-right:-346px}}@media print{#ts-dice{display:none!important}}"));
     var p = el("aside", null, { id: "ts-dice", "aria-label": "Dice" });
     var tray = el("div", null, { id: "ts-dice-tray" });
     var box = el("div", null, { id: "ts-dice-box", "aria-hidden": "true" });
@@ -1134,7 +1135,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   function showResult(entry, note) {
     var r = entry.result, p = r.push, q = entry.request;
     var outcome, parts;
-    var mishap = !p && !q.check && isMishap(r.dice);
+    var mishap = !p && !q.check && isMishap(r.dice), takes = takesCondition(entry);
     if (q.check) {
       outcome = checkOutcome(entry);
       parts = [entry.label + ": " + diceText(r.dice)].concat(outcome.slice(1));
@@ -1143,10 +1144,12 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       var n = p ? p.successes : r.successes;
       parts = [entry.label + (p ? " pushed" : "") + ": " + diceText(p ? p.after : r.dice) + (q.styleSpent ? ", " + q.styleSpent + " from Style" : "")];
       if (entry.systemEdge != null) parts.push("the system gains " + q.styleSpent + " Edge, now " + entry.systemEdge + (entry.systemEdge >= ${ARMED_AT} ? ": armed" : ""));
+      if (q.pressure) parts.push(q.pressure.meter + " " + q.pressure.level + " takes " + stepsText(q.pressure.steps) + " off");
       if (r.zeroDice) parts.push("no dice left, so both D6 must succeed");
-      if (r.style) parts.push("gain " + r.style + " Style from spare Steps");
+      if (r.style) parts.push((link.journal ? "" : "gain ") + r.style + " Style from spare Steps" + (link.journal ? ", now on the sheet" : ""));
       if (p) {
-        if (!p.success) parts.push("take a " + (p.condition ? p.condition + " " : "") + "Condition, and gain " + p.styleGained + " Style");
+        if (!p.success && link.journal) parts.push((takes ? CONDITION[takes] + " and " : "") + p.styleGained + " Style, now on the sheet");
+        else if (!p.success) parts.push("take a " + (p.condition ? p.condition + " " : "") + "Condition, and gain " + p.styleGained + " Style");
         if (p.reliability) parts.push("reliability D" + p.reliability.die + " = " + p.reliability.value + (p.reliability.drops ? ", drops 1 Step" : ", holds"));
         if (p.jam) parts.push("jam: a fast action to clear");
         if (p.fumble) parts.push("fumble: lose your next fast action");
@@ -1155,7 +1158,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         if (r.ammo) parts.push(ammoText(r.ammo));
         if (mishap) {
           var physical = q.attribute === "body" || q.attribute === "flex";
-          parts.push((q.attribute ? "take a " + (physical ? "physical" : "mental") + " Condition" : "take a Condition") + (q.gear ? " or drop the item's reliability 1 Step" : ""), "a mishap cannot be pushed");
+          if (link.journal && takes) parts.push(CONDITION[takes] + ", now on the sheet", "a mishap cannot be pushed");
+          else parts.push((q.attribute ? "take a " + (physical ? "physical" : "mental") + " Condition" : "take a Condition") + (q.gear ? " or drop the item's reliability 1 Step" : ""), "a mishap cannot be pushed");
         } else if (q.fabricantLowSkill && !q.styleSpent) parts.push("a Fabricant can only push a skill of D8 or better");
       }
       say(n ? n + (n === 1 ? " success" : " successes") + (mishap ? ", mishap" : "") : mishap ? "Mishap" : "Failed", sentence(parts.concat(note)), mishap);
@@ -1178,6 +1182,28 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       if (tray) tray.mark(!entry.result.push && !entry.request.check && isMishap(entry.result.dice));
     });
   }
+  // ---- A solo character's sheet does its own bookkeeping ----
+  // Style and Conditions are ticked on the sheet as if by hand, so they save and show as always. A group's sheet is left to its player.
+  var CONDITION = ${JSON.stringify(CONDITIONS)};
+  function sheetBox(key) { return document.querySelector('[data-k="' + key + '"]'); }
+  function styleBoxes(on) {
+    var sheet = TSSheet.collect(), found = [];
+    for (var i = 0; i < 10; i++) if ((sheet["st" + i] === true) === on) found.push("st" + i);
+    return found;
+  }
+  function takesCondition(entry) {
+    var q = entry.request, p = entry.result.push;
+    if (!q.attribute || q.check) return null;
+    // After a mishap with an item in hand, the player may drop its reliability instead (core p.224).
+    return (p ? !p.success : isMishap(entry.result.dice) && !q.gear) ? q.attribute : null;
+  }
+  function applyToSheet(entry) {
+    if (!link.journal) return;
+    var q = entry.request, p = entry.result.push, change = p ? p.styleGained : (entry.result.style || 0) - (q.styleSpent || 0);
+    (change < 0 ? styleBoxes(true).slice(change) : styleBoxes(false).slice(0, change)).forEach(function (key) { sheetBox(key).click(); });
+    var attribute = takesCondition(entry);
+    if (attribute && TSSheet.collect()[attribute + "c"] !== true) sheetBox(attribute + "c").click();
+  }
   function sendRoll(body) {
     var id = startRoll(body.label);
     var as = freeRoll ? null : openedCharacterId();
@@ -1186,6 +1212,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
     }).then(function (entry) {
+      applyToSheet(entry); // before the dice land, so that leaving early loses nothing
       return rolling === id ? land(entry, id) : null;
     }).catch(function () {
       if (rolling !== id) return;
@@ -1225,6 +1252,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       // Carbines and PDWs fire bursts without the ammo roll (core p.88).
       if (ammo && !(attack === "burst" && /carbine|pdw/i.test(sheet.rwn + " " + sheet.rwt))) body.ammoDie = ammo;
     }
+    var has = styleBoxes(true).length;
+    if (link.journal && next.style > has) { refuse(has ? "This character has only " + has + " Style." : "This character has no Style to spend."); return; }
     if (next.datalink && (skill === "datamine" || skill === "persuade")) body.datalinkDie = Number(next.datalink);
     sendRoll(withOptions(body));
   }

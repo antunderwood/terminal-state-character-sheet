@@ -85,10 +85,11 @@ o.title=id('title').textContent;o.step=document.querySelector('[aria-current]').
 document.querySelector('[data-format="numbers"]').click();type('Alarm');await w(1500);
 id('check').click();o.checkQuestion=id('question').value;pick('likely');id('go').click();await w(50);await settled();if(!id('choice').hidden)await act('accept');id('roll').close();
 o.after=document.querySelector('[aria-current]').textContent;o.laterHint=hint();o.log=id('log').textContent;
-const holds=()=>id('writer').contains(id('tools'))&&id('writer').contains(document.querySelector('.ProseMirror'));o.bar=holds();document.querySelector('.written .note').click();o.barMoved=holds()&&document.querySelectorAll('#tools').length===1&&id('log').lastElementChild!==id('writer');o.empty=id('question').value==='';
+const holds=()=>id('writer').contains(id('tools'))&&id('writer').contains(document.querySelector('.ProseMirror'));o.bar=holds();o.folded=!/Vesper runs now/.test(id('log').textContent);id('scene-0').querySelector('button').click();document.querySelector('.written .note').click();o.barMoved=holds()&&document.querySelectorAll('#tools').length===1&&id('log').lastElementChild!==id('writer');o.empty=id('question').value==='';
 document.querySelector('[data-view="markdown"]').click();await w(800);o.md=id('markdown').textContent;`, page);
   check("the writing is there after coming back", /<strong>Vesper runs now<\/strong>/.test(scene.back), scene);
   check("the formatting bar is in the box being written in, for new and earlier writing", scene.bar && scene.barMoved, scene);
+  check("what came before the scene being played is folded away, and opens again", scene.folded && scene.barMoved, scene);
   check("a scene is named, checked and played", scene.title === "Scene 1: The dock" && scene.step === "2 Check" && /start the way I expect/.test(scene.checkQuestion) && scene.after === "4 Play" && scene.empty, scene);
   check("a new scene asks for its frame, and after the Check for what happens (PROXIE p.17)", /Where are you, who is present, and what do you want/.test(scene.frameHint) && /what happens next/.test(scene.laterHint), scene);
   check("the story and its Markdown have the scene, the list and the Check", /Alarm/.test(scene.log) && /## Scene 1: The dock\n\n1\. Alarm\n\n> \*\*/.test(scene.md) && /\(Check, Likely/.test(scene.md), scene);
@@ -96,12 +97,13 @@ document.querySelector('[data-view="markdown"]').click();await w(800);o.md=id('m
   const lists = await dump(made.hash, PRE + `
 id('sector').value='16';document.querySelector('#sector-form button').click();await w(600);o.levels=id('surveillance').textContent+id('survival').textContent;o.entry=newest();
 const f=document.querySelector('[data-list="thread"]');f.querySelector('input').value='Who sent the van?';f.querySelector('button').click();await w(500);
-id('thread').querySelector('[type=checkbox]').click();await w(500);o.items=(await server('GET','')).items;
+o.open=id('threads-key').textContent;id('thread').querySelector('[type=checkbox]').click();await w(500);o.hidden=id('thread').childElementCount===0&&id('threads-key').textContent;id('finished').click();o.shown=id('thread').childElementCount;o.items=(await server('GET','')).items;
 const c=document.querySelector('[data-list="cast"]');['Massoud','Friendly but keeps score','Little Jordania'].forEach((v,i)=>c.querySelectorAll('input')[i].value=v);c.querySelector('button').click();await w(500);
 o.castShown=[...id('cast').querySelectorAll('textarea')].map(t=>t.value);const at=id('cast').querySelectorAll('textarea')[1];at.value='Hostile';at.dispatchEvent(new Event('change'));await w(500);
 o.cast=(await server('GET','')).items.find(i=>i.list==='cast');`, page);
   check("picking a sector sets both meters and is logged", lists.levels === "23" && /Sector 16, New Dakota/.test(lists.entry), lists);
   check("a thread can be added and ticked off", lists.items?.length === 1 && lists.items[0].done, lists);
+  check("a finished thread leaves the list, and can be shown again", lists.open === "1 open" && lists.hidden === "none open" && lists.shown === 1, lists);
   check("a Cast entry takes a name, attitude and location, each can be changed", lists.castShown?.join("|") === "Massoud|Friendly but keeps score|Little Jordania" && lists.cast?.attitude === "Hostile" && lists.cast.location === "Little Jordania", lists);
 
   const typing = await dump(made.hash, PRE + `
@@ -113,9 +115,19 @@ id('log').lastElementChild.click();type('Next');await w(1500);o.notes=(await ser
   const narrow = await dump(made.hash, PRE + `
 const f=document.createElement('iframe');f.style.cssText='position:fixed;top:0;left:0;z-index:99;border:0;width:320px;height:600px';f.src=location.href;document.body.appendChild(f);
 const d=()=>f.contentDocument;for(let i=0;i<200&&!d().querySelector('#steps li');i++)await w(50);await w(300);
+o.story=d().getElementById('story').getBoundingClientRect().top<100;d().getElementById('phone-table').click();o.levels=d().getElementById('phone-levels').textContent;d().querySelector('#pressure .fold-by').click();
 const rows=s=>new Set([...d().querySelectorAll(s)].map(b=>Math.round(b.getBoundingClientRect().top))).size;
 o.tools=rows('#tools button');o.meter=rows('[data-m=survival]');o.width=d().documentElement.scrollWidth;`, page);
   check("the journal fits a narrow phone, its toolbar and meters on one row each", narrow.tools === 1 && narrow.meter === 1 && narrow.width <= 320, narrow);
+  check("on a phone the story comes first, with the levels and the rest one tap away", narrow.story && /^Surveillance \d+, Survival \d+, Edge \d+$/.test(narrow.levels), narrow);
+
+  // Panels fold to their key value, and open when the moment needs them.
+  const folds = await dump(made.hash, PRE + `
+const out=x=>id(x).classList.contains('out'),seen=x=>!!id(x).offsetParent;o.start=[out('pressure'),out('job'),out('threads'),out('asking')].join();o.level=seen('surveillance')&&!seen('sector');
+id('job').querySelector('.fold-by').click();o.job=seen('job-body');id('threads').querySelector('.fold-by').click();o.shut=!seen('thread')&&seen('threads-key');o.kept=localStorage.getItem('ts-solo-open');
+id('close-scene').click();o.closing=out('threads')&&!out('asking')&&id('asking-key').textContent;id('next-cancel').click();o.after=[out('threads'),out('asking')].join();`, page);
+  check("what is not needed is folded, with its key value in view, and stays as the player left it", folds.start === "false,false,true,true" && folds.level && folds.job && folds.shut && /job/.test(folds.kept) && !/threads/.test(folds.kept), folds);
+  check("closing a scene opens the threads and folds the questions, then puts them back", folds.closing === "between scenes" && folds.after === "false,true", folds);
 
   // The crew: two saved sheets, one opened and rolled from the journal, and an armed system that spends.
   // Chrome's virtual clock does not wait for a file to be read, only for the network, so add() waits on requests.
@@ -127,7 +139,7 @@ const cardOf=i=>document.querySelectorAll('.member')[i];o.first=cardOf(0).innerT
 id('by').selectedIndex=1;id('by').dispatchEvent(new Event('change'));o.noStyle=id('styled').disabled;id('by').selectedIndex=0;id('by').dispatchEvent(new Event('change'));
 document.querySelector('[data-edge="1"]').click();document.querySelector('[data-edge="1"]').click();await w(1500);o.edgeLog=newest();
 id('styled').click();await ask('Is the badge good?','unlikely',9);o.styled=newest();o.edge=id('edge').textContent;o.edgeIs=id('edge-is').textContent;o.toast=id('edge-up').matches(':popover-open')&&id('edge-up').textContent;id('continue').click();
-id('scene-name').value='The van';id('close-scene').click();document.querySelector('#next button.main').click();await w(800);
+id('scene-name').value='The van';id('close-scene').click();id('close-done').click();await w(800);document.querySelector('#next button.main').click();await w(800);
 id('check').click();await ask(id('question').value,'near-certain',12,9);id('continue').click();await w(100);
 o.step=document.querySelector('[aria-current]').textContent;o.locked=id('go').disabled&&!id('owed').hidden;o.box=!id('spend-now').hidden;
 id('spend-typed').querySelector('input').value=4;id('spend').click();await w(50);await settled();o.spent=newest();o.left=id('edge').textContent;o.after=id('spend-now').hidden&&!id('go').disabled;
@@ -141,11 +153,23 @@ document.querySelector('.member .row button').click();await w(600);o.spendOne=ne
   const SHEET = "const w=ms=>new Promise(r=>setTimeout(r,ms));const id=x=>document.getElementById(x);";
   const sheet = await dump(crew.links[0].slice(1), SHEET + `
 await w(1500);o.name=document.querySelector('[data-k=name]').value;o.title=document.title;o.myLink=!!id('ts-mylink-btn');o.recent=localStorage.getItem('ts-recent');
-id('ts-dice-style-up').click();document.querySelector('[data-ts-roll="melee"]').click();await w(4000);o.rolled=id('ts-dice-detail').textContent;
+id('ts-dice-style-up').click();document.querySelector('[data-ts-roll="melee"]').click();await w(4000);o.rolled=id('ts-dice-detail').textContent;o.style=document.querySelector('[data-k=st0]').classList.contains('on');
 const box=document.querySelector('[data-k="hpt1"]');box.click();await w(2000);o.saved=id('ts-host-status').textContent;const top=id('ts-to-journal'),r=top.getBoundingClientRect();o.back=top===document.querySelector('.bar').firstElementChild&&r.height>0&&r.top>=0;
 scrollTo(0,9999);await w(100);o.stays=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===top;`);
   check("a crew sheet opens from the journal, with no link to keep", sheet.name === "<b>Vesper</b>" && /Hollows/.test(sheet.title) && !sheet.myLink && sheet.back && !/Vesper/.test(sheet.recent ?? ""), sheet);
-  check("Style spent on a sheet roll says there what the system gains", /The system gains 1 Edge, now 6: armed/.test(sheet.rolled), sheet);
+  check("Style spent on a sheet roll says there what the system gains", /The system gains 1 Edge, now 6: armed/.test(sheet.rolled) && !sheet.style, sheet);
+  // The sheet keeps itself: what a roll spends, gains and costs is ticked. Random is fixed in the page's answers, not the Worker.
+  const auto = await dump(crew.links[1].slice(1), SHEET + `
+await w(1500);const real=window.fetch,on=k=>document.querySelector('[data-k="'+k+'"]').classList.contains('on'),st=()=>[...Array(10).keys()].filter(i=>on('st'+i)).length;
+id('ts-dice-style-up').click();document.querySelector('[data-ts-roll="melee"]').click();await w(300);o.none=id('ts-dice-detail').textContent;id('ts-dice-style-down').click();
+const die=v=>({size:8,value:v,kind:'base'}),base={id:'x',label:'MELEE',request:{dice:[8,8],modifier:0,attribute:'body',pressure:{meter:'survival',level:4,steps:2}},result:{dice:[die(3),die(2)],successes:0,style:0}};
+const push={...base,result:{...base.result,push:{after:[die(2),die(3)],successes:0,success:false,condition:'physical',styleGained:1}}};
+window.fetch=(u,x)=>/api\\/rolls/.test(u)?Promise.resolve(new Response(JSON.stringify(/push/.test(u)?push:base))):real(u,x);
+document.querySelector('[data-ts-roll="melee"]').click();await w(1500);o.why=id('ts-dice-detail').textContent;const b=id('ts-roll-push-slot').querySelector('button'),r=b.getBoundingClientRect();o.covered=document.elementFromPoint(r.right-3,r.top+3)!==b;
+b.click();await w(2500);o.told=id('ts-dice-detail').textContent;o.style=st();o.wounded=on('bodyc');`);
+  check("a sheet refuses Style the character does not have", /no Style to spend/.test(auto.none), auto);
+  check("a meter's Steps are said with the roll, and Push is not covered", /Survival 4 takes 2 Steps off/.test(auto.why) && !auto.covered, auto);
+  check("a failed push ticks its Condition and its Style on the sheet", /Wounded and 1 Style, now on the sheet/.test(auto.told) && auto.style === 1 && auto.wounded, auto);
   const second = await dump(crew.links[1].slice(1), SHEET + "await w(1500);o.name=document.querySelector('[data-k=name]').value;");
   check("so does the second character", second.name === "Okoro", second);
   // The builder is only shown here, not started: starting it would clear the character.
@@ -160,9 +184,60 @@ sessionStorage.setItem('o',JSON.stringify(o));id('ts-to-journal').click();await 
   check("the way back to the journal is first on the sheet and stays when it scrolls", sheet.back && sheet.stays, sheet);
   check("on a phone it is there too, with the builder open or not, and it leads to the journal", way.phone && way.builder && way.width <= 320 && way.arrived, way);
   const back = await dump(made.hash, PRE + `o.last=newest();o.first=document.querySelector('.member .stats').innerText.replace(/\\s+/g,' ');`, page);
-  check("its roll and its damage are in the journal", /Health 3|3 Health/.test(back.first) && /MELEE/.test(back.last) && /D8 = \d, D8 = \d/.test(back.last) && /System Edge is now 6: armed/.test(back.last), { back, sheet });
+  check("its roll and its damage are in the journal", /Health ?3|3 Health/.test(back.first) && /MELEE/.test(back.last) && /D8 = \d, D8 = \d/.test(back.last) && /System Edge is now 6: armed/.test(back.last), { back, sheet });
   const gone = await dump(crew.links[0].slice(1).replace(/character=.*/, "character=nobody"), SHEET + "await w(1500);o.text=id('ts-host-dialog').textContent;");
   check("a sheet that is not in the crew points back to the journal", /Back to the journal/.test(gone.text), gone);
+
+  // A job: the offer, one new target, the Lie held until the Check comes back NO, then out, and done.
+  const job = await dump(made.hash, PRE + `
+const dice=(...v)=>[...id('job-typed').querySelectorAll('input')].forEach((x,i)=>x.value=v[i]);const jobDo=async(where,what)=>{id(where).querySelector('[data-job="'+what+'"]').click();await w(50);await settled()};
+own(true);id('job').querySelector('.fold-by').click();o.asks=[...id('job-typed').querySelectorAll('input')].filter(x=>x.offsetParent).length;dice(9,8,4,3,6,3,6);await jobDo('job','offer');o.offer=id('said').textContent;o.told=id('told').innerText;
+await jobDo('choice','target');o.once=!id('choice').querySelector('[data-job="target"]');await jobDo('choice','take');id('roll').close();dice(5);await jobDo('job','take');o.lie=id('told').textContent;o.meters=id('surveillance').textContent+id('survival').textContent;o.cast=[...id('cast').querySelectorAll('textarea')].some(t=>/^Client: A movement/.test(t.value));id('continue').click();o.taken=newest();
+o.secret=!/bait/.test(id('log').textContent);o.quiet=id('lie-now').hidden;
+if(!id('edge-empty').hidden){id('edge-empty').click();await w(800)}
+id('scene-name').value='The gate';id('close-scene').click();id('close-done').click();await w(800);document.querySelector('#next button.main').click();await w(800);id('check').click();await ask(id('question').value,'even',4);await act('accept');if(id('roll').open)id('roll').close();
+o.strain=!id('lie-now').hidden;id('lie-wait').click();o.waits=id('lie-now').hidden;await jobDo('job','surface');o.out=newest();await jobDo('job','finish');o.done=newest();o.again=!!id('job').querySelector('[data-job="offer"]');o.pay=id('job').textContent;const f=id('job').querySelector('form');f.querySelectorAll('details')[0].querySelectorAll('[data-kind="ap"]').forEach((x,i)=>{if(i<2)x.click()});f.querySelector('[data-kind="rep"][data-row="7"]').click();await jobDo('job','debrief');o.debrief=newest();`, page);
+  check("a job offer is rolled, and its target once more", job.asks === 7 && job.offer === "INFILTRATE / LIABILITY" && /The Hollows/.test(job.told) && job.once, job);
+  check("taking the job rolls the lie, sets the meters and notes the client", /The job is bait/.test(job.lie) && job.meters === "02" && /Meters set for The Hollows: Surveillance 0, Survival 2\./.test(job.taken) && job.cast, job);
+  check("the lie is held until the job strains, then comes out", job.secret && job.quiet && job.strain && job.waits && /The lie surfaces.*bait/.test(job.out), job);
+  check("a finished job makes room for the next", /Job finished: INFILTRATE, The Hollows/.test(job.done) && job.again, job);
+
+  check("the debrief counts each character's yes answers", /It is not Creds, so ask PROXIE/.test(job.pay) && /<b>Vesper<\/b>: AP \+2, Rep -1\. Okoro: AP 0, Rep 0/.test(job.debrief), job);
+
+  // Closing: what happened moves the meters. Then a downtime scene brings one down, and empties the Edge.
+  const close = await dump(made.hash, PRE + `
+id('close-scene').click();o.noRest=!id('closing-triggers').textContent.includes('Laying low');const box=(m,r)=>id('closing-triggers').querySelector('[data-meter="'+m+'"][data-row="'+r+'"]');box('surveillance',2).click();o.sum=id('closing-sum').textContent;id('close-done').click();await w(800);o.closed=newest();o.step=document.querySelector('[aria-current]').textContent;
+document.querySelector('[data-edge="1"]').click();await w(1500);
+id('scene-name').value='The bathhouse';id('downtime').click();document.querySelector('#next button.main').click();await w(800);o.title=newest();
+id('close-scene').click();box('surveillance',22).click();box('survival',18).click();id('close-done').click();await w(800);o.rest=newest();o.edge=id('edge').textContent;`, page);
+  check("closing a scene moves the meters by what happened", close.noRest && /Surveillance 0 to 2/.test(close.sum) && /Violence with witnesses or cameras \(\+2\)/.test(close.closed) && close.step === "5 Close", close);
+  check("a downtime scene takes one recovery and empties the Edge after a job", /downtime/.test(close.title) && /Survival 2 to 1/.test(close.rest) && !/Surveillance/.test(close.rest) && close.edge === "0", close);
+
+  // How an enemy fights: rolled on a table, then a printed profile. The panel keeps this scene's enemies.
+  const foes = await dump(made.hash, PRE + `
+own(true);id('foe').value='Two <i>guards</i>';id('doctrine-from').value='street';id('doctrine-from').dispatchEvent(new Event('change'));id('doctrine-typed').querySelector('input').value=1;id('doctrine-go').click();await w(50);await settled();o.told=id('roll').innerText;id('continue').click();
+id('doctrine-from').value='corpsec';id('doctrine-from').dispatchEvent(new Event('change'));o.noDie=!id('doctrine-typed').querySelector('input');id('doctrine-go').click();await w(800);o.newest=newest();o.panel=id('foes').innerText;
+id('scene-name').value='The roof';document.querySelector('#next button.main').click();await w(800);o.next=id('foes').textContent;`, page);
+  check("an enemy gets a doctrine, rolled or ready made, and the panel keeps it for the scene", /Two <i>guards<\/i>/.test(foes.told) && /loud show of force/.test(foes.told) && foes.noDie && /below street level/.test(foes.newest) && /guards[^]*Corpsec patrol/.test(foes.panel) && foes.next === "", foes);
+
+  // A printed scenario: a secret held until it surfaces, a track with the player's own step notes, and a table roll.
+  const scenario = await dump(made.hash, PRE + `
+id('scenario').querySelector('.fold-by').click();const send=async(f,v)=>{const x=id(f);x.querySelector('input').value=v;x.querySelector('button').click();await w(500)};
+await send('add-secret','The <b>cab</b> has a bomb');o.hidden=!id('secrets').querySelector('p').checkVisibility();o.held=id('scenario-key').textContent;
+id('add-track').elements.low.value=-3;id('add-track').elements.high.value=3;await send('add-track','Trust');const t=()=>id('tracks').querySelector('.track');
+const n=t().querySelectorAll('details input')[1];n.value='It locks the doors';n.dispatchEvent(new Event('change'));await w(500);
+for(let i=0;i<2;i++)t().querySelector('button').click();await w(1500);o.track=newest();o.at=t().querySelector('output').textContent;
+own(true);id('table-die').value='2d10';id('table-die').dispatchEvent(new Event('change'));[...id('table-typed').querySelectorAll('input')].forEach((x,i)=>x.value=[4,9][i]);await send('table-roll','Scavenger');await settled();o.table=newest();if(id('roll').open)id('continue').click();
+id('secrets').querySelector('.row button').click();await w(800);o.out=newest();o.left=id('secrets').childElementCount;own(false);`, page);
+  check("a held secret stays closed until it surfaces into the story", scenario.hidden && /1 secret/.test(scenario.held) && /The <b>cab<\/b> has a bomb/.test(scenario.out) && scenario.left === 0, scenario);
+  check("quick steps on a track are one entry, with the player's note for the step", /Trust 0 to -2\. It locks the doors/.test(scenario.track) && scenario.at === "-2", scenario);
+  check("a scenario's table is rolled into the story", /Scavenger/.test(scenario.table) && /D10 = 4, D10 = 9/.test(scenario.table) && /13/.test(scenario.table), scenario);
+
+  // "I roll my own dice" stays on through a visit to a character sheet, which loads the page afresh.
+  const dice = await dump(made.hash, PRE + `const once=!sessionStorage.getItem('back');
+if(once){sessionStorage.setItem('back','1');own(true);location.reload();await w(60000)}
+o.own=id('own').checked;o.typed=!id('typed').hidden&&id('typed').querySelectorAll('input').length>0;own(false);o.off=localStorage.getItem('ts-solo-own');`, { ...page, webgl: true });
+  check("the player's own dice stay on when the page loads again", dice.own && dice.typed && dice.off === "0", dice);
 
   // Another tab saves the same note first: nothing is overwritten until the player chooses.
   const other = `const n=t=>({type:'doc',content:[{type:'paragraph',content:[{type:'text',text:t}]}]});const s0=await server('GET','');`;
