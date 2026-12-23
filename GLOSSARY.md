@@ -222,7 +222,7 @@ _Avoid_: Log (for the whole story)
 The one Query every scene starts with: does it begin the way the player expects?
 
 **Threads and Cast**:
-An Adventure's two lists: open questions and debts, and the people met.
+An Adventure's two lists: open questions and debts, and the people met, each with a name, an attitude and a location.
 
 **Crew**:
 The characters of an Adventure, all played by one person. They share its Game Meters and System Edge; each has their own sheet, Style and Conditions.

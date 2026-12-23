@@ -3,7 +3,7 @@ import type { DieResult, RollRequest, RollResult } from "./roll";
 
 export type DocNode = { type: string; attrs?: Record<string, unknown>; content?: DocNode[]; marks?: { type: string }[]; text?: string };
 export type StoryEvent = { id: string; seq: number; kind: string; data: any };
-export type Item = { list: "thread" | "cast"; text: string; done: boolean };
+export type Item = { list: "thread" | "cast"; text: string; attitude: string; location: string; done: boolean }; // a Cast entry's text is the name
 
 const MAX_DEPTH = 20;
 const BLOCKS = ["paragraph", "heading", "bulletList", "orderedList", "blockquote"];
@@ -154,7 +154,7 @@ export function storyMarkdown(story: { name: string; surveillance: number; survi
       `Surveillance ${story.surveillance}, Survival ${story.survival}, System Edge ${story.edge}`,
       ...list("Crew", story.crew.map((c) => `- ${[c.name?.trim() || "(unnamed)", ...[c.concept, c.profession].filter(Boolean)].map((t) => plainMarkdown(t!)).join(", ")}`)),
       ...list("Threads", story.items.filter((i) => i.list === "thread").map((i) => `- [${i.done ? "x" : " "}] ${plainMarkdown(i.text)}`)),
-      ...list("Cast", story.items.filter((i) => i.list === "cast").map((i) => `- ${plainMarkdown(i.text)}`)),
+      ...list("Cast", story.items.filter((i) => i.list === "cast").map((i) => `- ${[i.text, i.attitude && `Attitude: ${i.attitude}`, i.location && `Location: ${i.location}`].filter(Boolean).map(plainMarkdown).join(" / ")}`)),
     ]
       .filter(Boolean)
       .join("\n\n") + "\n"

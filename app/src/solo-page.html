@@ -83,7 +83,8 @@ label.tick{display:flex;gap:10px;align-items:center;min-height:32px;font-size:12
 #go{flex:2;min-height:48px}#keywords{flex:1.4;min-height:48px;padding:0 10px}
 .items{list-style:none;margin:0;padding:0}.items li{display:flex;align-items:center;gap:8px;border-bottom:1px solid #ccc}.items textarea{background:transparent;border:0;font-size:14px;padding:11px 0;min-width:0;min-height:0;resize:none;field-sizing:content}.items textarea:focus{background:var(--grey)}
 .items .done textarea{text-decoration:line-through;color:#555}.items button{border:0;min-width:36px;padding:0;font-size:16px}
-.add{display:flex;gap:6px}.add button{flex:none}
+.items .who{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:baseline;padding:4px 0}.who textarea{padding:5px 0}.who textarea:first-child{grid-column:1/-1;font-weight:700}.who span{font-size:12px;color:#555}
+.add{display:flex;gap:6px}.add button{flex:none}.add.cast{display:grid;grid-template-columns:minmax(0,1fr) auto}.add.cast input:not(:last-of-type){grid-column:1/-1}
 #sheet-close,#phone{display:none}
 /* The roll, over the page */
 dialog{border:0;border-top:6px solid var(--cyan);padding:20px 24px 24px;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:#fff;color:var(--ink)}dialog::backdrop{background:rgba(17,17,17,.55)}
@@ -173,7 +174,7 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
         <button type="button" id="sheet-close">Back to the story</button>
       </form>
     </section>
-    <section class="panel" aria-label="Threads and Cast"><h2>Threads</h2><ul class="items" id="thread"></ul><form class="add" data-list="thread"><input type="text" maxlength="300" required aria-label="An open question or a debt" placeholder="A question or a debt"><button>Add</button></form><h2>Cast</h2><ul class="items" id="cast"></ul><form class="add" data-list="cast"><input type="text" maxlength="300" required aria-label="A name, and where they stand" placeholder="Name and standing"><button>Add</button></form></section>
+    <section class="panel" aria-label="Threads and Cast"><h2>Threads</h2><ul class="items" id="thread"></ul><form class="add" data-list="thread"><input type="text" name="text" maxlength="300" required aria-label="An open question or a debt" placeholder="A question or a debt"><button>Add</button></form><h2>Cast</h2><ul class="items" id="cast"></ul><form class="add cast" data-list="cast"><input type="text" name="text" maxlength="300" required aria-label="Name" placeholder="Name"><input type="text" name="attitude" maxlength="300" aria-label="Attitude" placeholder="Attitude"><input type="text" name="location" maxlength="300" aria-label="Location" placeholder="Location"><button>Add</button></form></section>
   </div>
 </div>
 <section id="preview" class="panel" aria-label="Markdown preview" hidden><pre id="markdown" tabindex="0"></pre></section>
@@ -553,20 +554,29 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
     ["thread", "cast"].forEach(function (list) {
       $(list).replaceChildren.apply($(list), state.items.filter(function (i) { return i.list === list; }).map(function (item) {
         var li = el("li", null, item.done ? { "class": "done" } : {});
-        var text = el("textarea", null, { rows: "1", maxlength: "300", "aria-label": list === "thread" ? "Thread" : "Cast member" });
-        text.value = item.text;
         function change(body) {
           api("PATCH", "/api/solo/items/" + item.id, body).then(function (out) { Object.assign(item, out.item); li.className = item.done ? "done" : ""; }, function (e) { notice(e.message); showItems(); });
         }
-        text.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); text.blur(); } });
-        text.addEventListener("change", function () { if (text.value.trim()) change({ text: text.value }); else text.value = item.text; });
+        function line(field, label) {
+          var text = el("textarea", null, { rows: "1", maxlength: "300", placeholder: "Not set", "aria-label": label });
+          text.value = item[field];
+          text.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); text.blur(); } });
+          text.addEventListener("change", function () { var body = {}; body[field] = text.value; if (text.value.trim() || field !== "text") change(body); else text.value = item.text; });
+          return text;
+        }
         if (list === "thread") {
           var tick = el("input", null, { type: "checkbox", "aria-label": "Finished: " + item.text });
           tick.checked = item.done;
           tick.addEventListener("change", function () { change({ done: tick.checked }); });
           li.append(tick);
         }
-        li.append(text, button("\u00d7", function () {
+        var who = line("text", list === "thread" ? "Thread" : "Name");
+        if (list === "cast") {
+          var name = who;
+          who = el("div", null, { "class": "who" });
+          who.append(name, el("span", "Attitude"), line("attitude", "Attitude of " + item.text), el("span", "Location"), line("location", "Location of " + item.text));
+        }
+        li.append(who, button("\u00d7", function () {
           api("DELETE", "/api/solo/items/" + item.id).then(function () { state.items.splice(state.items.indexOf(item), 1); showItems(); }, function (e) { notice(e.message); });
         }, { "aria-label": "Remove " + item.text }));
         return li;
@@ -852,8 +862,9 @@ main{padding:8px 8px 84px}#play{display:flex;flex-direction:column;align-items:s
   document.querySelectorAll("form.add").forEach(function (f) {
     f.addEventListener("submit", function (e) {
       e.preventDefault();
-      var input = f.querySelector("input");
-      api("POST", "/api/solo/items", { list: f.dataset.list, text: input.value }).then(function (out) { state.items.push(out.item); input.value = ""; showItems(); }, function (err) { notice(err.message); });
+      var body = { list: f.dataset.list };
+      f.querySelectorAll("input").forEach(function (i) { body[i.name] = i.value; });
+      api("POST", "/api/solo/items", body).then(function (out) { state.items.push(out.item); f.reset(); showItems(); }, function (err) { notice(err.message); });
     });
   });
   document.querySelectorAll("[data-view]").forEach(function (b) { b.addEventListener("click", function () { view(b.dataset.view); }); });

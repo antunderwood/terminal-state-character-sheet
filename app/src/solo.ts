@@ -113,7 +113,7 @@ async function readStory(env: Env, adventure: Adventure, limit: number) {
   const [events, notes, items] = await env.DB.batch<any>([
     env.DB.prepare("SELECT id, seq, kind, data, created_at AS createdAt FROM solo_event WHERE campaign_id = ? ORDER BY seq DESC LIMIT ?").bind(adventure.id, limit),
     env.DB.prepare("SELECT after_seq AS afterSeq, content, rev FROM solo_note WHERE campaign_id = ? ORDER BY after_seq").bind(adventure.id),
-    env.DB.prepare("SELECT id, list, text, done FROM solo_item WHERE campaign_id = ? ORDER BY created_at, rowid").bind(adventure.id),
+    env.DB.prepare("SELECT id, list, text, attitude, location, done FROM solo_item WHERE campaign_id = ? ORDER BY created_at, rowid").bind(adventure.id),
   ]);
   return {
     events: (events.results as { id: string; seq: number; kind: EventKind; data: string; createdAt: number }[]).reverse().map((e) => ({ ...e, data: JSON.parse(e.data) })),
@@ -361,25 +361,40 @@ async function saveNote(env: Env, adventure: Adventure, body: Record<string, unk
   return Response.json({ error: "This note was changed in another tab", current: row && { content: JSON.parse(row.content), rev: row.rev } }, { status: 409 });
 }
 
+// Attitude and location may be empty, and only the Cast has them.
+function readDetail(body: Record<string, unknown>, field: "attitude" | "location"): string | null | Response {
+  const value = body[field];
+  if (value === undefined) return null;
+  return typeof value === "string" && value.trim().length <= MAX_ITEM_CHARS ? value.trim() : error(400, `${field} must be at most ${MAX_ITEM_CHARS} characters`);
+}
+
 async function addItem(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
   if (body.list !== "thread" && body.list !== "cast") return error(400, "list must be thread or cast");
   const text = readText(body.text, "text", MAX_ITEM_CHARS);
   if (text instanceof Response) return text;
+  const attitude = body.list === "cast" ? readDetail(body, "attitude") : null;
+  if (attitude instanceof Response) return attitude;
+  const location = body.list === "cast" ? readDetail(body, "location") : null;
+  if (location instanceof Response) return location;
   const id = crypto.randomUUID();
-  const added = await env.DB.prepare("INSERT INTO solo_item (id, campaign_id, list, text, created_at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE (SELECT COUNT(*) FROM solo_item WHERE campaign_id = ?2) < ?6")
-    .bind(id, adventure.id, body.list, text, Date.now(), MAX_ITEMS)
+  const added = await env.DB.prepare("INSERT INTO solo_item (id, campaign_id, list, text, created_at, attitude, location) SELECT ?1, ?2, ?3, ?4, ?5, ?7, ?8 WHERE (SELECT COUNT(*) FROM solo_item WHERE campaign_id = ?2) < ?6")
+    .bind(id, adventure.id, body.list, text, Date.now(), MAX_ITEMS, attitude ?? "", location ?? "")
     .run();
   if (added.meta.changes === 0) return error(409, `The lists hold ${MAX_ITEMS} lines. Remove some first`);
-  return Response.json({ item: { id, list: body.list, text, done: false } }, { status: 201 });
+  return Response.json({ item: { id, list: body.list, text, attitude: attitude ?? "", location: location ?? "", done: false } }, { status: 201 });
 }
 
 async function changeItem(env: Env, adventure: Adventure, id: string, body: Record<string, unknown>): Promise<Response> {
   const text = body.text === undefined ? null : readText(body.text, "text", MAX_ITEM_CHARS);
   if (text instanceof Response) return text;
+  const attitude = readDetail(body, "attitude");
+  if (attitude instanceof Response) return attitude;
+  const location = readDetail(body, "location");
+  if (location instanceof Response) return location;
   if (body.done !== undefined && typeof body.done !== "boolean") return error(400, "done must be true or false");
-  const row = await env.DB.prepare("UPDATE solo_item SET text = COALESCE(?, text), done = COALESCE(?, done) WHERE id = ? AND campaign_id = ? RETURNING id, list, text, done")
-    .bind(text, body.done === undefined ? null : Number(body.done), id, adventure.id)
-    .first<{ id: string; list: string; text: string; done: number }>();
+  const row = await env.DB.prepare("UPDATE solo_item SET text = COALESCE(?1, text), done = COALESCE(?2, done), attitude = IIF(list = 'cast', COALESCE(?3, attitude), ''), location = IIF(list = 'cast', COALESCE(?4, location), '') WHERE id = ?5 AND campaign_id = ?6 RETURNING id, list, text, attitude, location, done")
+    .bind(text, body.done === undefined ? null : Number(body.done), attitude, location, id, adventure.id)
+    .first<{ id: string; list: string; text: string; attitude: string; location: string; done: number }>();
   return row ? Response.json({ item: { ...row, done: row.done === 1 } }) : error(404, "Not found");
 }
 

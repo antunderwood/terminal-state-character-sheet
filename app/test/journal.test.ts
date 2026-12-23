@@ -123,6 +123,29 @@ it("Threads and Cast can be added, changed, ticked off and removed", async () =>
   expect((await api("GET")).body.items).toEqual([]);
 });
 
+it("a Cast entry has a name, an attitude and a location, and only the name is needed", async () => {
+  const api = await adventure();
+  const { item } = (await api("POST", "/items", { list: "cast", text: "Massoud", attitude: " Friendly but keeps score ", location: "Little Jordania" })).body;
+  expect(item).toMatchObject({ text: "Massoud", attitude: "Friendly but keeps score", location: "Little Jordania" });
+  expect((await api("PATCH", `/items/${item.id}`, { attitude: "Hostile" })).body.item).toMatchObject({ text: "Massoud", attitude: "Hostile", location: "Little Jordania" });
+  expect((await api("PATCH", `/items/${item.id}`, { location: "" })).body.item).toMatchObject({ attitude: "Hostile", location: "" });
+  expect((await api("GET")).body.items).toMatchObject([{ text: "Massoud", attitude: "Hostile", location: "" }]);
+  expect((await api("POST", "/items", { list: "cast", text: "Ilse" })).body.item).toMatchObject({ text: "Ilse", attitude: "", location: "" });
+  expect((await api("POST", "/items", { list: "cast", text: "", attitude: "Hostile" })).status).toBe(400);
+  expect((await api("POST", "/items", { list: "cast", text: "Ilse", attitude: "x".repeat(301) })).status).toBe(400);
+  expect((await api("PATCH", `/items/${item.id}`, { location: 3 })).status).toBe(400);
+  const thread = (await api("POST", "/items", { list: "thread", text: "Who?", attitude: "Hostile" })).body.item;
+  expect((await api("PATCH", `/items/${thread.id}`, { location: "Dock" })).body.item).toMatchObject({ text: "Who?", attitude: "", location: "" });
+});
+
+it("a Cast entry written before attitude and location keeps its whole line", async () => {
+  const api = await adventure();
+  const { item } = (await api("POST", "/items", { list: "thread", text: "x" })).body;
+  await env.DB.prepare("INSERT INTO solo_item (id, campaign_id, list, text, created_at) SELECT 'old-' || id, campaign_id, 'cast', 'Ilse, wary', 1 FROM solo_item WHERE id = ?").bind(item.id).run();
+  expect((await api("GET")).body.items[0]).toMatchObject({ list: "cast", text: "Ilse, wary", attitude: "", location: "" });
+  expect((await api("GET", "/markdown")).body.markdown).toContain("- Ilse, wary\n");
+});
+
 it("the whole story downloads as Markdown, in order", async () => {
   const api = await adventure();
   await api("PUT", "/meters", { sector: 15 });
@@ -134,6 +157,7 @@ it("the whole story downloads as Markdown, in order", async () => {
   await api("POST", `/queries/${asked.body.event.id}/push`, { typed: [7] });
   await api("POST", "/items", { list: "thread", text: "What is in the case?" });
   await api("POST", "/items", { list: "cast", text: "Ilse, night nurse" });
+  await api("POST", "/items", { list: "cast", text: "Massoud", attitude: "Friendly but keeps score", location: "Little Jordania" });
   expect((await api("GET", "/markdown")).body.markdown).toBe(`# Cold \\*Storage\\*
 
 > **Sector 15, The Hollows.** Surveillance 0, Survival 2.
@@ -162,5 +186,6 @@ Surveillance 0, Survival 2, System Edge 0
 ## Cast
 
 - Ilse, night nurse
+- Massoud / Attitude: Friendly but keeps score / Location: Little Jordania
 `);
 });

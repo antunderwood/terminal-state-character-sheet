@@ -95,9 +95,13 @@ document.querySelector('[data-view="markdown"]').click();await w(800);o.md=id('m
   const lists = await dump(made.hash, PRE + `
 id('sector').value='16';document.querySelector('#sector-form button').click();await w(600);o.levels=id('surveillance').textContent+id('survival').textContent;o.entry=newest();
 const f=document.querySelector('[data-list="thread"]');f.querySelector('input').value='Who sent the van?';f.querySelector('button').click();await w(500);
-id('thread').querySelector('[type=checkbox]').click();await w(500);o.items=(await server('GET','')).items;`, page);
+id('thread').querySelector('[type=checkbox]').click();await w(500);o.items=(await server('GET','')).items;
+const c=document.querySelector('[data-list="cast"]');['Massoud','Friendly but keeps score','Little Jordania'].forEach((v,i)=>c.querySelectorAll('input')[i].value=v);c.querySelector('button').click();await w(500);
+o.castShown=[...id('cast').querySelectorAll('textarea')].map(t=>t.value);const at=id('cast').querySelectorAll('textarea')[1];at.value='Hostile';at.dispatchEvent(new Event('change'));await w(500);
+o.cast=(await server('GET','')).items.find(i=>i.list==='cast');`, page);
   check("picking a sector sets both meters and is logged", lists.levels === "23" && /Sector 16, New Dakota/.test(lists.entry), lists);
   check("a thread can be added and ticked off", lists.items?.length === 1 && lists.items[0].done, lists);
+  check("a Cast entry takes a name, attitude and location, each can be changed", lists.castShown?.join("|") === "Massoud|Friendly but keeps score|Little Jordania" && lists.cast?.attitude === "Hostile" && lists.cast.location === "Little Jordania", lists);
 
   const typing = await dump(made.hash, PRE + `
 type('Half a ');await meter('survival',-1,1);type('sentence');await w(50);o.text=document.querySelector('.ProseMirror').textContent;o.last=id('log').lastElementChild.textContent;
