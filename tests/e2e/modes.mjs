@@ -135,6 +135,26 @@ o.backVisible=document.getElementById('ts-mode').style.display!=='none';
   check("the GM dashboard has no toggle", gmPage.dashToggle === false, gmPage);
   check("an opened character starts in Play, locked, with the toggle", gmPage.pressed === "Play" && gmPage.locks.inputs && gmPage.locks.selects && gmPage.visible, gmPage);
   check("the GM can switch to Edit, and the toggle goes on leaving", gmPage.free.inputs && gmPage.free.selects && gmPage.backVisible === false, gmPage);
+
+  // The condensed view: rolls in Play, saves its ticks, and Edit goes to the full sheet and back.
+  const reyes = await character(gm, { _v: 1, name: "Reyes", body: "D10", bodyc: true, melee: "D10", hp: "5", fw: "4", arr: "D8", cred: "D6" });
+  const brief = await dump("#edit=" + reyes.edit, PRE + `
+await w(1500);
+const P=document.getElementById('p0'),shown=()=>[...document.querySelectorAll('.page')].filter(p=>p.offsetHeight).map(p=>p.id).join();
+document.querySelector('[data-view="condensed"]').click();await w(200);
+o.shown=shown();o.targets=[...P.querySelectorAll('[data-ts-roll]')].map(x=>x.getAttribute('data-ts-roll'));
+P.querySelector('[data-ts-roll="melee"]').click();await w(4000);o.rolled=document.getElementById('ts-dice-detail').textContent;
+P.querySelector('[data-b="hp-"]').click();await w(1800);o.badge=document.getElementById('ts-host-status').textContent;
+o.stillTargets=!!P.querySelector('[data-ts-roll="melee"]');
+document.getElementById('ts-mode-edit').click();await w(200);o.edit=shown();
+document.getElementById('ts-mode-play').click();await w(200);o.play=shown();
+document.getElementById('ts-mode-edit').click();await w(200);document.querySelector('[data-view="condensed"]').click();await w(200);o.fromEdit=shown()+' '+pressed();
+`);
+  check("the condensed view replaces the full sheet and rolls the same things", brief.shown === "p0" && brief.targets.length === 19 && ["body", "melee", "datamine", "armor", "firewall", "credit"].every((k) => brief.targets.includes(k)), brief);
+  check("a skill on the condensed view rolls with the Condition counted", /MELEE: D10 = \d+, D8 = \d+\./.test(brief.rolled), brief);
+  check("damage taken on the condensed view is saved, and its rows still roll", brief.badge === "Saved" && brief.stillTargets && (await api("GET", "/api/character", reyes.edit)).body.sheet.hpt0 === true, brief);
+  check("Edit shows the full sheet, Play goes back to the condensed view", brief.edit === "p1,p2" && brief.play === "p0", brief);
+  check("choosing the condensed view while editing goes to Play", brief.fromEdit === "p0 Play", brief);
 } finally {
   stop();
 }

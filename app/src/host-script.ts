@@ -665,6 +665,11 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       var row = f && f.closest(".hl");
       if (row) out.push({ row: row, key: check, label: ROLL_CHECKS[check].label });
     });
+    // The condensed view names what each of its rows rolls.
+    document.querySelectorAll("#p0 [data-r]").forEach(function (row) {
+      var key = row.getAttribute("data-r");
+      out.push({ row: row, key: key, label: ROLL_CHECKS[key] ? ROLL_CHECKS[key].label : key.toUpperCase() });
+    });
     return out;
   }
   function applyTargets() {
@@ -720,6 +725,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   function setMode(next) {
     if (next !== mode) resetDice();
     mode = next;
+    // The condensed view has no fields to type in, so Edit shows the full sheet; Play goes back to the view the player chose.
+    TSSheet.view = next === "edit" ? "full" : TSSheet.chosenView;
     if (modeBox) modeBox.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === next)); });
     applyLock();
   }
@@ -733,6 +740,10 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     });
     barRight.prepend(modeBox);
   }
+  // Choosing the condensed view while editing goes to Play, where its rows roll.
+  document.addEventListener("click", function (e) {
+    if (modeOn && mode === "edit" && e.target.closest && e.target.closest('[data-view="condensed"]')) setMode("play");
+  });
   // Fields appear again when the sheet re-renders: lock them too. Only the sheet's pages are watched
   // (not the body), the tree and never attributes, so locking does not trigger itself.
   var observer = null;
@@ -1657,6 +1668,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         page.style.display = "none";
         back.style.display = "none";
         stopEditing(); // no character is open, so nothing listens or saves while a Snapshot is shown
+        TSSheet.view = "full"; // a Snapshot is a record, and the view cannot be switched while clicks are swallowed
         TSSheet.apply(body.sheet);
         var disabled = [];
         document.querySelectorAll("input,select,textarea,button").forEach(function (c) {

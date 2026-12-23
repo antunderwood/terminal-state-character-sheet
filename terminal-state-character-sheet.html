@@ -82,11 +82,35 @@ input:focus{background:#eee;outline:0}
 @media screen and (max-width:760px){.g{grid-template-columns:minmax(0,1fr)!important}.page{padding:14px}.g>*{grid-column:auto!important;min-width:0}.tbl .ln{min-width:0}h2{flex-wrap:wrap;white-space:normal}
 /* The builder covers the sheet instead of squeezing it; a track of ten is two rows of five; the heading that only aligns a desktop column goes. */
 body.bo{padding-right:0}.logo{font-size:min(30px,8vw)}.ten{display:grid;grid-template-columns:repeat(5,auto);justify-content:start}.ten .sm{--s:30px}.more>h2{display:none}.ln input{width:0}.mv{float:none!important;margin-top:0!important;padding-left:0!important}.life>.ln{flex:1 1 100%}}
+/* Condensed view: one page drawn from the full sheet's fields. Only ever hides pages, so a host can hide them too. */
+body:not(.brief) #p0,body.brief #p1,body.brief #p2{display:none}
+.bar .vw{display:flex}.bar .vw [aria-pressed=true]{background:var(--ac)}
+#p0{--ac:#00aeef;font-size:12px;line-height:1.45;overflow-wrap:anywhere}.bar{--ac:#00aeef}
+#p0 h2{margin:18px 0 4px}#p0 h2 i{height:10px;transform:none;background:repeating-linear-gradient(90deg,var(--ac) 0 3px,transparent 3px 5px)}
+#p0 .bh0{display:flex;justify-content:space-between;gap:12px;background:var(--ac);min-height:150px;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px))}
+#p0 .bh0>div{padding:16px 0 16px 22px;min-width:0}#p0 .bh0 h1{font:800 34px/1.1 Orbitron,sans-serif;margin:0 0 8px;text-transform:uppercase}#p0 .bh0 p{margin:2px 0}#p0 .bh0 img{width:210px;max-height:230px;object-fit:cover;flex:none}
+#p0 .now{border:2px solid var(--ink);padding:5px 10px;margin:10px 0 0;font-weight:600}
+#p0 .at0{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;margin-top:18px}
+#p0 .big{display:flex;align-items:center;justify-content:space-between;background:var(--ink);color:#fff;font:800 16px Orbitron,sans-serif;padding-left:10px;height:38px;margin:8px 0 12px}
+#p0 .die{--s:32px;width:var(--s);height:calc(var(--s)*1.1);flex:none;display:inline-grid;place-items:center;position:relative;z-index:0;background:var(--ink);color:var(--ink);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);font:800 calc(var(--s)*.31) Orbitron,sans-serif}
+#p0 .die::before{content:"";position:absolute;inset:3px;z-index:-1;background:#fff;clip-path:inherit}
+#p0 .big .die{--s:56px}#p0 .big .die::before{inset:4px}
+#p0 .s0{display:flex;align-items:center;gap:5px;min-height:38px;font-weight:600}#p0 .s0 u{flex:1;border-bottom:2px dotted #888;min-width:4px}
+#p0 button{font:600 11px Orbitron,sans-serif;color:var(--ink);background:#fff;border:1px solid var(--ink);min-height:32px;padding:2px 8px;cursor:pointer}#p0 button:hover{background:#e3f5fd}#p0 button:focus-visible{outline:3px solid var(--ac);outline-offset:1px}#p0 button:disabled{opacity:.3;cursor:default}
+#p0 button[aria-pressed=true]{background:var(--ink);color:#fff}#p0 .cond{width:100%;margin-top:4px}
+#p0 .mid{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:0 28px;margin-top:8px}#p0 .mid>.vt{grid-column:2;grid-row:1}#p0 .mid>.tx{grid-column:1;grid-row:1}
+#p0 .vt{display:flex;flex-direction:column;gap:16px;padding-top:18px}#p0 .v0{text-align:center}#p0 .v0 .die{--s:88px;font-size:32px}#p0 .v0 .die.w{font-size:24px}#p0 .v0 .die::before{inset:6px}#p0 .v0 b{display:block}#p0 .v0 b small{font-weight:400}#p0 .v0 button{min-width:40px;font-size:16px;margin:3px 2px 0}
+#p0 .e0{margin:8px 0}#p0 .e0>b:first-child{display:block;font-size:13px;text-transform:uppercase}#p0 .e0>b:first-child small{font-weight:400;font-size:11px}
+#p0 .eq{background:#d9f3fe;border-top:6px solid var(--ac);padding:8px 14px 12px;margin-top:18px;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}#p0 .eq h2{margin-top:4px}
+#p0 .rl{display:inline-block;padding:0 2px}#p0 .rl.ts-target{border-bottom:2px solid var(--ink)}
+@media print{#p0 button:not([aria-pressed=true]){display:none}}
+@media screen and (max-width:760px){#p0 .bh0{min-height:0}#p0 .bh0>div{padding:12px 0 14px 14px}#p0 .bh0 h1{font-size:min(28px,7.5vw)}#p0 .bh0 img{width:92px}#p0 .at0{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#p0 .s0{font-size:11px;min-height:40px}#p0 button{min-height:40px}
+#p0 .mid{display:block}#p0 .vt{flex-flow:row wrap;justify-content:center;gap:14px 8px}#p0 .v0{width:88px}#p0 .v0 .die{--s:68px;font-size:25px}#p0 .v0 .die.w{font-size:19px}}
 @media print{body{background:#fff}.bar,.rb,.wn,#bld{display:none!important}body.bo{padding:0}.page{margin:0;padding:0;width:1000px;max-width:none;zoom:.73;break-after:page}@page{size:A4;margin:8mm}
 .sk .ln{overflow:visible}.ln{position:relative}.ln::before,.ln::after{content:"";position:absolute;bottom:-5px;width:6px;height:6px;background:linear-gradient(to top right,transparent 44%,var(--ink) 44% 56%,transparent 56%)}.ln::before{left:0}.ln::after{right:0}.sk .ar{display:block}}
 </style></head><body>
-<div class="bar"><button id="exp">Save to file</button><button id="imp">Load from file</button><button id="bb">Build character</button><button id="ns">New session</button><button id="ra">Re-run auto-fill</button><button onclick="print()">Print / PDF</button><button id="clr">Clear sheet</button><input type="file" id="fi" accept=".json" hidden><input type="file" id="si" accept="image/*" hidden></div>
-<div class="page" id="p1"></div><div class="page" id="p2"></div>
+<div class="bar"><span class="vw" role="group" aria-label="Sheet view"><button data-view="full" aria-pressed="true">Full sheet</button><button data-view="condensed" aria-pressed="false">Condensed</button></span><button id="exp">Save to file</button><button id="imp">Load from file</button><button id="bb">Build character</button><button id="ns">New session</button><button id="ra">Re-run auto-fill</button><button onclick="print()">Print / PDF</button><button id="clr">Clear sheet</button><input type="file" id="fi" accept=".json" hidden><input type="file" id="si" accept="image/*" hidden></div>
+<div class="page" id="p0"></div><div class="page" id="p1"></div><div class="page" id="p2"></div>
 <script>
 const hx=(k,c='')=>`<span class="hx ${c}"><input data-k="${k}"></span>`;
 const tg=(k,c='')=>`<span class="hx tg ${c}" data-k="${k}"></span>`;
@@ -227,6 +251,7 @@ let sketch='';const KEY='terminal-state-sheet',SCHEMA=1,subs=new Set(); // SCHEM
 const ov=new Set(),AUTO=new Set([...SKL,'hp','rs','fw','al','gcc','rep','cp','dmz','cred','ta']); // hand-edited auto fields; clearing a field hands it back to auto-fill
 const setA=(k,x)=>{if(!ov.has(k))$k(k).value=x};
 const B0=()=>({s:0,at:{},dr:[],sk:{},kit:{},au:[],ap:{}}),B=B0(),rd=n=>1+Math.floor(Math.random()*n); // B = character builder state, saved with the sheet
+let brief=()=>{}; // redraws the condensed view, set at the end of the script
 let onLoaded=()=>{}; // the builder panel sets this: a load or clear from outside closes it, so it never shows another character's progress
 const tl=()=>v('ld').startsWith('Tailor')?1:0; // Tailor-made: +1 Rep, not Cred
 const els=()=>document.querySelectorAll('[data-k]');
@@ -283,15 +308,15 @@ const w=[];SKL.forEach(x=>{if(v(x)==='D12'&&ht!=='Ringer')w.push(x.toUpperCase()
 A.forEach(k=>{if(kc&&kc!==k&&(v(k)==='D12'||v(k+'m')==='D12'))w.push(k.toUpperCase()+' D12 (key attribute only)')});
 document.getElementById('warn').textContent=w.length?'Check: '+w.join('; ')+'. Ignore if advancing.':'';
 document.getElementById('bgn').textContent=n.join('   //   ');
-[['alu','as','al','extra augments cost permanent stress or damage'],['gcu','gs','gcc','FORCE check to move far']].forEach(([id,p,lim,msg])=>{const u=Array.from({length:10},(_,i)=>fr(v(p+i))).reduce((a,b)=>a+b,0),l=num(v(lim));document.getElementById(id).textContent=u||v(lim)?'Used '+u+' / '+l+(u>l?' OVER: '+msg:''):''})}
+[['alu','as','al','extra augments cost permanent stress or damage'],['gcu','gs','gcc','FORCE check to move far']].forEach(([id,p,lim,msg])=>{const u=Array.from({length:10},(_,i)=>fr(v(p+i))).reduce((a,b)=>a+b,0),l=num(v(lim));document.getElementById(id).textContent=u||v(lim)?'Used '+u+' / '+l+(u>l?' OVER: '+msg:''):''});brief()}
 function apply(o,keep){o=o&&typeof o=='object'?o:{};const T=x=>typeof x=='string'||typeof x=='number'?String(x):'',plain=x=>x&&typeof x=='object'&&!Array.isArray(x); // loading never throws on odd values: anything unknown is blank
 Object.keys(B).forEach(k=>delete B[k]);Object.assign(B,B0(),plain(o._b)?o._b:{});ov.clear();(Array.isArray(o._ov)?o._ov:[]).forEach(k=>ov.add(k));fillDeps(k=>T(o[k]));els().forEach(e=>{const v=o[e.dataset.k];if(e.classList.contains('tg'))e.classList.toggle('on',v===true);else if(e.tagName=='SELECT'){e.value=[...e.options].some(x=>x.value===T(v))?T(v):(e.dataset.d||'')}else e.value=T(v)});setSketch(typeof o._sketch=='string'?o._sketch:'');recalc();if(!keep)onLoaded()}
-function setSketch(s){sketch=s;const b=document.getElementById('sk');b.querySelector('img')?.remove();if(s){const i=new Image();i.src=s;b.append(i)}}
+function setSketch(s){sketch=s;const b=document.getElementById('sk');b.querySelector('img')?.remove();if(s){const i=new Image();i.src=s;b.append(i)}brief()}
 let local=true; // host switch (TSSheet.localSave): false stops save() writing to this browser
 function save(){if(local)try{localStorage.setItem(KEY,JSON.stringify(collect()))}catch(e){}subs.forEach(f=>{try{f()}catch(e){}})}
 // Host hooks (see docs/adr/0001): copies in and out, onChange returns an unsubscribe. apply() stays silent so a host load does not echo back as a save.
 const copy=o=>JSON.parse(JSON.stringify(o));
-window.TSSheet={collect:()=>copy(collect()),apply:o=>apply(copy(o===undefined?null:o)),onChange:f=>{subs.add(f);return()=>subs.delete(f)},get localSave(){return local},set localSave(x){local=!!x}};
+window.TSSheet={collect:()=>copy(collect()),apply:o=>apply(copy(o===undefined?null:o)),onChange:f=>{subs.add(f);return()=>subs.delete(f)},get localSave(){return local},set localSave(x){local=!!x},get view(){return document.body.classList.contains('brief')?'condensed':'full'},set view(x){showView(x)},get chosenView(){return chosenView}}; // setting view does not change chosenView, the player's own choice
 function onEdit(k){const mx=A.includes(k.slice(0,-1))&&k.endsWith('m');
 if(A.includes(k)||mx){const a=mx?k.slice(0,-1):k;if(DICE.indexOf(v(a))>DICE.indexOf(v(a+'m'))){if(mx)$k(a).value=v(k);else $k(a+'m').value=v(a)}autoDerived()}
 if(k==='or'){fillDeps();const c=OR[v('or')];if(c&&c.length===1)$k('ca').value=c[0]}
@@ -429,5 +454,123 @@ const adv=was=>{if(!was&&OK[B.s]()&&B.s<STEPS.length-1){B.msg='Step '+STEPS[B.s]
 PN.onclick=e=>{const b=e.target.closest('button');if(!b)return;B.msg='';const was=OK[B.s](),r=ACT[b.dataset.a](b.dataset.p);if(r!==1){if(r!==2){sync();recalc();adv(was)}render();save()}};
 PN.onchange=e=>{const t=e.target,d=t.dataset,was=OK[B.s]();B.msg='';if(d.f)setv(d.f,t.value);else if(d.rel!==undefined){const i=+d.rel;if(t.value!=='')setv('rr'+i,BD.CONC[v('co')].relationships[+t.value].replace('___',v('rp'+i)||'___'))}else if(d.t)setv(d.t,t.checked);else if(d.gt!==undefined)B.gt=t.value;sync();recalc();adv(was);render();save()};
 document.getElementById('bb').onclick=()=>{if(!B.a){if(!confirm('Start a new character? This clears the sheet.'))return;apply({},1);B.a=1;sync();save()}
-const i=OK.findIndex(f=>!f());B.s=i<0?STEPS.length-1:i;PN.classList.add('open');document.body.classList.add('bo');render()};
+showView('full');const i=OK.findIndex(f=>!f());B.s=i<0?STEPS.length-1:i;PN.classList.add('open');document.body.classList.add('bo');render()};
+// Condensed view: the fields a player needs in play, on one page (docs/adr/0007). It holds no data: text comes from the full sheet's
+// fields, its buttons click the full sheet's own boxes, and it has no data-k, so it is never saved. data-r names what a host may roll.
+// What each talent does, in a few words, from the rulebook (abilities p.66 to 67, professional p.68 to 70, general p.71).
+const TX=Object.fromEntries(lines(`Target Practice|↑1 Step to SHOOT, and to AGILITY with thrown weapons
+Hit the Mark|Fast action: mark a target, allies get ↑1 Step on their next ranged attack against it (once per target)
+Trick Shot|1 Style: a hit is an automatic critical injury, even if cover or armor stops it
+Thick Skinned|Natural armor rating D6
+Tough as Nails|↑1 Step to ENDURE and FORCE
+Pain Don’t Hurt|1 Style: get up from Broken with 1 Health or Resolve, or ignore a critical injury as you take it
+Legitimate Business|+3 Contact Pool
+Make ’em Talk|↑1 Step to PERSUADE and STREET
+I Got a Guy|Spend Style: find a temporary contact of that rank anywhere, no roll
+Silent as the Grave|↑1 Step to STEALTH and DRIVE
+A Life in the Shadows|↑1 Step to STREET and Chase Maneuvers
+Death-Defying Feat|1 Style: automatic critical success (three successes) on a FLEX skill test
+Denial of Service|+2 Firewall
+Mandatory Upgrade|Overclock app rolls; +1 Style at the start of each session
+System Overload|Take 1 stress for 3 Style, even above the maximum of 10
+Cult of Personality|+2 Rep
+Command Performance|↑1 Step to PERSUADE and STREET to command, taunt or inspire
+Rabid Fanbase|1 Style: an NPC does one reasonable thing you ask, no roll
+Measure Twice|↑1 Step to FIX and HEAL
+Like a Book|↑1 Step to OBSERVE to read an NPC’s state of mind
+Everything in its Place|1 Style: have one common item you need for a scene; more Style, more items
+Mind Over Matter|Free action, TECH roll: ignore Conditions for the scene
+Knowledge is Power|Study for a round: ↑2 Steps on your next action
+Eye of the Tiger|1 Style: your next attack ignores armor, or Firewall when hacking
+Plan of Attack|↑1 Step to MELEE and unarmed FORCE; swap initiative once per combat scene
+Chain of Command|↑1 Step to PERSUADE and STREET to command, inspire or taunt
+Combat Reflexes|1 Style: evade an attack that hit, before rolling cover or armor
+Killer|Critical injuries you cause: +1 to hit location, roll twice and take the deadlier
+Combat Senses|↑1 Step to OBSERVE or STEALTH for ambushes and sneak attacks
+Sharpshooter|↑1 Step to ranged attacks
+Vehicle Gunner|Fire from a vehicle without losing a Step
+Eagle Eyed|Use BODY instead of COOL for OBSERVE
+True Grit|Push BODY rolls twice
+Connected|Gear costs you ↓1 Step (minimum D6)
+Interrogator|Extra successes on PERSUADE each cause 1 stress
+Cunning|Use COOL instead of FLEX for STEALTH
+Manual Control|Use FLEX instead of the vehicle’s MANEUVER for DRIVE
+Agile Fighter|Use FLEX instead of BODY for MELEE
+Self Defense|Defend free once per round, with ↑1 Step to defensive maneuvers
+Code Slinger|Launch apps as a fast action
+Technical Driver|Use TECH instead of MANEUVER for DRIVE
+Pattern Recognition|Use TECH instead of COOL for PERSUADE and puppeteering
+Wealth & Privilege|↑1 Step to lifestyle, or become a Neo without the debt
+Unflappable|Roll COOL as armor against stress
+Performance|↑1 Step to PERSUADE when performing; extra successes reach more targets
+Pharmatoxicology|↑1 Step to HEAL to make drugs and toxins
+Factory Reset|Push FIX rolls twice, and try gear past repair
+Educated|Push TECH rolls twice
+Calculated Shot|Use TECH instead of FLEX for SHOOT
+Deductive Reasoning|Use TECH instead of COOL for OBSERVE
+Applied Force|Use TECH instead of BODY for FORCE
+Protect Others|AGILITY roll as your action: take a hit meant for someone in short range
+Lucky|Roll your critical injuries and Glitches twice, take the one you prefer
+Melee Expert|↑1 Step to attacks with one type of melee weapon
+Blindside|Use STEALTH for a sneak attack
+Brawler|+1 unarmed attack per round, +1 unarmed damage
+Desensitized|+1 maximum Resolve
+Flyweight|Use FLEX instead of BODY to block in close combat
+Hard Hitter|Give up your fast action: ↑1 Step to a close combat attack
+Improvised Weapon|+1 damage with objects not on the weapons list
+Incorruptible|↑1 Step to OBSERVE against PERSUADE and being puppeted
+Intimidation|Use BODY instead of COOL for PERSUADE
+Machine Language|Use COOL instead of TECH for DATA
+Mechanist|Use BODY instead of TECH for FIX
+Merciless|Make a kill shot without stress or Style
+Nimble|Push FLEX rolls twice
+Pack Mule|+2 Carrying Capacity
+Quick Draw|Draw your weapon as a free action
+Rapid Reload|Reload as a fast action
+Reputable|Ignore the first loss of Rep each session
+Researcher|Taking Your Time on a TECH roll is halved
+Resilient|Roll BODY as armor against hazard damage
+Seductive|↑1 Step to PERSUADE when it applies
+Self-Sacrifice|Lose 1 Health for 1 extra success on a skill roll
+Signature Weapon|↑1 Step to attacks with one type of weapon
+Silver-Tongued|Use STEALTH instead of PERSUADE to lie
+Sneaky|↑1 Step to STEALTH to move undetected
+Social Vampire|Regain 1 Resolve when you PERSUADE someone
+Stubborn|Use COOL instead of BODY for ENDURE
+Swagger|Use FLEX instead of COOL for PERSUADE
+Tough|+1 maximum Health
+Wrestler|Grapple as a fast action, or wrestle with ↑1 Step`).map(r=>[r[0].toLowerCase().replace(/[^a-z]/g,''),r[1]]));
+const P0=document.getElementById('p0'),VKEY='terminal-state-view',isOn=k=>$k(k).classList.contains('on');
+const DOWN={hp:['hpt','Health'],rs:['rst','Resolve'],fw:['fwt','Firewall']};
+const range=n=>Array.from({length:n},(_,i)=>i);
+const left=k=>{const m=num(v(k));return m-range(Math.min(m,10)).filter(i=>isOn(DOWN[k][0]+i)).length}; // maximum less the ticked boxes
+const styleN=()=>range(10).filter(i=>isOn('st'+i)).length;
+const bits=a=>a.filter(([,x])=>x).map(([l,x])=>(l?l+' ':'')+'<b>'+esc(x)+'</b>').join(' | ');
+const die=(x,c='')=>`<span class="die ${c}">${esc(x)}</span>`;
+const vital=(l,x,of,down,up,k,r)=>`<div class="v0"><span${r?` data-r="${r}"`:''} class="rl0">${die(x,String(x).length>2?'w':'')}</span><b>${l}${of?` <small>of ${esc(of)}</small>`:''}</b>${k?`<button data-b="${k}-" aria-label="${down}"${x>0?'':' disabled'}>-</button><button data-b="${k}+" aria-label="${up}"${k==='st'?(x<10?'':' disabled'):x<num(of)?'':' disabled'}>+</button>`:''}</div>`;
+const h0=t=>`<h2>${t}<i></i></h2>`,item=(n,tag,fx)=>`<div class="e0"><b>${esc(n)}${tag?` <small>${esc(tag)}</small>`:''}</b>${fx?esc(fx):''}</div>`;
+const CN={body:'Wounded',flex:'Fatigued',tech:'Confused',cool:'Unnerved'},skn=x=>x==='datamine'?'DATA':x.toUpperCase();
+function drawBrief(){const line=(l,x)=>x?`<p><b>${l}:</b> ${esc(x)}</p>`:'';
+const broken=['hp','rs'].some(k=>num(v(k))>0&&left(k)===0)||A.every(a=>isOn(a+'c')),hz=['Sick','Hungry','Thirsty','Cold','Blinded','Exhausted'].filter(x=>isOn('hz'+x)),rad=range(10).filter(i=>isOn('rad'+i)).length;
+const now=[broken&&'BROKEN',v('hpx')&&'Crits: '+v('hpx'),v('rsx')&&'Trauma: '+v('rsx'),v('fwx')&&'Glitches: '+v('fwx'),...hz,rad&&'Radiation '+rad,isOn('od')&&'Overdose'].filter(Boolean);
+const C=CONC[v('co')],tal=v('ta').split(',').map(x=>x.trim()).filter(Boolean),fx=n=>TX[n.toLowerCase().replace(/[^a-z]/g,'')]||'';
+const ab=v('ab'),talents=(ab?[item(ab,C?'['+C.tal+']':'',fx(ab))]:[]).concat(tal.filter(t=>!(ab&&C&&t===C.tal)).map(t=>item(t,'',fx(t))));
+const aug=range(10).filter(i=>v('au'+i)).map(i=>{const f=findAug(v('au'+i)),a=f&&f.name?f:{},c={cybernetic:'[CYB]',biomorphic:'[BIO]'}[a.category]||'';return item(v('au'+i),[c,a.loc].filter(Boolean).join(' '),v('ae'+i))});
+const wpn=(k,l)=>v(k+'n')||v(k+'t')||v(k+'d')?`<div class="e0"><b>${l} / ${esc(v(k+'n')||v(k+'t')||'Weapon')}</b>${[bits([['Dmg',v(k+'d')],['CT',v(k+'c')],['Acc',v(k+'a')]]),k==='rw'&&v('rwam')?`<span class="rl" data-r="ammo">Ammo <b>${esc(v('rwam'))}</b></span>`:'',bits([['Rng',v(k+'rg')],['Grip',v(k+'gr')],['',v(k+'u')],['',v(k+'f')],['',isOn(k+'b')?'BROKEN':'']])].filter(Boolean).join(' | ')}</div>`:'';
+const armor=v('ar')||v('arr')?`<div class="e0"><b>Armor / ${esc(v('ar')||(ab==='Thick Skinned'?'Natural':'Armor'))}</b>${bits([['AR',v('arr')],['',v('ot')],['',v('au')]])}</div>`:'';
+const gear=range(10).filter(i=>v('gi'+i)).map(i=>`<b>${esc(v('gi'+i))}</b>${v('ge'+i)?', '+esc(v('ge'+i)):''}`),apps=range(12).filter(i=>v('pa'+i)).map(i=>esc(v('pa'+i))+(v('pb'+i)?' '+esc(v('pb'+i)):''));
+const ride=(k,l)=>v(k+'n')||v(k+'t')?`<div class="e0"><b>${l} / ${esc(v(k+'n')||v(k+'t'))}</b>${bits([['Mnvr',v(k+'Mnvr')],['Hull',v(k+'Hull')],['AR',v(k+'AR')],['SSP',v(k+'SSP')],['Speed',v(k+'Speed')],['',isOn(k+'w')?'WRECKED':'']])}</div>`:'';
+const list=(l,x)=>x.length?`<div class="e0"><b>${l}</b>${x.join('<br>')}</div>`:'',f=P0.contains(document.activeElement)?document.activeElement.dataset.b:'';
+P0.innerHTML=`<div class="bh0"><div><h1>${esc(v('name')||'Unnamed')}</h1>${line('Pronouns',v('pron'))}${line('Humanity type',v('ht')+(v('ht')==='Ringer'&&v('rc')?' ('+v('rc')+')':''))}${line('Social status',v('ss'))}${line('Concept',v('co'))}${line('Profession',v('pr'))}</div>${sketch?`<img src="${esc(sketch)}" alt="Character sketch">`:''}</div>${now.length?`<p class="now">${now.map(esc).join(' / ')}</p>`:''}
+<div class="at0">${A.map(a=>{const c=isOn(a+'c'),d=c?stepDown(v(a)):v(a);return `<div><div class="big" data-r="${a}">${a.toUpperCase()}${die(DICE.includes(d)?d:'-')}</div>${ATT[a].map(x=>{const t=document.getElementById('tg_'+x).textContent;return `<div class="s0" data-r="${x}">${skn(x)}${t?' '+t:''}<u></u>${die(v(x)||'-')}</div>`}).join('')}<button class="cond" data-b="${a}c" aria-pressed="${c}">${CN[a]}</button></div>`}).join('')}</div>
+<div class="mid"><div class="vt">${Object.keys(DOWN).map(k=>{const n=DOWN[k][1];return v(k)===''?vital(n,'-'):vital(n,left(k),v(k),'Lose 1 '+n,'Regain 1 '+n,k,k==='fw'?'firewall':'')}).join('')}${vital('Armor',v('arr')||'-','','','','','armor')}${vital('Style',styleN(),'','Spend 1 Style','Gain 1 Style','st')}</div>
+<div class="tx"><div class="s0">MANEUVERABILITY / DRIVE<u></u>${die(v('mv'))}</div>${h0('Talents')}${talents.join('')||'None yet'}${h0('Augments')}${aug.join('')||'None yet'}
+<div class="eq">${h0('Equipment')}<div>${bits([['Rep',v('rep')],['Lifestyle',v('ls')]])} <span class="rl" data-r="credit">Cred <b>${esc(v('cred'))}</b></span></div>${wpn('rw','Ranged')}${wpn('mw','Melee')}${armor}${list('Gear',gear)}${list('Apps',apps.length?[apps.join(', ')]:[])}${ride('d','Drone')}${ride('v','Vehicle')}</div></div></div>`;
+if(f){const b=P0.querySelector('[data-b="'+f+'"]'),n=b&&b.disabled?b.parentNode.querySelector('button:not(:disabled)'):b;if(n)n.focus()}} // redrawn under the keyboard: stay on the same button
+P0.onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;const k=b.dataset.b,up=k.endsWith('+');if(!up&&!k.endsWith('-')){$k(k).click();return}
+const p=k.slice(0,-1),st=p==='st',t=st?'st':DOWN[p][0],r=range(st?10:Math.min(10,num(v(p)))),tick=st===up,i=(tick?r:r.reverse()).find(i=>isOn(t+i)!==tick);if(i!==undefined)$k(t+i).click()}; // losing Health ticks a box, gaining Style ticks one
+let chosenView='full';try{if(localStorage.getItem(VKEY)==='condensed')chosenView='condensed'}catch(e){}
+function showView(x){const c=x==='condensed';document.body.classList.toggle('brief',c);document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.view==='condensed')===c)));if(c)brief();else P0.innerHTML=''}
+document.querySelector('.vw').onclick=e=>{const b=e.target.closest('[data-view]');if(!b)return;chosenView=b.dataset.view;try{localStorage.setItem(VKEY,chosenView)}catch(e){}showView(chosenView);scrollTo(0,0)};
+brief=()=>{if(document.body.classList.contains('brief'))drawBrief()};showView(chosenView);
 </script></body></html>

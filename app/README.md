@@ -8,6 +8,8 @@ Served at https://terminal-state.flying-ant.uk (custom domain route in `wrangler
 
 The host script adds an Edit | Play toggle to the sheet for Edit links and the GM's opened character. Play locks every `data-k` field that is not a tick box or toggle (the `tg` class): inputs become read-only with `aria-readonly`, selects disabled with `aria-disabled`. A MutationObserver re-applies the lock if the sheet re-renders fields, and values the sheet sets by script (builder, auto-fill, `TSSheet.apply`) still go through. The choice is kept in local storage under `ts-host-mode` only. In Play mode only (and only where the roller exists: Edit links and the GM's opened character) each attribute's die row and each of the 12 skill rows becomes a roll target (`data-ts-roll`, `role=button`, `tabindex=0`, pointer cursor, focus outline) that rolls at once in the dice panel, and so do the armor, Firewall, ammo and credit boxes; a delegated capture-phase click handler on the document lets clicks on locked inputs through (their pointer events are off, so the row gets them), and Enter or Space activate a focused target. The Condition tick box in an attribute row keeps its own click. Edit mode has no targets and no Roll buttons. The standalone sheet is unchanged.
 
+The sheet's Condensed view (ADR 0007) rolls in Play mode too: its rows carry `data-r`, which the host turns into roll targets. Edit shows the full sheet, and Play goes back to the view chosen on this device.
+
 ## Local development
 
 Requires Node.js 20 or later. No Cloudflare login is needed for any of this.
@@ -137,7 +139,7 @@ Export: the sheet's own Save to file button works unchanged in the app (it downl
 
 ## Browser checks
 
-`node tests/e2e/modes.mjs` checks the Edit and Play modes: the toggle (absent without a character, hidden in print), locked and announced fields in Play, tick boxes still saving, Edit unlocking, new characters and the builder in Edit, existing ones and the GM's opened character in Play, nothing remembered between characters, the bar buttons that could wipe a sheet hidden in Play, and the builder and Load from file switching to Edit.
+`node tests/e2e/modes.mjs` checks the Edit and Play modes: the toggle (absent without a character, hidden in print), locked and announced fields in Play, tick boxes still saving, Edit unlocking, new characters and the builder in Edit, existing ones and the GM's opened character in Play, nothing remembered between characters, the bar buttons that could wipe a sheet hidden in Play, the builder and Load from file switching to Edit, and the Condensed view's rolls, saves and mode switches.
 
 `node tests/e2e/rolls.mjs` checks the dice roller: no Roll buttons, Play-mode click and keyboard roll targets on the 4 attributes and 12 skills (not Drive), no panel in Edit, the dice each click sends (attribute stepped down for a Condition, weapon and ammo from the sheet), every option under Next roll, a push with its outcome as text, the armor, Firewall, ammo and credit checks, the Roll log as text, the GM's free roll, the 3D dice in software WebGL (every face of the D6, D8, D10 and D12 lands on its value, and numerals are one size on all four), no roller on a Join link, and the GM dashboard's Clear roll log button.
 
