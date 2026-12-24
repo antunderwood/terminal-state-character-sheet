@@ -16,6 +16,15 @@ chg('ht','Neo');click('rollneo');ok('neo type Cyke',B.neo==='Cyke');ok('neo note
 chg('ht','Human');go(1);Math.random=()=>0.99;click('rollss');ok('roll 10+1 is Elite',gv('ss')==='Elite',gv('ss'));
 ok('fab switch offered',has('fab'));click('down');ok('downgrade to Corp',gv('ss')==='Corp');click('down');ok('second downgrade refused',gv('ss')==='Corp');
 Math.random=()=>0.5;go(2);click('rollor');ok('origin rolled',B.ob&&B.ob.length>0,B.ob);if(B.ob.length>1)click('setor',B.ob[0]);ok('origin set',!!gv('or'),gv('or'));ok('corp authority set',!!gv('ca')||opts('ca').length>1);
+go(2);{const gs=[...fld('or').querySelectorAll('optgroup')],n=gs.flatMap(g=>[...g.children].map(o=>o.value));
+ok('origins sit under seven regions',gs.length===7&&n.length===37&&fld('or').options.length===38,gs.map(g=>g.label+' '+g.children.length));
+ok('origins run A to Z in each region',gs.every(g=>{const x=[...g.children].map(o=>o.value);return x.join('|')===[...x].sort((a,b)=>a.localeCompare(b)).join('|')}),n);
+ok('the sheet has the same regions',document.querySelectorAll('[data-k="or"] optgroup').length===7);
+const d66=BD.ORIGIN.flatMap(b=>b.origins);ok('the D66 table still matches the list',d66.length===37&&d66.every(x=>n.includes(x)),d66);
+ok('each origin shows its corp authority',[...fld('or').options].slice(1).every(o=>o.textContent===o.value+': '+(OR[o.value][0]==='None'?'no corp authority':OR[o.value].join(' or '))),fld('or').textContent);
+chg('or','');ok('corp authority asks for an origin first',fld('ca').options[0].textContent==='Choose an origin first'&&fld('ca').options.length===1);
+go(2);chg('or','Calplex (San Frangeles)');ok('two authorities to choose from',gv('or')==='Calplex (San Frangeles)'&&opts('ca').length===2&&gv('ca')===''&&fld('ca').options[0].textContent==='Choose one',gv('ca'));
+chg('or','Kisumu City Arcoplex');ok('a single authority is filled in',gv('ca')==='Rift Valley Energy',gv('ca'))}
 go(3);click('rollct');ok('crew set',!!gv('ct'));click('nocrew');ok('no crew',gv('ct')==='');
 {const o=[...fld('ct').options].slice(1),n=o.map(x=>x.value);ok('crew themes run A to Z',n.length===12&&n.join('|')===[...n].sort((a,b)=>a.localeCompare(b)).join('|'),n);
 ok('every crew theme says what it is',o.every(x=>x.textContent.startsWith(x.value+': ')&&x.textContent.length>x.value.length+10),o.map(x=>x.textContent));
