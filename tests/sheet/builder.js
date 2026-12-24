@@ -68,6 +68,23 @@ const sv=JSON.parse(localStorage.getItem('terminal-state-sheet'));ok('builder st
 go(0);chg('ht','Fabricant');go(8);ok('fab gets extra step',budget()>=3,budget());
 ACT.restart();ok('restart clears',gv('co')===''&&B.a===1&&Object.keys(B.kit).length===0);
 go(0);chg('ht','Ringer');go(5);chg('co','Hacker');go(8);ok('ringer needs forced drop',!OK[8]());click('at+','tech');click('at+','tech');ok('ringer spends 2 steps, still needs a drop',!OK[8]());click('at-','body');ok('ringer drop completes step',OK[8]());click('at-','cool');ok('ringer second drop gives extra step',budget()===3,budget());
+const lv=()=>['body','flex','tech','cool'].map(gv).join(' ');
+click('at+','flex');click('at-','cool');ok('a lowered attribute is not lowered twice',lv()==='D6 D10 D12 D6',lv());
+click('at+','body');ok('no Steps left: the Ringer step stays put and says why',lv()==='D6 D10 D12 D6'&&B.msg.includes('No Steps left'),lv()+B.msg);
+ok('the optional drop cannot also be the Ringer step',btn('da','cool').disabled);
+click('at-','flex');click('at+','cool');ok('taking the optional drop back keeps the Ringer step',lv()==='D6 D8 D12 D8'&&OK[8](),lv());
+click('da','body');ok('taking the Ringer step back leaves the step open',lv()==='D8 D8 D12 D8'&&!OK[8](),lv());
+// Reyes, PROXIE p.026: a Ringer Ghost with FLEX D10 and the rest D8 (core p.51)
+ACT.restart();go(0);chg('ht','Ringer');chg('rc','Operations');go(5);chg('co','Ghost');chg('pr','Courier');go(8);
+click('at+','flex');click('at+','body');ok('two Steps spent, the Ringer step is still to do',!OK[8]());click('da','body');ok('a Ringer can lower an attribute they raised',lv()==='D8 D10 D8 D8'&&OK[8](),lv());
+ok('Reyes: Health 4, Resolve 4, Firewall 4 (p.52 rounds down)',gv('hp')==='4'&&gv('rs')==='4'&&gv('fw')==='4',[gv('hp'),gv('rs'),gv('fw')]);
+click('da','cool');ok('the Ringer step moves',lv()==='D10 D10 D8 D6'&&OK[8](),lv());
+click('da','cool');click('at-','body');click('at-','flex');click('at-','body');click('at+','body');click('at+','flex');ok('the same by minus, then plus',lv()==='D8 D10 D8 D8'&&OK[8](),lv());
+// a Ringer saved before the step down had a place of its own
+{const o=TSSheet.collect();delete o._b.da;o._b.at={body:-1,flex:2,tech:1,cool:-1};o._b.dr=['cool','body'];Object.assign(o,{body:'D6',flex:'D12',tech:'D10',cool:'D6'});TSSheet.apply(o);document.getElementById('bb').click();
+ok('an older Ringer opens as finished',OK[8]()&&B.da==='cool'&&B.dr.join()==='body',B);go(8);click('at-','tech');click('at+','tech');ok('and keeps its attributes',lv()==='D6 D12 D10 D6',lv())}
+go(0);chg('ht','Human');ok('a Human has no Ringer step',B.da===undefined&&!has('da','body'));
+ACT.restart();
 
 go(0);chg('ht','Fabricant');go(11);ok('fabricant no biomorph option',!has('pk','bm')&&allow().cy>=1);
 go(0);chg('ht','Ringer');chg('rc','Labor');go(11);click('pk','bm');ok('ringer caste biomorph auto row',[0,1,2].some(i=>gv('au'+i).includes('Backup Organs')),gv('au0')+'|'+gv('au1'));
