@@ -60,9 +60,9 @@ describe("Listing the characters of an email address", () => {
     const list = await own(ada);
     expect(list).toHaveLength(3);
     expect(list).toEqual(expect.arrayContaining([
-      { id: vex.id, name: "Vex", concept: "Hacker", profession: "Decoder", campaignId: group.id, campaign: "Neon Rain", kind: "campaign" },
-      { id: joined.id, name: "A player's", concept: null, profession: null, campaignId: group.id, campaign: "Neon Rain", kind: "campaign" },
-      { id: okoro.id, name: "Okoro", concept: "Ghost", profession: null, campaignId: solo.id, campaign: "Hollows", kind: "solo" },
+      { id: vex.id, name: "Vex", concept: "Hacker", profession: "Decoder", campaignId: group.id, campaign: "Neon Rain", kind: "campaign", archived: false },
+      { id: joined.id, name: "A player's", concept: null, profession: null, campaignId: group.id, campaign: "Neon Rain", kind: "campaign", archived: false },
+      { id: okoro.id, name: "Okoro", concept: "Ghost", profession: null, campaignId: solo.id, campaign: "Hollows", kind: "solo", archived: false },
     ]));
   });
 

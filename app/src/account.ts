@@ -45,7 +45,7 @@ export async function savedCampaignId(request: Request, env: Env): Promise<strin
   const id = request.headers.get("x-campaign");
   const email = id && (await sessionEmail(request, env));
   if (!email) return null;
-  const row = await env.DB.prepare("SELECT campaign_id AS id FROM saved_campaign WHERE campaign_id = ? AND email = ?").bind(id, email).first<{ id: string }>();
+  const row = await env.DB.prepare("SELECT campaign.id AS id FROM saved_campaign JOIN campaign ON campaign.id = saved_campaign.campaign_id WHERE campaign.id = ? AND email = ? AND deleted_at IS NULL").bind(id, email).first<{ id: string }>();
   return row?.id ?? null;
 }
 
@@ -61,7 +61,8 @@ async function heldCampaign(request: Request, env: Env): Promise<string | null> 
   const token = request.headers.get("x-link-token");
   if (!token) return savedCampaignId(request, env);
   const row = await env.DB.prepare(
-    "SELECT campaign_id AS id FROM link WHERE token_hash = ?1 AND kind = 'gm' UNION ALL SELECT campaign_id FROM solo_adventure WHERE token_hash = ?1",
+    "SELECT id FROM campaign WHERE deleted_at IS NULL AND id IN " +
+      "(SELECT campaign_id FROM link WHERE token_hash = ?1 AND kind = 'gm' UNION ALL SELECT campaign_id FROM solo_adventure WHERE token_hash = ?1)",
   )
     .bind(await hashToken(token))
     .first<{ id: string }>();
@@ -182,7 +183,8 @@ async function describeSession(request: Request, env: Env): Promise<Response> {
   if (!email) return Response.json({ available, email: null, solo: false, saved: [] });
   const { results } = await env.DB.prepare(
     "SELECT campaign.id AS id, campaign.name AS name, CASE WHEN solo_adventure.campaign_id IS NULL THEN 'campaign' ELSE 'solo' END AS kind, " +
-      "campaign.created_at AS createdAt FROM saved_campaign JOIN campaign ON campaign.id = saved_campaign.campaign_id " +
+      "campaign.created_at AS createdAt, archived_at AS archivedAt, campaign.deleted_at AS deletedAt, " +
+      "(SELECT COUNT(*) FROM character WHERE campaign_id = campaign.id AND deleted_at IS NULL) AS characters FROM saved_campaign JOIN campaign ON campaign.id = saved_campaign.campaign_id " +
       "LEFT JOIN solo_adventure ON solo_adventure.campaign_id = campaign.id WHERE saved_campaign.email = ? ORDER BY campaign.created_at DESC, campaign.id",
   )
     .bind(email)
@@ -207,8 +209,33 @@ async function handleSaved(request: Request, env: Env): Promise<Response> {
   return Response.json({ available: Boolean(env.RESEND_API_KEY), email, savedTo: owner && mask(owner), mine: owner !== null && owner === email });
 }
 
+// ---- Archiving and deleting (ADR 0011) ----
+
+// Only for the person whose list it is on: a GM or adventure link alone cannot do this, as links get shared.
+async function setState(request: Request, env: Env, campaignId: string): Promise<Response> {
+  const email = await sessionEmail(request, env);
+  if (!email) return error(401, "Sign in first");
+  let state: unknown;
+  try {
+    state = (JSON.parse(await request.text()) as { state?: unknown }).state;
+  } catch {
+    return error(400, "Body must be JSON");
+  }
+  if (state !== "active" && state !== "archived" && state !== "deleted") return error(400, "state must be active, archived or deleted");
+  const own = "(SELECT campaign_id FROM saved_campaign WHERE campaign_id = ?2 AND email = ?3)";
+  const when = (on: boolean) => (on ? Date.now() : null);
+  // Asked for twice, a delete keeps its first date.
+  const [marked] = await env.DB.batch([
+    env.DB.prepare(`UPDATE campaign SET deleted_at = IIF(?1 IS NULL, NULL, COALESCE(deleted_at, ?1)) WHERE id IN ${own} RETURNING id`).bind(when(state === "deleted"), campaignId, email),
+    ...(state === "deleted" ? [] : [env.DB.prepare("UPDATE saved_campaign SET archived_at = ?1 WHERE campaign_id = ?2 AND email = ?3").bind(when(state === "archived"), campaignId, email)]),
+  ]);
+  return marked.results.length ? new Response(null, { status: 204 }) : error(404, "Not found");
+}
+
 // Returns null if the request is not one of ours.
 export async function handleAccount(request: Request, env: Env, pathname: string): Promise<Response | null> {
+  const state = /^\/api\/saved\/([A-Za-z0-9-]+)$/.exec(pathname);
+  if (state && request.method === "PUT") return setState(request, env, state[1]);
   switch (`${request.method} ${pathname}`) {
     case "POST /api/sign-in/email":
       return requestSignIn(request, env);

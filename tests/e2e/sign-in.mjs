@@ -113,13 +113,31 @@ await w(500);$1('#ts-gm-own').click();await w(500);$1('[aria-label="Import Nova"
   const lost = await dump("#mine=nobody", PRE + `await w(1000);o.text=$1('#ts-host-dialog').textContent;`);
   check("a character that is not there leads to the start page", /Sign in on the start page/.test(lost.text) && /Go to the start page/.test(lost.text), lost);
 
-  // 6. Signed out: nothing is listed, and a saved address does not open.
+  // 6. Tidying the list: archive and delete, both undone from the page.
+  const tidy = await dump("", PRE + `
+let asked='';window.confirm=t=>{asked=t;return true};const say=()=>$1('#ts-start [role=status]').textContent;const secs=()=>[...document.querySelectorAll('#ts-campaigns details')].map(d=>d.textContent);
+const press=async l=>{$1('[aria-label="'+l+'"]').click();await w(800)};const main=()=>$1('#ts-campaigns ul')?.textContent;
+await w(500);await press('Archive E2E solo');o.archived=[say(),main(),secs()];o.people=$1('#ts-characters ul').textContent;
+await press('Unarchive E2E solo');o.unarchived=[main(),secs().length];
+await press('Delete E2E saved');o.asked=asked;o.deleted=[say(),main(),secs()];o.titles=document.querySelectorAll('#ts-start h1').length;
+await press('Put back E2E saved');o.back=[main(),secs().length];
+window.confirm=()=>false;await press('Delete E2E saved');o.kept=main();`);
+  check("archiving moves an adventure out of the list, with its characters, and back", /is archived/.test(tidy.archived?.[0]) && !/E2E solo/.test(tidy.archived[1]) && /Archived \(1\).*E2E solo/.test(tidy.archived[2][0]) && !/E2E solo/.test(tidy.people) && /E2E solo/.test(tidy.unarchived[0]) && tidy.unarchived[1] === 0, tidy);
+  check("deleting warns about the players, and can be undone", /its 3 characters/.test(tidy.asked) && /players can no longer open/.test(tidy.asked) && !/E2E saved/.test(tidy.deleted[1]) && /30 days left/.test(tidy.deleted[2][0]) && /E2E saved/.test(tidy.back[0]) && tidy.back[1] === 0 && tidy.titles === 1, tidy);
+  check("saying no deletes nothing", /E2E saved/.test(tidy.kept), tidy);
+
+  const narrow = await dump("", PRE + `
+if(top!==window)return;const f=document.createElement('iframe');f.style.cssText='position:fixed;top:0;left:0;z-index:99;border:0;width:320px;height:600px';f.src='/?phone';document.body.appendChild(f);await w(2500);
+const d=f.contentDocument;o.rows=[...d.querySelectorAll('#ts-campaigns li')].map(l=>new Set([...l.children].slice(1).map(b=>Math.round(b.getBoundingClientRect().top))).size);o.width=d.getElementById('ts-start').scrollWidth;`);
+  check("on a phone a campaign's buttons are on one line", narrow.rows?.length === 2 && narrow.rows.every((n) => n === 1) && narrow.width <= 320, narrow);
+
+  // 7. Signed out: nothing is listed, and a saved address does not open.
   const out = await dump("", PRE + `await w(300);btn('Sign out','#ts-start').click();await w(800);o.text=$1('#ts-start').textContent;o.listed=listed();o.people=$1('#ts-characters').textContent;`);
   check("signing out clears the list", /signed out/.test(out.text) && !/E2E saved/.test(out.text) && out.listed.length === 1 && out.people === "", out);
   const shut = await dump(mine.slice(1), PRE + `await w(500);o.text=$1('#ts-start').textContent;o.gm=!!$1('#ts-gm');`);
   check("a saved Campaign's address needs signing in", /Sign in, then open the Campaign/.test(shut.text) && !shut.gm, shut);
 
-  // 7. A GM who is not signed in saves an older Campaign from its dashboard.
+  // 8. A GM who is not signed in saves an older Campaign from its dashboard.
   const { gm } = await campaign("E2E older");
   await dump("#gm=" + gm, PRE + `await w(500);$1('#ts-save input').value='bob@example.com';btn('Email me a sign-in link','#ts-save').click();await w(1000);`);
   const saved = await dump(lastLink(), SIGN_IN + `o.listed=listed();`);
@@ -131,7 +149,7 @@ await w(500);$1('#ts-gm-own').click();await w(500);$1('[aria-label="Import Nova"
   close();
 }
 
-// 8. Without a Resend key there is no sign-in form, and the dashboard says to keep the link.
+// 9. Without a Resend key there is no sign-in form, and the dashboard says to keep the link.
 forgetCookie();
 await start({ RESEND_API_KEY: "" });
 try {

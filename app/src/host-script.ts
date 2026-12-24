@@ -153,9 +153,9 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     h.textContent = kind === "solo" || kind === "mine" ? "This sheet did not open" : "This link does not work";
     p.textContent = kind === "solo" ? "The character may have left the crew, or you may be signed out. Open it again from the journal."
       : kind === "mine" ? "You may be signed out, or the character was deleted. Sign in on the start page and open it from your list."
-      : kind === "join" ? "Check that you copied all of the Join link. If you did, your GM may have replaced it: ask them for the current one."
-      : kind === "edit" ? "Check that you copied all of the link. If you did, your GM may have replaced it or deleted the character. Ask your GM: they can send you a new link or restore the character."
-      : "Check that you copied all of the GM link. If you did, it was replaced by a newer one, which is the only one that works now.";
+      : kind === "join" ? "Check that you copied all of the Join link. If you did, your GM may have replaced it or deleted the Campaign: ask them."
+      : kind === "edit" ? "Check that you copied all of the link. If you did, your GM may have replaced it, or deleted the character or the Campaign. Ask your GM: they can send you a new link or put it back."
+      : "Check that you copied all of the GM link. If you did, it was replaced by a newer one, or the Campaign was deleted. Whoever has it in their campaigns can put it back from the start page.";
     d.addEventListener("cancel", function (e) { e.preventDefault(); });
     home.type = "button"; home.className = "ts-main"; home.textContent = kind === "solo" ? "Back to the journal" : "Go to the start page";
     home.addEventListener("click", function () { location.replace(kind === "solo" ? link.journal : location.pathname); });

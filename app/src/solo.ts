@@ -132,14 +132,14 @@ async function viewAdventure(request: Request, env: Env): Promise<Response> {
 
 const ADVENTURE =
   "SELECT campaign.id AS id, campaign.name AS name, surveillance, survival, open_event_id AS openEventId, seq, edge, spend_due AS spendDue, view_token AS viewToken " +
-  "FROM solo_adventure JOIN campaign ON campaign.id = solo_adventure.campaign_id WHERE ";
+  "FROM solo_adventure JOIN campaign ON campaign.id = solo_adventure.campaign_id WHERE campaign.deleted_at IS NULL AND ";
 
 async function identify(request: Request, env: Env): Promise<Adventure | Response> {
   const token = request.headers.get("x-link-token");
   // Without a link, a signed-in person opens an adventure saved to their address (see account.ts).
   const saved = token ? null : await savedCampaignId(request, env);
   if (!token && !saved) return error(401, "Missing link token");
-  const adventure = await env.DB.prepare(ADVENTURE + "token_hash = ?1 OR campaign.id = ?2")
+  const adventure = await env.DB.prepare(ADVENTURE + "(token_hash = ?1 OR campaign.id = ?2)")
     .bind(token ? await hashToken(token) : null, saved)
     .first<Adventure>();
   return adventure ?? error(401, "Unknown link token");

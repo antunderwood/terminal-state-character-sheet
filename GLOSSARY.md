@@ -38,6 +38,13 @@ The secret link that lets its holder run a Campaign and edit all its characters.
 The Campaigns and solo adventures that open, without their secret links, for whoever signs in with one address. Each is on at most one address's list: put there when started signed in, or by Add to my campaigns.
 _Avoid_: Account, owned
 
+**Archived**:
+Said of a Campaign or Adventure its owner has moved out of the main list of My campaigns. Everything in it still works.
+_Avoid_: Closed, inactive
+
+**Deleted**:
+Said of a Campaign or Adventure that nobody can open, and that its owner can put back for 30 days, after which it is removed with everything in it.
+
 **My characters**:
 The characters in all of My campaigns, and those on the Shelf. Importing one copies its sheet as it is into another Campaign or adventure; the two are separate from then on. Characters a Player holds by an Edit link in someone else's Campaign are not among them.
 _Avoid_: Library, transfer, move

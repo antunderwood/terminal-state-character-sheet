@@ -136,7 +136,9 @@ export const START_SCRIPT = `
       "#ts-start .ts-signin{display:flex;flex-wrap:wrap;gap:8px}#ts-start .ts-signin p{flex-basis:100%;margin:0;min-height:21px;font-weight:600}" +
       "#ts-start ul{list-style:none;margin:0;padding:0}#ts-start li{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 0;border-bottom:1px solid #ccc}" +
       "#ts-start li>div{flex:1 1 14rem;min-width:0;overflow-wrap:anywhere}#ts-start li b{display:block;font-weight:800}#ts-start li small{font-size:12px;color:#444}" +
-      "#ts-start li .go,#ts-start li button{min-width:9rem}" +
+      "#ts-start li .go,#ts-start li button{min-width:9rem}#ts-start li button.small{min-width:0}#ts-start li button.small:not(:last-child){margin-right:-8px}" +
+      "@media(max-width:480px){#ts-start li>div{flex-basis:100%}#ts-start li a.go{min-width:0;flex:1}}" + // so a row's buttons fit on one line
+      "#ts-start summary{cursor:pointer;font-weight:600;padding:12px 0}" +
       "@media print{#ts-start{display:none!important}}", { id: "ts-start-style" }));
     var page = el("div", null, { id: "ts-start" });
     var header = el("header");
@@ -184,13 +186,55 @@ export const START_SCRIPT = `
         item("Use the sheet on its own", "Fill in, save to a file or print. Nothing is stored online.", sheet)
       ]);
     }
+    // Asks the server, then shows the page afresh with a line saying what happened.
+    function setState(c, state, done) {
+      page.querySelectorAll("#ts-campaigns button").forEach(function (b) { b.disabled = true; });
+      accountCall("PUT", "saved/" + c.id, {}, { state: state }).then(function () { return done; }, function (e) { return e.message + "."; }).then(function (text) {
+        return accountCall("GET", "session").then(show).then(function () { say(text); });
+      }).catch(function () { say("No connection. Reload the page to see your campaigns."); });
+    }
+    function say(text) { said.hidden = false; said.textContent = text; page.scrollTop = 0; }
+    function deleteCampaign(c) {
+      var who = c.characters === 1 ? "its 1 character" : "its " + c.characters + " characters";
+      var question = c.kind === "solo"
+        ? "Delete " + c.name + ", with its story and " + who + "? Its links stop working at once, view-only link included."
+        : "Delete " + c.name + ", with " + who + "? Every link to it stops working at once, so your players can no longer open their characters. Warn them first: they can keep a copy with Save to file.";
+      if (!window.confirm(question + "\\n\\nYou can put it back from Deleted for 30 days. After that it is gone for good. To only tidy your list, use Archive instead.")) return;
+      setState(c, "deleted", c.name + " is deleted. You can put it back from Deleted, below your campaigns.");
+    }
     function savedList(s) {
       if (!s.email) return [];
-      if (!s.saved.length) return [el("h2", "Your campaigns"), el("p", "None yet. What you start while signed in is listed here. To add one you already have, open its secret link and choose Add to my campaigns.")];
-      return list("Your campaigns", s.saved.map(function (c) {
-        return item(c.name, (c.kind === "solo" ? "Solo adventure" : "Campaign, you are the GM") + ", created " + new Date(c.createdAt).toLocaleDateString(),
-          openLink(c.name, c.kind === "solo" ? "/solo#id=" + c.id : "/#campaign=" + c.id));
-      }));
+      function small(text, c, run) {
+        var b = el("button", text, { type: "button", "class": "small", "aria-label": text + " " + c.name });
+        b.addEventListener("click", run);
+        return b;
+      }
+      function row(c) {
+        var kind = c.kind === "solo" ? "Solo adventure" : "Campaign, you are the GM";
+        if (c.deletedAt) {
+          var days = Math.max(0, Math.ceil((c.deletedAt + 30 * 86400000 - Date.now()) / 86400000));
+          return item(c.name, kind + ", " + days + (days === 1 ? " day" : " days") + " left to put it back", small("Put back", c, function () { setState(c, c.archivedAt ? "archived" : "active", c.name + " is back" + (c.archivedAt ? ", under Archived." : " in your campaigns.")); }));
+        }
+        var li = item(c.name, kind + ", created " + new Date(c.createdAt).toLocaleDateString(), openLink(c.name, c.kind === "solo" ? "/solo#id=" + c.id : "/#campaign=" + c.id));
+        li.append(c.archivedAt ? small("Unarchive", c, function () { setState(c, "active", c.name + " is back in your campaigns."); })
+          : small("Archive", c, function () { setState(c, "archived", c.name + " is archived. It still works, and is under Archived, below your campaigns."); }),
+          small("Delete", c, function () { deleteCampaign(c); }));
+        return li;
+      }
+      function folded(title, rows, about) {
+        if (!rows.length) return [];
+        var d = el("details"), ul = el("ul");
+        ul.append.apply(ul, rows.map(row));
+        d.append(el("summary", title + " (" + rows.length + ")"), el("p", about, { "class": "hint" }), ul);
+        return [d];
+      }
+      var live = s.saved.filter(function (c) { return !c.archivedAt && !c.deletedAt; });
+      var box = el("section", null, { id: "ts-campaigns" });
+      box.append.apply(box, (live.length ? list("Your campaigns", live.map(row))
+        : [el("h2", "Your campaigns"), el("p", (s.saved.length ? "None in use." : "None yet.") + " What you start while signed in is listed here. To add one you already have, open its secret link and choose Add to my campaigns.")])
+        .concat(folded("Archived", s.saved.filter(function (c) { return c.archivedAt && !c.deletedAt; }), "Out of the way, but everything in them still works, players' links included. Their characters are not listed below, and can still be imported."),
+          folded("Deleted", s.saved.filter(function (c) { return c.deletedAt; }), "Nobody can open these. Each is removed for good when its days run out.")));
+      return [box];
     }
     function characters(s) {
       var box = el("section", null, { id: "ts-characters" });
@@ -224,12 +268,13 @@ export const START_SCRIPT = `
       box.append.apply(box, parts.concat(problem));
       // The rest of the page does not wait for the characters.
       accountCall("GET", "characters").then(function (own) {
-        rows.append.apply(rows, own.characters.map(row));
+        rows.append.apply(rows, own.characters.filter(function (c) { return !c.archived; }).map(row));
         if (own.characters.length) box.append(el("p", "To use one in a campaign or adventure, open that and choose Import from my characters. It makes a copy.", { "class": "hint" }));
       }, function () { problem.textContent = "Could not load your characters. Reload the page to try again."; });
       return box;
     }
     function show(s) {
+      header.replaceChildren(el("h1", "Terminal State"));
       if (s.email) {
         var out = el("button", "Sign out", { type: "button" });
         out.addEventListener("click", function () {
