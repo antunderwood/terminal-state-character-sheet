@@ -23,7 +23,7 @@ o.said=$1('#ts-start .ts-signin [role=status]').textContent;`);
   check("asking for a link sends one email", /Check your inbox/.test(asked.said) && mails.length === 1, { asked, mails });
   const opened = await dump(lastLink(), PRE + `
 await w(300);o.before=!$1('#ts-start');btn('Sign in','#ts-host-dialog').click();await w(1000);
-o.header=$1('#ts-start header').textContent;o.hash=location.hash;o.empty=/Nothing yet/.test($1('#ts-start').textContent);
+o.header=$1('#ts-start header').textContent;o.hash=location.hash;o.empty=/Your campaignsNone yet/.test($1('#ts-start').textContent)&&/Your charactersNone yet/.test($1('#ts-start').textContent);
 o.kept=JSON.parse(localStorage.getItem('terminal-state-sheet')||'{}').name;`, KEEP);
   check("the emailed link signs in once its button is pressed", opened.before && /ada@example\.com/.test(opened.header) && opened.hash === "" && opened.empty, opened);
   check("the sheet saved in this browser is left alone", opened.kept === "Kept", opened);
@@ -35,7 +35,7 @@ o.kept=JSON.parse(localStorage.getItem('terminal-state-sheet')||'{}').name;`, KE
 await w(300);$1('[aria-label="Create a Campaign"]').click();
 $1('#ts-host-dialog input').value='E2E saved';btn('Create Campaign','#ts-host-dialog').click();await w(1500);
 o.box=$1('#ts-save').textContent;o.gm=[...$1('#ts-host-dialog').querySelectorAll('input')].map(i=>i.value).find(v=>v.includes('#gm='));`);
-  check("a Campaign made while signed in is saved", /Saved to ada@example\.com/.test(made.box) && !!made.gm, made);
+  check("a Campaign made while signed in is saved", /is in your campaigns.*ada@example\.com/.test(made.box) && !!made.gm, made);
   const home = await dump("", PRE + `await w(300);o.listed=listed();`);
   const mine = (home.listed || []).find(([name]) => name === "Open E2E saved")?.[1];
   check("the start page lists it", /^\/#campaign=/.test(mine), home);
@@ -55,20 +55,52 @@ o.hash=location.hash;o.home=$1('#ts-gm-home').getAttribute('href');`);
 await w(300);
 document.getElementById('new-name').value='E2E solo';$1('#create button').click();await w(1500);
 o.name=document.getElementById('name').textContent;o.keep=document.getElementById('keep').textContent;o.notice=document.getElementById('notice').textContent;`, { page: "solo" });
-  check("solo without a link starts an adventure and saves it", solo.name === "E2E solo" && /Saved to ada/.test(solo.keep) && solo.notice === "", solo);
+  check("solo without a link starts an adventure and saves it", solo.name === "E2E solo" && /is in your campaigns/.test(solo.keep) && solo.notice === "", solo);
   const home2 = await dump("", PRE + `await w(300);o.listed=listed();`);
   const adventure = (home2.listed || []).find(([name]) => name === "Open E2E solo")?.[1];
   const played = await dump(adventure.replace("/solo", ""), PRE + `
 await w(300);o.name=document.getElementById('name').textContent;$1('[data-m="survival"][data-by="1"]').click();await w(1500);o.log=document.getElementById('log').textContent;o.copy=document.getElementById('copy').hidden;`, { page: "solo" });
   check("the adventure opens from the list and plays", played.name === "E2E solo" && /Survival 0 to 1/.test(played.log) && played.copy, played);
 
-  // 4. Signed out: nothing is listed, and a saved address does not open.
-  const out = await dump("", PRE + `await w(300);btn('Sign out','#ts-start').click();await w(800);o.text=$1('#ts-start').textContent;o.listed=listed();`);
-  check("signing out clears the list", /signed out/.test(out.text) && !/E2E saved/.test(out.text) && out.listed.length === 1, out);
-  const shut = await dump(mine.slice(1), PRE + `await w(500);o.text=$1('#ts-start').textContent;o.gm=!!$1('#ts-gm');`);
-  check("a saved Campaign's address needs signing in", /Sign in with the address/.test(shut.text) && !shut.gm, shut);
+  // 4. Characters: listed for the address, and imported from the group into the solo adventure and back.
+  const cast = await dump(mine.slice(1), PRE + `
+await w(500);const n=$1('[data-label="Name"]');o.before=n&&n.textContent;
+$1('#ts-gm-own').click();await w(500);o.none=$1('#ts-pick').textContent;btn('Cancel','#ts-pick').click();
+$1('#ts-gm').querySelector('button[aria-label^="Open "]').click();await w(1000);$1('[data-k=name]').value='<b>Vesper</b>';$1('#ts-mode button').click();
+$1('[data-k=name]').dispatchEvent(new Event('input',{bubbles:true}));$1('[data-k=name]').dispatchEvent(new Event('change',{bubbles:true}));await w(2000);o.badge=$1('#ts-host-status').textContent;`);
+  check("with no characters elsewhere the import dialog says what it would list", /Nothing to import yet/.test(cast.none) && cast.badge === "Saved", cast);
+  const toSolo = await dump(adventure.replace("/solo", ""), PRE + `
+await w(500);$1('#crew-own').click();await w(500);o.dialog=$1('#ts-pick').innerText;o.html=$1('#ts-pick ul').innerHTML;
+btn('Import','#ts-pick').click();await w(1000);o.gone=!$1('#ts-pick');o.members=document.getElementById('members').textContent;o.said=document.getElementById('crew-said').textContent;`, { page: "solo" });
+  check("the solo page imports a character from the group Campaign", /E2E saved/.test(toSolo.dialog) && /makes a copy/.test(toSolo.dialog) && !/<b><b>/.test(toSolo.html) && toSolo.gone && /<b>Vesper<\/b>/.test(toSolo.members) && toSolo.said === "", toSolo);
+  const toGroup = await dump(mine.slice(1), PRE + `
+await w(500);$1('#ts-gm-own').click();await w(500);o.dialog=$1('#ts-pick').textContent;btn('Import','#ts-pick').click();await w(1000);
+o.link=$1('#ts-host-dialog input').value;btn('I have copied it','#ts-host-dialog').click();await w(1000);o.rows=document.querySelectorAll('#ts-gm tr').length;`);
+  check("the dashboard imports a character from the solo adventure", /E2E solo \(solo\)/.test(toGroup.dialog) && /#edit=/.test(toGroup.link) && toGroup.rows === 3, toGroup);
+  const people = await dump("", PRE + `await w(500);o.text=$1('#ts-characters').textContent;o.links=[...document.querySelectorAll('#ts-characters a.go')].map(a=>a.getAttribute('href'));`);
+  check("the start page lists every character and where it is", people.links?.length === 3 && /E2E saved/.test(people.text) && /E2E solo \(solo\)/.test(people.text), people);
+  const openers = [people.links?.find((l) => /^\/#campaign=/.test(l)), people.links?.find((l) => /^\/#id=/.test(l))];
+  const direct = await dump(openers[0].slice(1), PRE + `await w(1500);o.name=$1('[data-k=name]').value;o.badge=$1('#ts-host-status').textContent;o.hash=location.hash;$1('#ts-gm-back').click();await w(1000);o.rows=document.querySelectorAll('#ts-gm tr').length;`);
+  check("opening a group character leads to its sheet, and back to the Roster", direct.name === "<b>Vesper</b>" && direct.badge === "Saved" && direct.hash === mine.slice(1) && direct.rows === 3, direct);
+  const crewed = await dump(openers[1].slice(1), PRE + `await w(1500);o.name=$1('[data-k=name]').value;`);
+  check("opening a solo character leads to its sheet", crewed.name === "<b>Vesper</b>", crewed);
+  const other = await campaign("E2E elsewhere");
+  const joined = await dump("#join=" + other.join, PRE + `
+await w(800);$1('#ts-join-own').click();await w(500);btn('Import','#ts-pick').click();await w(1000);o.link=$1('#ts-host-dialog input').value;
+btn('I have saved it, open my character','#ts-host-dialog').click();await w(1500);o.name=$1('[data-k=name]').value;o.badge=$1('#ts-host-status').textContent;`);
+  check("a signed-in player joins someone else's Campaign with a copy", /#edit=/.test(joined.link) && joined.name === "<b>Vesper</b>" && joined.badge === "Saved", joined);
+  const small = await dump("", PRE + `
+const f=document.createElement('iframe');f.style.cssText='position:fixed;top:0;left:0;z-index:99;border:0;width:320px;height:600px';f.src='${mine}';document.body.appendChild(f);await w(2500);
+const d=f.contentDocument;d.getElementById('ts-gm-own').click();await w(1000);const b=d.getElementById('ts-pick').getBoundingClientRect();o.left=b.left;o.right=b.right;o.wide=d.getElementById('ts-pick').scrollWidth-d.getElementById('ts-pick').clientWidth;o.rows=d.querySelectorAll('#ts-pick li').length;`);
+  check("the import dialog fits a phone", small.rows === 1 && small.left >= 0 && small.right <= 320 && small.wide <= 0, small);
 
-  // 5. A GM who is not signed in saves an older Campaign from its dashboard.
+  // 5. Signed out: nothing is listed, and a saved address does not open.
+  const out = await dump("", PRE + `await w(300);btn('Sign out','#ts-start').click();await w(800);o.text=$1('#ts-start').textContent;o.listed=listed();o.people=$1('#ts-characters').textContent;`);
+  check("signing out clears the list", /signed out/.test(out.text) && !/E2E saved/.test(out.text) && out.listed.length === 1 && out.people === "", out);
+  const shut = await dump(mine.slice(1), PRE + `await w(500);o.text=$1('#ts-start').textContent;o.gm=!!$1('#ts-gm');`);
+  check("a saved Campaign's address needs signing in", /Sign in, then open the Campaign/.test(shut.text) && !shut.gm, shut);
+
+  // 6. A GM who is not signed in saves an older Campaign from its dashboard.
   const { gm } = await campaign("E2E older");
   await dump("#gm=" + gm, PRE + `await w(500);$1('#ts-save input').value='bob@example.com';btn('Email me a sign-in link','#ts-save').click();await w(1000);`);
   const saved = await dump(lastLink(), SIGN_IN + `o.listed=listed();`);
@@ -80,7 +112,7 @@ await w(300);o.name=document.getElementById('name').textContent;$1('[data-m="sur
   close();
 }
 
-// 6. Without a Resend key there is no sign-in form, and the dashboard says to keep the link.
+// 7. Without a Resend key there is no sign-in form, and the dashboard says to keep the link.
 forgetCookie();
 await start({ RESEND_API_KEY: "" });
 try {

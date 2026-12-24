@@ -149,7 +149,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       <form id="sector-form" class="stack"><label class="label" for="sector" style="margin:0">Set both meters from a sector (core p.172 to 215)</label><div class="row" style="flex-wrap:nowrap"><select id="sector"></select><button>Set</button></div></form>
     </section>
     <section class="panel fold" id="crew" aria-label="Crew"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Crew</span></button></h2><p class="hint" id="crew-none">Add who you play. Their sheets open from here, and what they roll is told in the story.</p><div id="members"></div>
-      <div class="row" id="crew-add"><button type="button" id="crew-new">New character</button><button type="button" id="crew-file">From a saved file</button><input type="file" id="crew-pick" accept=".json,application/json" hidden></div><p class="warn" id="crew-said" role="alert" hidden></p></section>
+      <div class="row" id="crew-add"><button type="button" id="crew-new">New character</button><button type="button" id="crew-file">From a saved file</button><button type="button" id="crew-own">Import from my characters</button><input type="file" id="crew-pick" accept=".json,application/json" hidden></div><p class="warn" id="crew-said" role="alert" hidden></p></section>
     <section class="panel job fold" id="job" aria-label="Job"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Job</span><span class="key" id="job-key"></span></button></h2><div class="stack" id="job-body"></div><div class="row" id="job-typed"></div></section>
     <section class="panel fold" id="threads" aria-label="Threads"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Threads</span><span class="key" id="threads-key"></span></button></h2><ul class="items" id="thread"></ul><button type="button" id="finished" aria-expanded="false" hidden></button><form class="add" data-list="thread"><input type="text" name="text" maxlength="300" required aria-label="An open question or a debt" placeholder="A question or a debt"><button>Add</button></form></section>
     <section class="panel fold" id="people" aria-label="Cast"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Cast</span><span class="key" id="people-key"></span></button></h2><ul class="items" id="cast"></ul><form class="add cast" data-list="cast"><input type="text" name="text" maxlength="300" required aria-label="Name" placeholder="Name"><input type="text" name="attitude" maxlength="300" aria-label="Attitude" placeholder="Attitude"><input type="text" name="location" maxlength="300" aria-label="Location" placeholder="Location"><button>Add</button></form></section>
@@ -1142,9 +1142,10 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
 
   // ---- Crew ----
   function crewSaid(text) { $("crew-said").textContent = text; $("crew-said").hidden = !text; }
-  function addMember(sheet) {
+  // body: { sheet } from a file, { from } to copy a character by its id, or nothing for a blank one.
+  function addMember(body) {
     crewSaid("");
-    return api("POST", "/api/solo/crew", sheet ? { sheet: sheet } : {}).then(function (out) {
+    return api("POST", "/api/solo/crew", body || {}).then(function (out) {
       state.crew = out.crew; show();
       return out.id;
     });
@@ -1309,10 +1310,13 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     addMember().then(function (id) { saveNotes(); return notesSaved().then(function () { location.href = "/" + location.hash + "&character=" + id; }); }).catch(function (e) { crewSaid(e.message); });
   });
   $("crew-file").addEventListener("click", function () { $("crew-pick").click(); });
+  $("crew-own").addEventListener("click", function () {
+    pickCharacter(state.id, function (c) { addMember({ from: c.id }).catch(function (e) { crewSaid(e.message); }); });
+  });
   $("crew-pick").addEventListener("change", function () {
     var f = this.files[0];
     this.value = "";
-    if (f) f.text().then(JSON.parse).then(addMember, function () { throw new Error("That file could not be read as a character sheet."); }).catch(function (e) { crewSaid(e.message); });
+    if (f) f.text().then(JSON.parse).then(function (sheet) { return addMember({ sheet: sheet }); }, function () { throw new Error("That file could not be read as a character sheet."); }).catch(function (e) { crewSaid(e.message); });
   });
   window.addEventListener("pageshow", function (e) { if (e.persisted) refresh(); });
   $("sector-form").addEventListener("submit", function (e) {
@@ -1419,7 +1423,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
         if (/^#(adventure|id|view)=/.test(location.hash)) return; // an adventure was opened meanwhile
         if (s.solo) {
           $("create").hidden = false;
-          $("keep-hint").textContent = "It is saved to " + s.email + ", so you can open it from the start page.";
+          $("keep-hint").textContent = "It will be in your campaigns, so you can open it from the start page by signing in as " + s.email + ".";
           notice("To go on with an adventure, open it from the start page or by its adventure link.");
         } else if (s.email) {
           notice("New solo adventures are for invited players, and " + s.email + " is not on the list. Ask whoever runs this site to add it. An adventure link you already have still works.");
@@ -1450,11 +1454,11 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       notice("");
       $("keep").replaceChildren(saveBox("adventure", function () { return access; }));
       if (!state.events.length && !signedIn) accountCall("GET", "saved", access).then(function (s) {
-        if (!s.savedTo) notice("Bookmark this page now, or save the adventure to your email under Dice and saving. Without either there is no way back to it.");
+        if (!s.savedTo) notice("Bookmark this page now, or add the adventure to your campaigns under Dice and saving. Without either there is no way back to it.");
       }, function () {});
       $("copy").hidden = signedIn;
       opened();
-    }, function (e) { notice(e.status !== 401 ? e.message : signedIn ? "Sign in on the start page with the address this adventure is saved to, then open it from your list." : "This adventure link does not work. Check that you copied all of it.", !e.status || e.status >= 500); });
+    }, function (e) { notice(e.status !== 401 ? e.message : signedIn ? "Sign in on the start page, then open the adventure from your list. If it is not there, use the address you added it with." : "This adventure link does not work. Check that you copied all of it.", !e.status || e.status >= 500); });
   }
   $("create").addEventListener("submit", function (e) {
     e.preventDefault();

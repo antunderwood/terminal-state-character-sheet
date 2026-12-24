@@ -1,6 +1,6 @@
 import sheet from "../../terminal-state-character-sheet.html";
 import { HOST_SCRIPT } from "./host-script";
-import { MAX_SHEET_CHARS, insertCharacter, readImport } from "./characters";
+import { MAX_SHEET_CHARS, insertCharacter, listOwn, readImport } from "./characters";
 import { summarise } from "./roster";
 import { sheetProblem } from "./sheet-validation";
 import { handlePush, handleRolls, purgeRolls } from "./rolls";
@@ -135,7 +135,7 @@ async function showJoin(request: Request, env: Env): Promise<Response> {
 async function joinCampaign(request: Request, env: Env): Promise<Response> {
   const caller = await authorise(request, env, "join");
   if (caller instanceof Response) return caller;
-  const sheet = await readImport(request);
+  const sheet = await readImport(request, env);
   if (sheet instanceof Response) return sheet;
   const token = newToken();
   const id = crypto.randomUUID();
@@ -237,7 +237,7 @@ async function listRoster(request: Request, env: Env): Promise<Response> {
 async function addCharacter(request: Request, env: Env): Promise<Response> {
   const caller = await authorise(request, env, "gm");
   if (caller instanceof Response) return caller;
-  const sheet = await readImport(request);
+  const sheet = await readImport(request, env);
   if (sheet instanceof Response) return sheet;
   const token = newToken();
   const id = crypto.randomUUID();
@@ -379,6 +379,7 @@ export default {
     if (isSoloPath(pathname)) return handleSolo(request, env, pathname);
     const account = await handleAccount(request, env, pathname);
     if (account) return account;
+    if (pathname === "/api/characters" && request.method === "GET") return listOwn(request, env);
     if (pathname === "/api/campaigns" && request.method === "POST") return createCampaign(request, env);
     if (pathname === "/api/campaign" && request.method === "GET") return showCampaign(request, env);
     if (pathname === "/api/join" && request.method === "GET") return showJoin(request, env);

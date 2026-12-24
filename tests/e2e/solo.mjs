@@ -28,7 +28,7 @@ try {
   const made = await dump("", PRE + `
 id('new-name').value='<b>Hollows</b>';document.querySelector('#create button').click();await w(1500);
 o.hash=location.hash;o.name=id('name').textContent;o.keep=id('keep').textContent;o.play=!id('play').hidden;`, page);
-  check("an invited player can create an adventure, and it opens and is saved", /^#adventure=/.test(made.hash) && made.name === "<b>Hollows</b>" && /Saved to ada/.test(made.keep) && made.play, made);
+  check("an invited player can create an adventure, and it opens and is saved", /^#adventure=/.test(made.hash) && made.name === "<b>Hollows</b>" && /is in your campaigns/.test(made.keep) && made.play, made);
 
   const asked = await dump(made.hash, PRE + `
 await meter('surveillance',1,3);o.meters=newest();o.means=id('surveillance-is').textContent;

@@ -34,12 +34,16 @@ The secret link that lets its holder edit one character. Replaces an account.
 **GM link**:
 The secret link that lets its holder run a Campaign and edit all its characters.
 
-**Saved to an email**:
-Said of a Campaign or solo adventure that opens, without its secret link, for whoever signs in with that address. At most one address each.
+**My campaigns** (in the code, saved to an email):
+The Campaigns and solo adventures that open, without their secret links, for whoever signs in with one address. Each is on at most one address's list: put there when started signed in, or by Add to my campaigns.
 _Avoid_: Account, owned
 
+**My characters**:
+The characters in all of My campaigns. Importing one copies its sheet as it is into another Campaign or adventure; the two are separate from then on. Characters a Player holds by an Edit link in someone else's Campaign are not among them.
+_Avoid_: Library, transfer, move
+
 **Start page**:
-What the bare address shows: sign-in, what is saved to the signed-in email, and ways to start something new.
+What the bare address shows: sign-in, My campaigns, My characters, and ways to start something new.
 _Avoid_: Home, dashboard (that is the GM's)
 
 **Join link**:
