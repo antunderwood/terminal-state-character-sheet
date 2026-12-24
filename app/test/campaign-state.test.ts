@@ -145,6 +145,7 @@ describe("The purge", () => {
         env.DB.prepare("INSERT INTO solo_note (campaign_id, after_seq, content, rev, updated_at) VALUES (?, 99, '{}', 1, 0)").bind(solo.id),
         env.DB.prepare("INSERT INTO solo_item (id, campaign_id, list, text, created_at) VALUES (?, ?, 'cast', 'a', 0)").bind(crypto.randomUUID(), solo.id),
         env.DB.prepare("INSERT INTO solo_aid (id, campaign_id, kind, data, created_at) VALUES (?, ?, 'track', '{}', 0)").bind(crypto.randomUUID(), solo.id),
+        env.DB.prepare("INSERT INTO solo_removed (id, campaign_id, data, created_at) VALUES (?, ?, '{}', 0)").bind(crypto.randomUUID(), solo.id),
       ]);
     }
     const now = Date.now();

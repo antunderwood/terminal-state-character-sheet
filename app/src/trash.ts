@@ -68,7 +68,7 @@ export async function handleTrash(
 
 // Every table with a campaign_id, those that refer to another one first.
 const IN_CAMPAIGN = [
-  "scenario_snapshot", "scenario_participant", "scenario", "character", "roll", "link", "solo_note", "solo_item", "solo_aid", "solo_event", "solo_adventure",
+  "scenario_snapshot", "scenario_participant", "scenario", "character", "roll", "link", "solo_note", "solo_item", "solo_aid", "solo_removed", "solo_event", "solo_adventure",
   "saved_campaign", "sign_in_token", "shelf",
 ];
 
