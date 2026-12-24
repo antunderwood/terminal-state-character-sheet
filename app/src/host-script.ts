@@ -2056,7 +2056,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       if (res.ok) { addRoller(); startGm(); return; }
       history.replaceState(null, "", location.pathname + location.search);
       link = null;
-      openStart("Sign in with the address this Campaign is saved to, then open it from your list.");
+      openStart("Sign in, then open the Campaign from your list. If it is not there, use the address you added it with.");
     }, function () { setStatus("No connection. Reload the page to try again.", "failed"); });
   }
 })();

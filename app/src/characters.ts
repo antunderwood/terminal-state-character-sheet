@@ -30,7 +30,7 @@ export async function listOwn(request: Request, env: Env): Promise<Response> {
 async function ownSheet(request: Request, env: Env, id: unknown): Promise<Record<string, unknown> | Response> {
   const email = typeof id === "string" && (await sessionEmail(request, env));
   const row = email && (await env.DB.prepare(`SELECT sheet ${OWN} AND character.id = ?2`).bind(email, id).first<{ sheet: string }>());
-  return row ? JSON.parse(row.sheet) : error(404, "That character is not in anything saved to your email");
+  return row ? JSON.parse(row.sheet) : error(404, "That character is not one of yours");
 }
 
 // Optional import: an empty body means a blank character; otherwise the body is

@@ -200,7 +200,7 @@ async function handleSaved(request: Request, env: Env): Promise<Response> {
     if (!email) return error(401, "Sign in first");
     if (request.method === "PUT") await saveStatement(env, campaignId, email).run();
     const owner = await savedTo(env, campaignId);
-    if (owner && owner !== email) return error(409, "This is saved to another email address");
+    if (owner && owner !== email) return error(409, "This is already in someone else's campaigns");
     if (request.method === "DELETE") await env.DB.prepare("DELETE FROM saved_campaign WHERE campaign_id = ? AND email = ?").bind(campaignId, email).run();
   }
   const owner = await savedTo(env, campaignId);

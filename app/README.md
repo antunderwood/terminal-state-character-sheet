@@ -133,7 +133,7 @@ Migration `0003_roster_columns.sql` adds summary columns (name, concept, profess
 
 In the browser the host script exposes `window.TSHost` (`link`, `api(path, init)`, `setStatus(text)`) next to the sheet's `window.TSSheet`, and drives the links:
 
-- No link in the address: opens the start page (`src/account-script.ts`), with sign-in, what is saved to the signed-in email and the characters in it, Create a Campaign, Play solo and Use the sheet on its own. Create a Campaign shows the GM link and the Join link, with Copy buttons, and "Open the GM dashboard" switches to the GM link. The Join link stays on the dashboard; the GM link is not shown again. The badge bottom right leads back from the plain sheet.
+- No link in the address: opens the start page (`src/account-script.ts`), with sign-in, Your campaigns (what is saved to the signed-in email, solo adventures included) and Your characters, Create a Campaign, Play solo and Use the sheet on its own. Create a Campaign shows the GM link and the Join link, with Copy buttons, and "Open the GM dashboard" switches to the GM link. The Join link stays on the dashboard; the GM link is not shown again. The badge bottom right leads back from the plain sheet.
 - `#signin=<token>`: from an email. A button signs in, then the start page opens. The sheet saved in this browser is left alone.
 - `#campaign=<id>`: the GM dashboard for someone signed in, opened from the start page. Without a session it goes back there. With `&character=<id>` it opens that character first.
 - Import from my characters (GM dashboard, Join dialog when signed in with characters elsewhere, and the solo page's Crew panel): lists the characters in the person's other Campaigns and adventures and copies the chosen one here.

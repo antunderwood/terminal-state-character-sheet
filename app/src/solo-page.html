@@ -1423,7 +1423,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
         if (/^#(adventure|id|view)=/.test(location.hash)) return; // an adventure was opened meanwhile
         if (s.solo) {
           $("create").hidden = false;
-          $("keep-hint").textContent = "It is saved to " + s.email + ", so you can open it from the start page.";
+          $("keep-hint").textContent = "It will be in your campaigns, so you can open it from the start page by signing in as " + s.email + ".";
           notice("To go on with an adventure, open it from the start page or by its adventure link.");
         } else if (s.email) {
           notice("New solo adventures are for invited players, and " + s.email + " is not on the list. Ask whoever runs this site to add it. An adventure link you already have still works.");
@@ -1454,11 +1454,11 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       notice("");
       $("keep").replaceChildren(saveBox("adventure", function () { return access; }));
       if (!state.events.length && !signedIn) accountCall("GET", "saved", access).then(function (s) {
-        if (!s.savedTo) notice("Bookmark this page now, or save the adventure to your email under Dice and saving. Without either there is no way back to it.");
+        if (!s.savedTo) notice("Bookmark this page now, or add the adventure to your campaigns under Dice and saving. Without either there is no way back to it.");
       }, function () {});
       $("copy").hidden = signedIn;
       opened();
-    }, function (e) { notice(e.status !== 401 ? e.message : signedIn ? "Sign in on the start page with the address this adventure is saved to, then open it from your list." : "This adventure link does not work. Check that you copied all of it.", !e.status || e.status >= 500); });
+    }, function (e) { notice(e.status !== 401 ? e.message : signedIn ? "Sign in on the start page, then open the adventure from your list. If it is not there, use the address you added it with." : "This adventure link does not work. Check that you copied all of it.", !e.status || e.status >= 500); });
   }
   $("create").addEventListener("submit", function (e) {
     e.preventDefault();
