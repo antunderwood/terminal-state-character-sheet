@@ -113,6 +113,7 @@ JSON over HTTP. Tokens are sent in the `x-link-token` header, never in the URL.
 | `GET /api/session` | 200 `{available, email, solo, saved: [{id, name, kind: "campaign" or "solo", createdAt}]}`, newest first; `email` is null when signed out. `solo` says whether that address can start solo adventures. `available` is false without a Resend key |
 | `DELETE /api/session` | 204; signs this browser out |
 | `GET`, `PUT` or `DELETE /api/saved` with a GM or adventure token, or signed in with `x-campaign` | 200 `{available, email, savedTo, mine}`: who is signed in, and the address this is saved to, masked. `PUT` saves it to the signed-in address and `DELETE` stops saving it; both are 401 signed out and 409 if it is saved to another address |
+| `PUT /api/saved/<id>` signed in, body `{"state": "active"}`, `"archived"` or `"deleted"` | 204; archives, deletes or puts back a Campaign or adventure saved to that address, otherwise 404. A deleted one answers 401 to every link, as an unknown token does, until it is put back (ADR 0011). `GET /api/session` lists each with `archivedAt`, `deletedAt` and its number of `characters` |
 | any GM or solo endpoint, signed in, with `x-campaign: <id>` and no token | as with that Campaign's GM token or that adventure's token, if it is saved to the signed-in address; otherwise 401. `POST /api/campaigns` and `POST /api/solo` save what they create |
 | the two GM character endpoints for an id in another Campaign (or unknown) | 404 |
 | `DELETE` on any other path | 404, whatever the token |
@@ -131,6 +132,8 @@ Sheet shape check (imports and saves): every value is a string, boolean or numbe
 Migration `0009_sign_in.sql` adds `saved_campaign` (the one address a Campaign or adventure is saved to), `sign_in_token` and `session` (hashed, expiring) and `sign_in_send` (what was sent, for the limits). The daily cron purges what has expired and send records older than a day. See ADR 0004.
 
 Migration `0017_shelf.sql` adds `shelf`, the campaign row that holds an address's characters outside any Campaign. See ADR 0010.
+
+Migration `0018_archive_and_delete.sql` adds `saved_campaign.archived_at` and `campaign.deleted_at`. The daily purge removes a Campaign or adventure deleted over 30 days ago with everything in it; a new table that refers to a Campaign must be added to the list in `src/trash.ts`, and a test fails if it is not. See ADR 0011.
 
 A Character record (migration `0002_character.sql`) keeps the sheet JSON as TEXT, its schema version (the sheet's `_v`), `rev`, and created and updated times. `rev` is the revision: saves state which one they are based on and a stale save is rejected (see the API table).
 
@@ -170,7 +173,7 @@ Export: the sheet's own Save to file button works unchanged in the app (it downl
 
 `node tests/e2e/join.mjs` checks sharing and joining: the Join link and new Players on the dashboard, a Player's first and later visits, links that do not work, changes reaching an open sheet, and the phone layout.
 
-`node tests/e2e/sign-in.mjs` checks the start page, signing in and out, a used link, saving and opening Campaigns and adventures, listing characters and importing them between a group and a solo adventure, making one on the start page, replacing a lost GM link, and a site without email set up. A local server stands in for Resend.
+`node tests/e2e/sign-in.mjs` checks the start page, signing in and out, a used link, saving and opening Campaigns and adventures, listing characters and importing them between a group and a solo adventure, making one on the start page, archiving and deleting, replacing a lost GM link, and a site without email set up. A local server stands in for Resend.
 
 `node tests/e2e/create-campaign.mjs` checks creating a Campaign from the start page: the dialog makes one, shows the GM and Join links and can be cancelled; the sheet can be used on its own; and the start page is skipped when the address carries a link.
 

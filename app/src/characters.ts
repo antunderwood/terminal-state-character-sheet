@@ -11,20 +11,21 @@ const error = (status: number, message: string) => Response.json({ error: messag
 
 // Every live character in the Campaigns and adventures saved to an address, or on its shelf. The address is bound as ?1.
 const OWN =
-  "FROM (SELECT campaign_id FROM saved_campaign WHERE email = ?1 UNION SELECT campaign_id FROM shelf WHERE email = ?1) AS mine " +
-  "JOIN campaign ON campaign.id = mine.campaign_id JOIN character ON character.campaign_id = campaign.id WHERE character.deleted_at IS NULL";
+  "FROM (SELECT campaign_id, archived_at FROM saved_campaign WHERE email = ?1 UNION SELECT campaign_id, NULL FROM shelf WHERE email = ?1) AS mine " +
+  "JOIN campaign ON campaign.id = mine.campaign_id JOIN character ON character.campaign_id = campaign.id " +
+  "WHERE character.deleted_at IS NULL AND campaign.deleted_at IS NULL";
 
 async function listOwn(request: Request, env: Env): Promise<Response> {
   const email = await sessionEmail(request, env);
   if (!email) return Response.json({ email: null, characters: [] });
   const { results } = await env.DB.prepare(
     "SELECT character.id AS id, character.name AS name, concept, profession, campaign.id AS campaignId, campaign.name AS campaign, " +
-      `CASE WHEN campaign.id IN (SELECT campaign_id FROM solo_adventure) THEN 'solo' WHEN campaign.id IN (SELECT campaign_id FROM shelf) THEN 'shelf' ELSE 'campaign' END AS kind ${OWN} ` +
+      `CASE WHEN campaign.id IN (SELECT campaign_id FROM solo_adventure) THEN 'solo' WHEN campaign.id IN (SELECT campaign_id FROM shelf) THEN 'shelf' ELSE 'campaign' END AS kind, mine.archived_at IS NOT NULL AS archived ${OWN} ` +
       "ORDER BY kind = 'shelf' DESC, campaign.created_at DESC, campaign.id, character.created_at, character.rowid",
   )
     .bind(email)
-    .all();
-  return Response.json({ email, characters: results });
+    .all<{ archived: number }>();
+  return Response.json({ email, characters: results.map((c) => ({ ...c, archived: c.archived === 1 })) });
 }
 
 // ---- The shelf: characters outside any Campaign ----

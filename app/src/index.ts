@@ -64,7 +64,7 @@ type Caller =
   | { kind: "edit"; name: string; characterId: string; campaignId: string; solo?: true; meters?: { surveillance: number; survival: number } };
 
 // Looks up the token header. Returns who is calling, or the rejecting
-// response: 401 for a missing or unknown token. Without a token, a signed-in caller is the GM of a
+// response: 401 for a missing or unknown token, or one of a deleted Campaign. Without a token, a signed-in caller is the GM of a
 // Campaign saved to their address, named in x-campaign.
 async function identify(request: Request, env: Env): Promise<Caller | Response> {
   // The sheet of a solo adventure's crew, which the adventure opens (ADR 0006), or of a character on the signed-in
@@ -80,13 +80,13 @@ async function identify(request: Request, env: Env): Promise<Caller | Response> 
   }
   const hash = await hashToken(token);
   const link = await env.DB.prepare(
-    "SELECT link.kind AS kind, campaign.name AS name, campaign.id AS campaignId FROM link JOIN campaign ON campaign.id = link.campaign_id WHERE link.token_hash = ?",
+    "SELECT link.kind AS kind, campaign.name AS name, campaign.id AS campaignId FROM link JOIN campaign ON campaign.id = link.campaign_id WHERE link.token_hash = ? AND campaign.deleted_at IS NULL",
   )
     .bind(hash)
     .first<{ kind: "gm" | "join"; name: string; campaignId: string }>();
   if (link) return link;
   const character = await env.DB.prepare(
-    "SELECT character.id AS characterId, campaign.name AS name, campaign.id AS campaignId FROM character JOIN campaign ON campaign.id = character.campaign_id WHERE character.edit_token_hash = ? AND character.deleted_at IS NULL",
+    "SELECT character.id AS characterId, campaign.name AS name, campaign.id AS campaignId FROM character JOIN campaign ON campaign.id = character.campaign_id WHERE character.edit_token_hash = ? AND character.deleted_at IS NULL AND campaign.deleted_at IS NULL",
   )
     .bind(hash)
     .first<{ characterId: string; name: string; campaignId: string }>();

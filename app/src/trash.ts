@@ -66,7 +66,13 @@ export async function handleTrash(
   return null;
 }
 
-// Removes every character and Scenario deleted before now - retentionMs, after the rows
+// Every table with a campaign_id, those that refer to another one first.
+const IN_CAMPAIGN = [
+  "scenario_snapshot", "scenario_participant", "scenario", "character", "roll", "link", "solo_note", "solo_item", "solo_aid", "solo_event", "solo_adventure",
+  "saved_campaign", "sign_in_token", "shelf",
+];
+
+// Removes every Campaign, character and Scenario deleted before now - retentionMs, after the rows
 // that reference them (Scenario participants and Snapshots). The Edit link of a purged character goes
 // with its row. now and retentionMs are parameters so tests can move the clock.
 export async function purgeTrash(env: Env, now: number, retentionMs: number = RETENTION_DAYS * DAY_MS): Promise<void> {
@@ -83,5 +89,8 @@ export async function purgeTrash(env: Env, now: number, retentionMs: number = RE
     ).bind(cutoff),
     env.DB.prepare("DELETE FROM scenario WHERE deleted_at < ?").bind(cutoff),
     env.DB.prepare("DELETE FROM character WHERE deleted_at < ?").bind(cutoff),
+    // Whole Campaigns and solo adventures (ADR 0011): everything in them, then their own rows.
+    ...IN_CAMPAIGN.map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE campaign_id IN (SELECT id FROM campaign WHERE deleted_at < ?)`).bind(cutoff)),
+    env.DB.prepare("DELETE FROM campaign WHERE deleted_at < ?").bind(cutoff),
   ]);
 }
