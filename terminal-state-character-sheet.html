@@ -27,7 +27,8 @@ input:focus{background:#eee;outline:0}
 .hx input:focus{background:#e4e4e4}
 .hx select{width:calc(100% - 2*var(--e));height:calc(100% - 2.3094*var(--e));clip-path:inherit;border:0;background:#fff;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center;padding:0;outline:0;font-family:Orbitron,sans-serif;font-weight:600;font-size:calc(var(--s)*.3);color:var(--ink);cursor:pointer}
 /* A die is filled by its size, darker as it grows, so it still reads in black and white. The same fills are used in the builder and the condensed view. */
-.hx select{font-weight:800}.hx select option{background:#fff;color:var(--ink)}
+/* Play mode disables the pickers, and browsers fade a disabled one, which let the black outline show through the fill. */
+.hx select:disabled{opacity:1}.hx select{font-weight:800}.hx select option{background:#fff;color:var(--ink)}
 .hx:has(option[value=D8]:checked) select{background:var(--d8)}.hx:has(option[value=D10]:checked) select{background:var(--d10)}.hx:has(option[value=D12]:checked) select{background:var(--d12);color:#fff}
 .hx:has(select:focus){--e:6.5px}.hx:has(option[value=D12]:checked):has(select:focus){background:var(--d10)}
 .hx.ro input{pointer-events:none}
