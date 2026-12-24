@@ -64,4 +64,10 @@ localStorage.clear()}
 apply({ht:'Ringer',co:'Hacker'});for(const d of DICE){S('fix').value=d;onEdit('fix');ok('the sheet fills a '+d,bg(S('fix'))===F[d],bg(S('fix')))}
 const host=(id,h)=>{const e=document.getElementById(id),x=document.createElement('div');x.innerHTML=h;e.append(x);const r=bg(x.firstChild,'::before');x.remove();return r};
 for(const d of DICE){ok('the builder fills a '+d,host('bld',dv(d))===F[d],host('bld',dv(d)));ok('the condensed view fills a '+d,host('p0',die(d))===F[d],host('p0',die(d)))}
+// and every hexagon has six equal sides, outline and fill, within a twentieth
+const even=(w,h)=>{const [a,b]=w<h?[w,h]:[h,w];return Math.abs(Math.hypot(a/2,b/4)/(b/2)-1)<.05},px=(e,p)=>{const c=getComputedStyle(e,p);return even(parseFloat(c.width),parseFloat(c.height))};
+{const all=[...document.querySelectorAll('.hx')].filter(e=>e.offsetWidth),bad=all.filter(e=>!px(e)||!(e.classList.contains('tg')?px(e,'::after'):px(e.firstElementChild)));ok('every hexagon on the sheet is even sided',all.length>50&&!bad.length,bad.map(e=>e.className))}
+{const open=document.body.className;document.getElementById('bld').classList.add('open');document.body.classList.add('brief');
+for(const [id,h] of [['bld',dv('D8')],['p0',die('D8')],['p0','<div class="big">'+die('D8')+'</div>'],['p0','<div class="v0">'+die('5')+'</div>']]){const x=document.createElement('div');x.innerHTML=h;document.getElementById(id).append(x);const e=x.querySelector('.dv,.die');ok('an even sided die in '+id,px(e)&&px(e,'::before'),[getComputedStyle(e).width,getComputedStyle(e).height]);x.remove()}
+document.getElementById('bld').classList.remove('open');document.body.className=open}
 apply({});localStorage.clear()}

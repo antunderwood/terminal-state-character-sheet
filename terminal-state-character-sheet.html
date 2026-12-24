@@ -21,14 +21,15 @@ h2 small{font:italic 400 8px Orbitron,sans-serif}
 input,textarea{font:400 11px Orbitron,sans-serif;color:var(--ink);letter-spacing:.02em}
 .ln input{flex:1;min-width:0;border:0;background:transparent;padding:3px 2px;outline:0}
 input:focus{background:#eee;outline:0}
-.hx{--s:40px;width:var(--s);height:calc(var(--s)*1.16);background:var(--ink);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:inline-grid;place-items:center;flex:none;position:relative}
-.hx input{width:calc(100% - 7px);height:calc(100% - 7px);clip-path:inherit;border:0;background:#fff;text-align:center;padding:0;outline:0;font-size:calc(var(--s)*.33)}
+/* Every hexagon has six equal sides: the long way across is 1.1547 times the short way, for the outline and for the fill inside it. */
+.hx{--s:40px;--e:3.5px;width:var(--s);height:calc(var(--s)*1.1547);background:var(--ink);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:inline-grid;place-items:center;flex:none;position:relative}
+.hx input{width:calc(100% - 2*var(--e));height:calc(100% - 2.3094*var(--e));clip-path:inherit;border:0;background:#fff;text-align:center;padding:0;outline:0;font-size:calc(var(--s)*.33)}
 .hx input:focus{background:#e4e4e4}
-.hx select{width:calc(100% - 7px);height:calc(100% - 7px);clip-path:inherit;border:0;background:#fff;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center;padding:0;outline:0;font-family:Orbitron,sans-serif;font-weight:600;font-size:calc(var(--s)*.3);color:var(--ink);cursor:pointer}
+.hx select{width:calc(100% - 2*var(--e));height:calc(100% - 2.3094*var(--e));clip-path:inherit;border:0;background:#fff;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center;padding:0;outline:0;font-family:Orbitron,sans-serif;font-weight:600;font-size:calc(var(--s)*.3);color:var(--ink);cursor:pointer}
 /* A die is filled by its size, darker as it grows, so it still reads in black and white. The same fills are used in the builder and the condensed view. */
 .hx select{font-weight:800}.hx select option{background:#fff;color:var(--ink)}
 .hx:has(option[value=D8]:checked) select{background:var(--d8)}.hx:has(option[value=D10]:checked) select{background:var(--d10)}.hx:has(option[value=D12]:checked) select{background:var(--d12);color:#fff}
-.hx select:focus{width:calc(100% - 13px);height:calc(100% - 13px)}.hx:has(option[value=D12]:checked):has(select:focus){background:var(--d10)}
+.hx:has(select:focus){--e:6.5px}.hx:has(option[value=D12]:checked):has(select:focus){background:var(--d10)}
 .hx.ro input{pointer-events:none}
 .off{opacity:.22;pointer-events:none}
 .ln select{flex:1;min-width:0;border:0;background:transparent;font:400 11px Orbitron,sans-serif;color:var(--ink);padding:3px 0;outline:0;cursor:pointer;text-overflow:ellipsis}
@@ -36,9 +37,9 @@ input:focus{background:#eee;outline:0}
 #bgn{font:italic 400 8px/1.5 Orbitron,sans-serif;margin-top:6px}
 .eff{flex-basis:100%;font:600 7px Orbitron,sans-serif;min-height:9px}
 .tg{cursor:pointer}
-.tg::after{content:"";position:absolute;inset:3px;background:#fff;clip-path:inherit}
-.tg.on::after{inset:7px;background:var(--ink)}
-.tg.sm.on::after{inset:5px}
+.tg::after{content:"";position:absolute;inset:3.464px 3px;background:#fff;clip-path:inherit}
+.tg.on::after{inset:8.083px 7px;background:var(--ink)}
+.tg.sm.on::after{inset:5.774px 5px}
 .sm{--s:24px}.md{--s:36px}.lg{--s:58px}.xl{--s:92px}
 .hl{display:inline-flex;flex-direction:column;align-items:center;gap:2px;text-align:center;vertical-align:top}
 .hl small{font:800 7px Orbitron,sans-serif;text-transform:uppercase}
@@ -81,8 +82,8 @@ input:focus{background:#eee;outline:0}
 #bld .ah2,#bld .ah4{margin:14px 0 2px;border-bottom:1px solid #999}
 #bld .key{background:var(--ink);color:#fff;padding:3px 8px;font-weight:600;margin-left:6px}#bld p.kr{border-left:5px solid var(--ink);padding-left:8px;background:#eee}
 .bn{flex-basis:100%;max-width:640px;color:#fff;font-size:13px;line-height:1.4;text-align:left}.bn:empty{display:none}#bld button.tw{border:0;border-bottom:2px dotted var(--ink);padding:4px 0;margin:0 8px 0 0}#bld button.q{padding:2px 8px}#bld .tt{display:block;font-style:normal;border-left:5px solid var(--ink);padding-left:8px;margin:4px 0}
-#bld .dv{display:inline-grid;place-items:center;vertical-align:middle;width:46px;height:32px;margin:0 4px;position:relative;z-index:0;background:var(--ink);color:var(--ink);font:800 13px Orbitron,sans-serif;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
-#bld .dv::before{content:"";position:absolute;inset:2px 2.5px;z-index:-1;background:var(--d6);clip-path:inherit}#bld .dv.d8::before{background:var(--d8)}#bld .dv.d10::before{background:var(--d10)}#bld .dv.d12{color:#fff}#bld .dv.d12::before{background:var(--d12)}
+#bld .dv{display:inline-grid;place-items:center;vertical-align:middle;width:42px;height:calc(42px*.866);margin:0 4px;position:relative;z-index:0;background:var(--ink);color:var(--ink);font:800 12px Orbitron,sans-serif;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+#bld .dv::before{content:"";position:absolute;inset:2px 2.309px;z-index:-1;background:var(--d6);clip-path:inherit}#bld .dv.d8::before{background:var(--d8)}#bld .dv.d10::before{background:var(--d10)}#bld .dv.d12{color:#fff}#bld .dv.d12::before{background:var(--d12)}
 #bld .m{color:#a00;font-style:italic}#bld .n{font-style:italic;opacity:.8}#bld p{margin:6px 0}
 /* On a phone the steps are one row to swipe along, faded at the edge to show there is more. */
 @media screen and (max-width:760px){#bld{border-left:0}#bld .bc{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-right:32px;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent)}#bld .bc::-webkit-scrollbar{display:none}#bld .bc button{flex:none;min-height:40px}}
