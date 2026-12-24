@@ -206,11 +206,11 @@ o.strain=!id('lie-now').hidden;id('lie-wait').click();o.waits=id('lie-now').hidd
 
   // Closing: what happened moves the meters. Then a downtime scene brings one down, and empties the Edge.
   const close = await dump(made.hash, PRE + `
-id('close-scene').click();o.noRest=!id('closing-triggers').textContent.includes('Laying low');const box=(m,r)=>id('closing-triggers').querySelector('[data-meter="'+m+'"][data-row="'+r+'"]');box('surveillance',2).click();o.sum=id('closing-sum').textContent;id('close-done').click();await w(800);o.closed=newest();o.step=document.querySelector('[aria-current]').textContent;
+id('close-scene').click();o.oneDrop=id('closing-triggers').textContent.includes('Laying low')&&!id('closing-triggers').firstChild.open;const box=(m,r)=>id('closing-triggers').querySelector('[data-meter="'+m+'"][data-row="'+r+'"]');box('surveillance',2).click();o.sum=id('closing-sum').textContent;id('close-done').click();await w(800);o.closed=newest();o.step=document.querySelector('[aria-current]').textContent;
 document.querySelector('[data-edge="1"]').click();await w(1500);
 id('scene-name').value='The bathhouse';id('downtime').click();document.querySelector('#next button.main').click();await w(800);o.title=newest();
 id('close-scene').click();box('surveillance',22).click();box('survival',18).click();id('close-done').click();await w(800);o.rest=newest();o.edge=id('edge').textContent;`, page);
-  check("closing a scene moves the meters by what happened", close.noRest && /Surveillance 0 to 2/.test(close.sum) && /Violence with witnesses or cameras \(\+2\)/.test(close.closed) && close.step === "5 Close", close);
+  check("closing a scene moves the meters by what happened", close.oneDrop && /Surveillance 0 to 2/.test(close.sum) && /Violence with witnesses or cameras \(\+2\)/.test(close.closed) && close.step === "5 Close", close);
   check("a downtime scene takes one recovery and empties the Edge after a job", /downtime/.test(close.title) && /Survival 2 to 1/.test(close.rest) && !/Surveillance/.test(close.rest) && close.edge === "0", close);
 
   // How an enemy fights: rolled on a table, then a printed profile. The panel keeps this scene's enemies.

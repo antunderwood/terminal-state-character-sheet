@@ -27,14 +27,14 @@ async function createRoll(request: Request, env: Env, caller: RollCaller): Promi
   if (caller.kind === "join") return error(403, "This link cannot do that");
   const text = await request.text();
   if (text.length > MAX_BODY_CHARS) return error(413, "Request too large");
-  let body: { label?: unknown; dice?: unknown; modifier?: unknown; characterId?: unknown; attribute?: unknown; gear?: unknown; reliabilityDie?: unknown; accuracyDie?: unknown; datalinkDie?: unknown; helpers?: unknown; passive?: unknown; fabricantLowSkill?: unknown; attack?: unknown; ammoDie?: unknown; styleSpent?: unknown; check?: unknown };
+  let body: { label?: unknown; dice?: unknown; modifier?: unknown; characterId?: unknown; attribute?: unknown; gear?: unknown; reliabilityDie?: unknown; accuracyDie?: unknown; datalinkDie?: unknown; helpers?: unknown; passive?: unknown; fabricantLowSkill?: unknown; attack?: unknown; ammoDie?: unknown; styleSpent?: unknown; check?: unknown; pushes?: unknown; pride?: unknown };
   try {
     body = JSON.parse(text);
   } catch {
     return error(400, "Body must be JSON");
   }
   if (typeof body !== "object" || body === null) return error(400, "Body must be JSON");
-  const { label, dice, modifier, characterId, attribute, gear, reliabilityDie, accuracyDie, datalinkDie, helpers, passive, fabricantLowSkill, attack, ammoDie, styleSpent, check } = body;
+  const { label, dice, modifier, characterId, attribute, gear, reliabilityDie, accuracyDie, datalinkDie, helpers, passive, fabricantLowSkill, attack, ammoDie, styleSpent, check, pushes, pride } = body;
   if (typeof label !== "string" || label.length > MAX_LABEL_CHARS) return error(400, `label must be a string of up to ${MAX_LABEL_CHARS} characters`);
   if (check != null && !CHECKS.includes(check as Check)) return error(400, `check must be one of ${CHECKS.join(", ")}`);
   if (check != null) {
@@ -64,6 +64,9 @@ async function createRoll(request: Request, env: Env, caller: RollCaller): Promi
   if (fabricantLowSkill != null && typeof fabricantLowSkill !== "boolean") return error(400, "fabricantLowSkill must be true or false");
   if (characterId != null && typeof characterId !== "string") return error(400, "characterId must be a string");
   if (attribute != null && !ATTRIBUTES.includes(attribute as Attribute)) return error(400, "attribute must be body, flex, tech or cool");
+  if (pushes != null && pushes !== 2) return error(400, "pushes must be 2");
+  if (pride != null && typeof pride !== "boolean") return error(400, "pride must be true or false");
+  if (pride && styleSpent) return error(400, "Style and Pride cannot be used on the same roll");
   if (gear != null && typeof gear !== "boolean") return error(400, "gear must be true or false");
   if (reliabilityDie != null && !DIE_SIZES.includes(reliabilityDie as DieSize)) return error(400, "reliabilityDie must be 6, 8, 10 or 12");
 
@@ -95,6 +98,8 @@ async function createRoll(request: Request, env: Env, caller: RollCaller): Promi
     if (attack != null) rollRequest.attack = attack as Attack;
     if (ammoDie != null) rollRequest.ammoDie = ammoDie as DieSize;
     if (styleSpent) rollRequest.styleSpent = styleSpent as number;
+    if (pushes === 2) rollRequest.pushes = 2;
+    if (pride === true) rollRequest.pride = true;
     if (gear != null) rollRequest.gear = gear as boolean;
     if (reliabilityDie != null) rollRequest.reliabilityDie = reliabilityDie as DieSize;
   };
@@ -161,7 +166,7 @@ export async function handlePush(request: Request, env: Env, caller: RollCaller,
   }
   const refusal = pushRefusal(rollRequest, result);
   if (refusal) return error(409, refusal);
-  const pushed: RollResult = { ...result, push: push(rollRequest, result, source) };
+  const pushed: RollResult = { ...result, ...(result.push && { firstPush: result.push }), push: push(rollRequest, result, source) };
   const update = await env.DB.prepare("UPDATE roll SET result = ? WHERE id = ? AND result = ?")
     .bind(JSON.stringify(pushed), row.id, row.result)
     .run();
