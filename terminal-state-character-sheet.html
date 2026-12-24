@@ -4,7 +4,7 @@
 <title>Terminal State Character Sheet</title>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--ink:#111;--bg:#e8e8e8}
+:root{color-scheme:light;--ink:#111;--bg:#e8e8e8;--d6:#fff;--d8:#b5e7fb;--d10:#00aeef;--d12:#111}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);font-family:Orbitron,Eurostile,"Segoe UI",Arial,sans-serif;font-size:11px;color:var(--ink);letter-spacing:.03em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .bar{position:sticky;top:0;z-index:5;background:var(--ink);padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
@@ -21,10 +21,15 @@ h2 small{font:italic 400 8px Orbitron,sans-serif}
 input,textarea{font:400 11px Orbitron,sans-serif;color:var(--ink);letter-spacing:.02em}
 .ln input{flex:1;min-width:0;border:0;background:transparent;padding:3px 2px;outline:0}
 input:focus{background:#eee;outline:0}
-.hx{--s:40px;width:var(--s);height:calc(var(--s)*1.16);background:var(--ink);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:inline-grid;place-items:center;flex:none;position:relative}
-.hx input{width:calc(100% - 7px);height:calc(100% - 7px);clip-path:inherit;border:0;background:#fff;text-align:center;padding:0;outline:0;font-size:calc(var(--s)*.33)}
-.hx input:focus,.hx select:focus{background:#e4e4e4}
-.hx select{width:calc(100% - 7px);height:calc(100% - 7px);clip-path:inherit;border:0;background:#fff;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center;padding:0;outline:0;font-family:Orbitron,sans-serif;font-weight:600;font-size:calc(var(--s)*.3);color:var(--ink);cursor:pointer}
+/* Every hexagon has six equal sides: the long way across is 1.1547 times the short way, for the outline and for the fill inside it. */
+.hx{--s:40px;--e:3.5px;width:var(--s);height:calc(var(--s)*1.1547);background:var(--ink);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:inline-grid;place-items:center;flex:none;position:relative}
+.hx input{width:calc(100% - 2*var(--e));height:calc(100% - 2.3094*var(--e));clip-path:inherit;border:0;background:#fff;text-align:center;padding:0;outline:0;font-size:calc(var(--s)*.33)}
+.hx input:focus{background:#e4e4e4}
+.hx select{width:calc(100% - 2*var(--e));height:calc(100% - 2.3094*var(--e));clip-path:inherit;border:0;background:#fff;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center;padding:0;outline:0;font-family:Orbitron,sans-serif;font-weight:600;font-size:calc(var(--s)*.3);color:var(--ink);cursor:pointer}
+/* A die is filled by its size, darker as it grows, so it still reads in black and white. The same fills are used in the builder and the condensed view. */
+.hx select{font-weight:800}.hx select option{background:#fff;color:var(--ink)}
+.hx:has(option[value=D8]:checked) select{background:var(--d8)}.hx:has(option[value=D10]:checked) select{background:var(--d10)}.hx:has(option[value=D12]:checked) select{background:var(--d12);color:#fff}
+.hx:has(select:focus){--e:6.5px}.hx:has(option[value=D12]:checked):has(select:focus){background:var(--d10)}
 .hx.ro input{pointer-events:none}
 .off{opacity:.22;pointer-events:none}
 .ln select{flex:1;min-width:0;border:0;background:transparent;font:400 11px Orbitron,sans-serif;color:var(--ink);padding:3px 0;outline:0;cursor:pointer;text-overflow:ellipsis}
@@ -32,9 +37,9 @@ input:focus{background:#eee;outline:0}
 #bgn{font:italic 400 8px/1.5 Orbitron,sans-serif;margin-top:6px}
 .eff{flex-basis:100%;font:600 7px Orbitron,sans-serif;min-height:9px}
 .tg{cursor:pointer}
-.tg::after{content:"";position:absolute;inset:3px;background:#fff;clip-path:inherit}
-.tg.on::after{inset:7px;background:var(--ink)}
-.tg.sm.on::after{inset:5px}
+.tg::after{content:"";position:absolute;inset:3.464px 3px;background:#fff;clip-path:inherit}
+.tg.on::after{inset:8.083px 7px;background:var(--ink)}
+.tg.sm.on::after{inset:5.774px 5px}
 .sm{--s:24px}.md{--s:36px}.lg{--s:58px}.xl{--s:92px}
 .hl{display:inline-flex;flex-direction:column;align-items:center;gap:2px;text-align:center;vertical-align:top}
 .hl small{font:800 7px Orbitron,sans-serif;text-transform:uppercase}
@@ -78,6 +83,8 @@ input:focus{background:#eee;outline:0}
 #bld .ah2,#bld .ah4{margin:14px 0 2px;border-bottom:1px solid #999}
 #bld .key{background:var(--ink);color:#fff;padding:3px 8px;font-weight:600;margin-left:6px}#bld p.kr{border-left:5px solid var(--ink);padding-left:8px;background:#eee}
 .bn{flex-basis:100%;max-width:640px;color:#fff;font-size:13px;line-height:1.4;text-align:left}.bn:empty{display:none}#bld button.tw{border:0;border-bottom:2px dotted var(--ink);padding:4px 0;margin:0 8px 0 0}#bld button.q{padding:2px 8px}#bld .tt{display:block;font-style:normal;border-left:5px solid var(--ink);padding-left:8px;margin:4px 0}
+#bld .dv{display:inline-grid;place-items:center;vertical-align:middle;width:42px;height:calc(42px*.866);margin:0 4px;position:relative;z-index:0;background:var(--ink);color:var(--ink);font:800 12px Orbitron,sans-serif;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+#bld .dv::before{content:"";position:absolute;inset:2px 2.309px;z-index:-1;background:var(--d6);clip-path:inherit}#bld .dv.d8::before{background:var(--d8)}#bld .dv.d10::before{background:var(--d10)}#bld .dv.d12{color:#fff}#bld .dv.d12::before{background:var(--d12)}
 #bld .m{color:#a00;font-style:italic}#bld .n{font-style:italic;opacity:.8}#bld p{margin:6px 0}
 /* On a phone the steps are one row to swipe along, faded at the edge to show there is more. */
 @media screen and (max-width:760px){#bld{border-left:0}#bld .bc{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-right:32px;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent)}#bld .bc::-webkit-scrollbar{display:none}#bld .bc button{flex:none;min-height:40px}}
@@ -97,6 +104,7 @@ body:not(.brief) #p0,body.brief #p1,body.brief #p2{display:none}
 #p0 .die{--s:38px;--e:3px;width:var(--s);height:calc(var(--s)*.866);flex:none;display:inline-grid;place-items:center;position:relative;z-index:0;background:var(--ink);color:var(--ink);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);font:800 calc(var(--s)*.27) Orbitron,sans-serif}
 #p0 .die::before{content:"";position:absolute;inset:var(--e) calc(var(--e)*1.155);z-index:-1;background:#fff;clip-path:inherit}
 #p0 .big .die{--s:64px;--e:4px}
+#p0 .die.d8::before{background:var(--d8)}#p0 .die.d10::before{background:var(--d10)}#p0 .die.d12{color:#fff}#p0 .die.d12::before{background:var(--d12)}#p0 .big .die.d12{background:#fff}
 #p0 .s0{display:flex;align-items:center;gap:5px;min-height:38px;font-weight:600}#p0 .s0 u{flex:1;border-bottom:2px dotted #888;min-width:4px}
 #p0 button{font:600 11px Orbitron,sans-serif;color:var(--ink);background:#fff;border:1px solid var(--ink);min-height:32px;padding:2px 8px;cursor:pointer}#p0 button:hover{background:#e3f5fd}#p0 button:focus-visible{outline:3px solid var(--ac);outline-offset:1px}#p0 button:disabled{opacity:.3;cursor:default}
 #p0 button[aria-pressed=true]{background:var(--ink);color:#fff}#p0 .cond{width:100%;margin-top:4px}
@@ -119,7 +127,7 @@ const tg=(k,c='')=>`<span class="hx tg ${c}" data-k="${k}"></span>`;
 const ln=(l,k)=>`<label class="ln"><b>${l} //</b><input data-k="${k}"></label>`;
 const lh=(l,i)=>`<span class="hl"><small>${l}</small>${i}</span>`;
 const DICE=['D6','D8','D10','D12'];
-const dd=(k,c,def,list=DICE)=>`<span class="hx ${c}"><select data-k="${k}" data-d="${def}">${list.map(d=>`<option${d==def?' selected':''}>${d}</option>`).join('')}</select></span>`;
+const dd=(k,c,def,list=DICE)=>`<span class="hx ${c}"><select data-k="${k}" data-d="${def}">${list.map(d=>`<option value="${d}"${d==def?' selected':''}>${d}</option>`).join('')}</select></span>`;
 const ro=(k,c)=>`<span class="hx ro ${c}"><input data-k="${k}" readonly tabindex="-1"></span>`;
 const tr=(n,k,c='sm',id='')=>`<div class="tr${n===10?' ten':''}"${id?` id="${id}"`:''}>${Array.from({length:n},(_,i)=>tg(k+i,c)).join('')}</div>`;
 const h2=(t,n='')=>`<h2>${t}<i></i>${n?`<small>${n}</small>`:''}</h2>`;
@@ -628,7 +636,7 @@ const orCorp=Object.fromEntries(ORG.map(r=>[r[1],r[2]==='None'?'no corp authorit
 const ftxt=(k,l)=>`<label>${l}<input data-f="${k}" value="${esc(v(k))}"></label>`;
 const chk=(k,l)=>`<label class="r"><input type="checkbox" data-t="${k}"${$k(k).classList.contains('on')?' checked':''}>${l}</label>`;
 const kc=()=>(CONC[v('co')]||{}).key,kit=()=>(BD.CONC[v('co')]||{}).kit,krows=()=>kit()?kit().rows:[];
-const ups=()=>A.reduce((s,a)=>s+Math.max(0,B.at[a]||0),0),vol=()=>B.dr.length>(v('ht')==='Ringer'?1:0),budget=()=>2+(v('ht')==='Fabricant'?1:0)+(vol()?1:0),sleft=()=>2-SKL.reduce((s,x)=>s+(B.sk[x]||0),0);
+const ups=()=>A.reduce((s,a)=>s+Math.max(0,B.at[a]||0),0),vol=()=>B.dr.length>0,budget=()=>2+(v('ht')==='Fabricant'?1:0)+(vol()?1:0),sleft=()=>2-SKL.reduce((s,x)=>s+(B.sk[x]||0),0);
 const sixRaw=x=>baseIx()[x]+(B.sk[x]||0)+(B.rs===x?1:0)+(B.cs===x?1:0)-(B.fs===x?1:0);
 const need1=()=>(PR[v('pr')]||{s:[]}).s[0]; // the profession's required skill
 // A starting skill stops at D10; only the Ringer step takes one to D12, on the required skill. rs: the skill that step is on.
@@ -651,23 +659,26 @@ if(B.pk==='mm')L.push(['First military cybernetic (level 2 debt)','cd'],['Second
 function writeDebts(){const L=debts(),old=B.db||[];const at=t=>[0,1,2,3,4,5].find(i=>v('cn'+i)===t);
 old.filter(t=>!L.some(x=>x[0]===t)).forEach(t=>{const i=at(t);if(i!==undefined)['cn','cf','cd'].forEach(k=>setv(k+i,k==='cn'?'':false))});
 B.db=L.filter(([t,k])=>{if(old.includes(t))return true;const i=[5,4,3,2,1,0].find(i=>!v('cn'+i));if(i===undefined)return false;setv('cn'+i,t);setv(k+i,true);return true}).map(x=>x[0])}
-function fixB(){const ht=v('ht');if(ht==='Neo'&&crewC()){setv('ct','');B.msg='Convert Cultists take no Neo (p.23). Choose another crew theme'}if(noBio()){if(B.pk==='bm')delete B.pk;if(B.sl==='bm')delete B.sl}if(kitLink())delete B.sl;if(ht!=='Neo'&&B.gt)setGt('');B.dr=B.dr.filter(a=>B.at[a]===-1).slice(0,ht==='Ringer'?2:1);
+// B.da: the attribute a Ringer steps down (p.51). It may be one that was also raised. B.dr: the optional drop to D6 that buys a Step.
+// Sheets saved before B.da kept the Ringer's drop first in B.dr.
+function ringDrop(){if(v('ht')!=='Ringer'){delete B.da;return}if(B.da===undefined&&B.dr.length){B.da=B.dr.shift();B.at[B.da]=0}}
+function fixB(){const ht=v('ht');ringDrop();if(ht==='Neo'&&crewC()){setv('ct','');B.msg='Convert Cultists take no Neo (p.23). Choose another crew theme'}if(noBio()){if(B.pk==='bm')delete B.pk;if(B.sl==='bm')delete B.sl}if(kitLink())delete B.sl;if(ht!=='Neo'&&B.gt)setGt('');B.dr=B.dr.filter(a=>B.at[a]===-1).slice(0,1);
 A.forEach(a=>{if(B.at[a]===-1&&!B.dr.includes(a))B.at[a]=0;const cap=kc()===a?2:1;if((B.at[a]||0)>cap)B.at[a]=cap});
-A.slice().reverse().forEach(a=>{const ex=ups()-budget();if(ex>0)B.at[a]=Math.max(0,(B.at[a]||0)-ex)});
+A.slice().reverse().forEach(a=>{const ex=ups()-budget();if(ex>0&&B.at[a]>0)B.at[a]=Math.max(0,B.at[a]-ex)});
 if(ht!=='Fabricant')delete B.fs;if(ht!=='Ringer')delete B.rs;if(v('ss')!=='Citizen')delete B.cs;
 for(let t=0;sleft()<0&&t<26;t++)B.sk[SKL.find(x=>B.sk[x]>0)]--;
 // a step that no longer has room, say after a change of crew, goes back to the player instead of being lost
 SKL.forEach(x=>{while(sixRaw(x)>capIx(x)&&B.sk[x]>0)B.sk[x]--;if(sixRaw(x)>capIx(x)&&B.cs===x)delete B.cs;if(sixRaw(x)>capIx(x)&&B.rs===x)delete B.rs})}
 function sync(){if(B.kc!==v('co')){oldKit(B.kc);B.kc=v('co');B.kit={};B.kp={};writeKit()}fixB();
-A.forEach(a=>{const d=DICE[1+(B.at[a]||0)];setv(a+'m',d);setv(a,d)});SKL.forEach(x=>setv(x,DICE[six(x)]));
+A.forEach(a=>{const d=DICE[1+(B.at[a]||0)-(B.da===a?1:0)];setv(a+'m',d);setv(a,d)});SKL.forEach(x=>setv(x,DICE[six(x)]));
 const C=CONC[v('co')],P=PR[v('pr')],t=[C&&C.tal,P&&P.t,B.gt].filter(Boolean).join(', ');if(t)setv('ta',t);trimAug();writeAug();trimApps();writeApps();writeDebts()}
 function stepAt(a,d){if(!kc())return;const c=B.at[a]||0,cap=kc()===a?2:1;
-if(d>0){if(c<0){if(B.dr.indexOf(a)>=(v('ht')==='Ringer'?1:0)&&ups()>budget()-1){B.msg='Lower another attribute step first';return}B.at[a]=0;B.dr=B.dr.filter(x=>x!==a)}else if(c<cap&&ups()<budget())B.at[a]=c+1}
-else if(c>0)B.at[a]=c-1;else if(c===0&&B.dr.length<(v('ht')==='Ringer'?2:1)){B.at[a]=-1;B.dr.push(a)}}
+if(d>0){if(c<0){if(ups()>budget()-1){B.msg='Lower another attribute step first';return}B.at[a]=0;B.dr=B.dr.filter(x=>x!==a)}else if(c<cap&&ups()<budget())B.at[a]=c+1;else if(B.da===a&&c===0)B.msg='No Steps left. To move the Ringer step down, pick another attribute for it below'}
+else if(c>0)B.at[a]=c-1;else if(c===0&&v('ht')==='Ringer'&&!B.da)B.da=a;else if(c===0&&B.da!==a&&!B.dr.length){B.at[a]=-1;B.dr.push(a)}}
 const bare=()=>/minimal|nude/i.test(v('cl')); // no dress code to pay for (p.54)
 const OK=[()=>!!v('ht')&&(v('ht')!=='Neo'||!!B.neo)&&(v('ht')!=='Ringer'||!!v('rc')),()=>!!v('ss'),()=>!!v('or')&&!!v('ca'),()=>!!v('ct')||!!B.nc,()=>!!(v('name')&&v('ag')&&v('hr')&&v('fc')&&v('cl')&&v('af')),()=>!!v('co')&&!!v('pr'),()=>!!(v('pd')&&v('pb')&&v('pu')),()=>!!(v('rp0')&&v('rr0')),
-()=>!!kc()&&ups()===budget()&&(v('ht')!=='Ringer'||B.dr.length>0),()=>!!(v('ls')&&(v('ld')||bare())&&v('la')),()=>!!v('ab')&&sleft()===0&&(v('ht')!=='Fabricant'||!!B.fs)&&(v('ht')!=='Ringer'||!!B.rs)&&(v('ss')!=='Citizen'||!!B.cs)&&(v('ht')!=='Neo'||!!B.gt),()=>!!B.pk&&cnt('cybernetic')===allow().cy&&cnt('biomorphic')===allow().bm,()=>krowsG().length>0&&Object.keys(B.kit).length>=krowsG().length&&appsDone(),()=>!!v('cn0')];
-const summ=()=>`<p class="n">Health ${v('hp')}, Resolve ${v('rs')}, Firewall ${v('fw')}, AL ${v('al')}, CC ${v('gcc')}<br>Rep ${v('rep')}, Rating ${v('rat')}, Cred ${v('cred')}, Contact Pool ${v('cp')}</p>`,need='<p class="m">Choose a concept first (step 6).</p>',skr=x=>`<p>${x==='mv'?'DRIVE':x.toUpperCase()} ${v(x)} ${bt('s-',' - ',x,0,!canDown(x))}${bt('s+',' + ',x,0,!canUp(x))} ${tip(skn(x),KD[x],'q')} <span class="n">${esc(skWhy(x))}</span></p>`;
+()=>!!kc()&&ups()===budget()&&(v('ht')!=='Ringer'||!!B.da),()=>!!(v('ls')&&(v('ld')||bare())&&v('la')),()=>!!v('ab')&&sleft()===0&&(v('ht')!=='Fabricant'||!!B.fs)&&(v('ht')!=='Ringer'||!!B.rs)&&(v('ss')!=='Citizen'||!!B.cs)&&(v('ht')!=='Neo'||!!B.gt),()=>!!B.pk&&cnt('cybernetic')===allow().cy&&cnt('biomorphic')===allow().bm,()=>krowsG().length>0&&Object.keys(B.kit).length>=krowsG().length&&appsDone(),()=>!!v('cn0')];
+const summ=()=>`<p class="n">Health ${v('hp')}, Resolve ${v('rs')}, Firewall ${v('fw')}, AL ${v('al')}, CC ${v('gcc')}<br>Rep ${v('rep')}, Rating ${v('rat')}, Cred ${v('cred')}, Contact Pool ${v('cp')}</p>`,need='<p class="m">Choose a concept first (step 6).</p>',dv=x=>`<span class="dv ${x.toLowerCase()}">${esc(x)}</span>`,skr=x=>`<p>${x==='mv'?'DRIVE':x.toUpperCase()} ${dv(v(x))} ${bt('s-',' - ',x,0,!canDown(x))}${bt('s+',' + ',x,0,!canUp(x))} ${tip(skn(x),KD[x],'q')} <span class="n">${esc(skWhy(x))}</span></p>`;
 // What the builder says about each choice, in short lines from the rulebook (humanity p.14 to 17, status p.18 to 19, concepts p.32 to 49).
 const TL=t=>Object.fromEntries(lines(t));
 const HD=TL(`Fabricant|A sapient AI in a legally sanctioned robotic body, a Fab for short. One attribute up a Step, one skill down a Step, one extra cybernetic, Rep -1. Can only push skills at D8 or better.
@@ -783,9 +794,9 @@ const R=[
 +(C?sec(2,'Profession',esc('Your concept talent is '+C.tal+(fxOf(C.tal)?': '+fxOf(C.tal):'')+'.'),C.pr.map(x=>setc('pr',x,'Skills '+PR[x].s.map((k,i)=>(((BD.PROF[x]||{}).skillAlt||{})[k]||[k]).map(skn).join(' or ')+(i?'':' (required)')).join(', '),PD[x]+' Talent '+PR[x].t+(fxOf(PR[x].t)?': '+fxOf(PR[x].t):'')+'.')).join('')):'')},
 ()=>{const c=BD.CONC[v('co')];return c?[['pd','Pride','pride','Something specific that you are very proud of: an ability, a past event or something else.'],['pb','Problem','problem','Something from before the game that left its mark on you, or still threatens you.'],['pu','Purpose','purpose','What drives you in the long run. Risk something significant for it and you earn extra Advancement Points.']].map(([k,l,f,t])=>ftxt(k,l)+nl(t)+c[f].map((t,i)=>bt('sug',t,k+'|'+i)).join('')).join(''):need},
 ()=>{const c=BD.CONC[v('co')];return nl('One short sentence about each of the other player characters. Ally: the one you can count on. Rival: the one who rubs you the wrong way. Playing alone? Press Next.')+[0,1,2,3,4].map(i=>ftxt('rp'+i,'PC '+(i+1))+(c?`<select data-rel="${i}"><option value="">Relationship prompt</option>${c.relationships.map((r,j)=>`<option value="${j}">${esc(r)}</option>`).join('')}</select>`:'')+chk('ra'+i,'Ally')+chk('rv'+i,'Rival')).join('')},
-()=>kc()?`<p>Steps left <b>${budget()-ups()}</b> of ${budget()}</p>`+nl('You have '+(v('ht')==='Fabricant'?3:2)+' Steps to spend. Every attribute starts at D8, and a Step raises it one die. Only your key attribute can reach D12; the others stop at D10. You can drop one attribute to D6 to gain another Step.'+(v('ht')==='Ringer'?' You must also lower one attribute by a Step.':''))+A.map(a=>`<p${kc()===a?' class="kr"':''}><b>${a.toUpperCase()}</b> ${v(a)} ${bt('at-',' - ',a)}${bt('at+',' + ',a)} ${kc()===a?'<span class="key">KEY ATTRIBUTE, up to D12</span>':'<span class="n">max D10</span>'}<br><span class="n">${AD[a]}</span></p>`).join('')+summ():need,
+()=>kc()?`<p>Steps left <b>${budget()-ups()}</b> of ${budget()}</p>`+nl('You have '+(v('ht')==='Fabricant'?3:2)+' Steps to spend. Every attribute starts at D8, and a Step raises it one die. Only your key attribute can reach D12; the others stop at D10. You can drop one attribute to D6 to gain another Step.'+(v('ht')==='Ringer'?' You must also lower one attribute by a Step: pick it below. It can be one you raised.':''))+A.map(a=>`<p${kc()===a?' class="kr"':''}><b>${a.toUpperCase()}</b> ${dv(v(a))} ${bt('at-',' - ',a)}${bt('at+',' + ',a)} ${kc()===a?'<span class="key">KEY ATTRIBUTE, up to D12</span>':'<span class="n">max D10</span>'}<br><span class="n">${AD[a]}</span></p>`).join('')+(v('ht')==='Ringer'?'<p>Ringer: step one attribute down</p>'+A.map(a=>bt('da',a.toUpperCase(),a,B.da===a,B.at[a]===-1)).join('')+(B.dr.length?'<p class="n">Greyed out: already lowered to gain a Step.</p>':''):'')+summ():need,
 ()=>'<p>Your Rep pays for how you live. Add up the numbers in brackets: each point above your Rep lowers your Cred by 1 Step. '+tip('Cost of Living','At the start of each scenario you roll your Cred to keep this lifestyle up. Each 1 lowers your Cred by a Step for that scenario. New scenario, above the sheet, rolls it for you (p.55).')+'</p>'+fsel('ls','Lifestyle')+nl(lv('ls'))+(v('ss')==='Elite'&&v('ht')!=='Neo'?nl('Elite: you pay for the level below the one you choose.'):'')+fsel('ld','Dress code',{},bare()?'None needed':'')+nl(lv('ld'))+(bare()?'<p class="n">Your clothes are Minimal or Nude, so you do not have to buy a dress code (p.54).</p>':bt('bare','Minimal or Nude: no dress code'))+fsel('la','Accommodation')+nl(lv('la'))+chk('nor','On the NOR (+5)')+`<p class="n">${esc(document.getElementById('lsc').textContent)}</p>`,
-()=>{const ht=v('ht'),pick=(a,l,xs)=>`<p>${l}</p>`+xs.map(x=>bt(a,x==='mv'?'DRIVE':x.toUpperCase(),x,B[a]===x,!canPick(a,x))).join('')+(xs.length&&!xs.some(x=>canPick(a,x))?'<p class="m">None of these has room. Take back a free step from one of them first.</p>':xs.some(x=>!canPick(a,x))?'<p class="n">Greyed out: already at the limit.</p>':'');return `<p>Free steps left <b>${sleft()}</b> of 2. Start: all D6, key attribute skills D8, required skill D10, nothing above D10. Minus only takes back a free step you added.</p>`+A.map(a=>`<p class="ah2"><b>${a.toUpperCase()}</b> ${v(a)}${kc()===a?' <span class="key">KEY ATTRIBUTE</span>':''}</p>`+ATT[a].map(skr).join('')).join('')+'<p class="ah2"><b>DRIVE</b></p>'+skr('mv')
+()=>{const ht=v('ht'),pick=(a,l,xs)=>`<p>${l}</p>`+xs.map(x=>bt(a,x==='mv'?'DRIVE':x.toUpperCase(),x,B[a]===x,!canPick(a,x))).join('')+(xs.length&&!xs.some(x=>canPick(a,x))?'<p class="m">None of these has room. Take back a free step from one of them first.</p>':xs.some(x=>!canPick(a,x))?'<p class="n">Greyed out: already at the limit.</p>':'');return `<p>Free steps left <b>${sleft()}</b> of 2. Start: all D6, key attribute skills D8, required skill D10, nothing above D10. Minus only takes back a free step you added.</p>`+A.map(a=>`<p class="ah2"><b>${a.toUpperCase()}</b> ${dv(v(a))}${kc()===a?' <span class="key">KEY ATTRIBUTE</span>':''}</p>`+ATT[a].map(skr).join('')).join('')+'<p class="ah2"><b>DRIVE</b></p>'+skr('mv')
 +(ht==='Fabricant'?pick('fs','Fabricant: step one skill down',SKL.filter(x=>baseIx()[x]>0)):'')+(ht==='Ringer'?(RC[v('rc')]?pick('rs','Ringer: step a '+RC[v('rc')][0]+' skill up (required skill may reach D12)',ATT[RC[v('rc')][0].toLowerCase()]):'<p class="m">Pick a Ringer caste in step 1.</p>'):'')+(v('ss')==='Citizen'?pick('cs','Citizen: step a TECH skill up',ATT.tech):'')
 +'<p class="ah4"><b>Concept ability</b>: pick one</p>'+opts('ab').map(x=>setc('ab',x,'',fxOf(x))).join('')+(ht==='Neo'?`<label>General talent (Neo)<select data-gt><option value="">Choose one</option>${GTS().concat(B.gt&&!GTS().some(r=>r[0]===B.gt)?[[B.gt,'']]:[]).map(([n,t])=>`<option value="${esc(n)}"${n===B.gt?' selected':''}>${esc(n+(t?': '+t:''))}</option>`).join('')}</select></label>`:'')+'<p class="ah4"><b>Your talents</b></p>'+v('ta').split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<p><b>${esc(x)}</b>${fxOf(x)?': '+esc(fxOf(x)):''}</p>`).join('')},
 ()=>{const f=v('ht')==='Fabricant',a=allow(),P=BD.PROF[v('pr')],ex=[f?'Fabricant: +1 consumer cybernetic, no biomorphics':'',v('ht')==='Ringer'?(caste()?'Ringer: +1 biomorphic, '+caste()+' (added automatically)':'Ringer: pick a caste in step 1'):'',crewC()?'Crew: +1 cybernetic':''].filter(Boolean),
@@ -838,7 +849,7 @@ rollco(){const t=rd(10)+rd(10);setv('co',band(BD.CONCEPT,t).concept);B.msg='2D10
 sug(p){const[k,i]=p.split('|');setv(k,BD.CONC[v('co')][{pd:'pride',pb:'problem',pu:'purpose'}[k]][+i])},
 'at+'(a){stepAt(a,1)},'at-'(a){stepAt(a,-1)},
 's+'(x){if(canUp(x))B.sk[x]=(B.sk[x]||0)+1},'s-'(x){if(canDown(x))B.sk[x]--},
-fs(x){B.fs=B.fs===x?undefined:x},rs(x){B.rs=B.rs===x?undefined:x},cs(x){B.cs=B.cs===x?undefined:x},
+fs(x){B.fs=B.fs===x?undefined:x},da(a){B.da=B.da===a?undefined:a},rs(x){B.rs=B.rs===x?undefined:x},cs(x){B.cs=B.cs===x?undefined:x},
 kit(p){const[i,j]=p.split('|').map(Number);oldKit(v('co'));B.kit[i]=j;writeKit()},
 kp(p){const c=p.lastIndexOf('|'),at=p.slice(0,c),n=p.slice(c+1);oldKit(v('co'));if(B.kp[at]===n)delete B.kp[at];else B.kp[at]=n;writeKit()}};
 // These steps have optional entries, or choices people rework once complete, so they wait for Next: Status (downgrade), Name (pronouns),
@@ -852,7 +863,7 @@ PN.onchange=e=>{const t=e.target,d=t.dataset,was=OK[B.s]();
 if(d.f&&t.tagName==='INPUT'){setv(d.f,t.value);sync();recalc();PN.querySelectorAll('.bc button').forEach((b,i)=>b.classList.toggle('ok',OK[i]()));save();return}
 B.msg='';if(d.f)setv(d.f,t.value);else if(d.rel!==undefined){const i=+d.rel;if(t.value!=='')setv('rr'+i,BD.CONC[v('co')].relationships[+t.value].replace('___',v('rp'+i)||'___'))}else if(d.t)setv(d.t,t.checked);else if(d.gt!==undefined)setGt(t.value);sync();recalc();adv(was);render();save()};
 document.getElementById('bb').onclick=()=>{if(!B.a){if(!confirm('Start a new character? This clears the sheet.'))return;apply({},1);B.a=1;sync();save()}
-showView('full');const i=OK.findIndex(f=>!f());B.s=i<0?STEPS.length-1:i;PN.classList.add('open');document.body.classList.add('bo');render()};
+ringDrop();showView('full');const i=OK.findIndex(f=>!f());B.s=i<0?STEPS.length-1:i;PN.classList.add('open');document.body.classList.add('bo');render()};
 // Condensed view: the fields a player needs in play, on one page (docs/adr/0007). It holds no data: text comes from the full sheet's
 // fields, its buttons click the full sheet's own boxes, and it has no data-k, so it is never saved. data-r names what a host may roll.
 // What each talent does, in a few words, from the rulebook (abilities p.66 to 67, professional p.68 to 70, general p.71).
@@ -945,7 +956,7 @@ const range=n=>Array.from({length:n},(_,i)=>i);
 const left=k=>{const m=num(v(k));return m-range(Math.min(m,10)).filter(i=>isOn(DOWN[k][0]+i)).length}; // maximum less the ticked boxes
 const styleN=()=>range(10).filter(i=>isOn('st'+i)).length;
 const bits=a=>a.filter(([,x])=>x).map(([l,x])=>(l?l+' ':'')+'<b>'+esc(x)+'</b>').join(' | ');
-const die=(x,c='')=>`<span class="die ${c}">${esc(x)}</span>`;
+const die=(x,c='')=>`<span class="die ${c||(DICE.includes(x)?x.toLowerCase():'')}">${esc(x)}</span>`;
 const vital=(l,x,of,down,up,k,r)=>`<div class="v0"><span${r?` data-r="${r}"`:''} class="rl0">${die(x,String(x).length>2?'w':'')}</span><b>${l}${of?` <small>of ${esc(of)}</small>`:''}</b>${k?`<button data-b="${k}-" aria-label="${down}"${x>0?'':' disabled'}>-</button><button data-b="${k}+" aria-label="${up}"${k==='st'?(x<10?'':' disabled'):x<num(of)?'':' disabled'}>+</button>`:''}</div>`;
 const h0=t=>`<h2>${t}<i></i></h2>`,item=(n,tag,fx)=>`<div class="e0"><b>${esc(n)}${tag?` <small>${esc(tag)}</small>`:''}</b>${fx?esc(fx):''}</div>`;
 const CN={body:'Wounded',flex:'Fatigued',tech:'Confused',cool:'Unnerved'},skn=x=>x==='datamine'?'DATA':x==='mv'?'DRIVE':x.toUpperCase();
