@@ -136,9 +136,39 @@ click('cs','datamine');ok('and can go elsewhere',gv('datamine')==='D10',gv('data
 go(0);chg('ht','Ringer');chg('rc','Labor');go(1);chg('ss','Punk');go(10);ok('a Ringer may take the required skill further',!off('rs','fix'));
 click('rs','fix');ok('to D12',gv('fix')==='D12'&&why('fix')==='Required for Kitbash, +1 Ringer, at the D12 limit',why('fix'));
 
+// what the core book allows at creation (pages are printed labels)
+document.getElementById('clr').click();document.getElementById('bb').click();
+const augB=n=>PL.querySelector('[data-a="aug"][data-p="'+n+'"]'),row=t=>[0,1,2,3,4,5].find(i=>gv('cn'+i).includes(t)),lit=k=>q(k).classList.contains('on'),said=()=>PL.querySelector('.bb').textContent;
+go(0);chg('ht','Human');go(5);chg('co','Active');chg('pr','Assassin');go(11);click('pk','cc');
+ok('military-only cybernetics are barred from the consumer package (p.77)',['Exoskeleton','Hardpoints','Hive Mind Neuralnet','Instant Replay Chip','Muscle Memory Suite','Satellite Uplink'].every(n=>augB(n).disabled)&&!augB('Joint Locks').disabled);
+click('pk','mc');ok('one military pick opens them, Hardpoints still needs an Exoskeleton',!augB('Exoskeleton').disabled&&augB('Hardpoints').disabled);
+click('aug','Exoskeleton');go(11);click('pk','mm');ok('two military cybernetics cost two level 2 debts (p.76)',lit('cd5')&&lit('cd4')&&/level 2 debt/.test(gv('cn5'))&&/level 2 debt/.test(gv('cn4')),gv('cn5'));
+click('aug','Hardpoints');ok('Hardpoints goes with an Exoskeleton, both military',gv('au0')==='Exoskeleton (military)'&&gv('au1')==='Hardpoints (military)',gv('au1'));
+go(11);click('pk','cc');ok('changing the package takes them off, says so, and clears the debts',gv('au0')===''&&/Taken off.*Exoskeleton/.test(said())&&gv('cn5')===''&&!lit('cd5'),said().slice(0,120));
+click('aug','Joint Locks');click('sl','cy');click('aug','Polygraph Unit');ok('a street datalink gives a third augment (p.78)',B.s===11&&!augB('Targeting Eye').disabled);
+click('aug','Targeting Eye');ok('and is written on the sheet without a slot',gv('au2')==='Targeting Eye (consumer)'&&gv('au3')==='Datalink (street)'&&gv('as3')==='0',gv('au3')+gv('as3'));
+go(11);click('sl','cy');ok('dropping it gives the third augment back',gv('au2')===''&&gv('au3')==='',gv('au2'));
+click('sl','bm');ok('the extra one can be biomorphic',!augB('Backup Organs').disabled);click('sl','bm');
+go(11);click('aug','Joint Locks');go(11);click('aug','Subdermal Armor');ok('Subdermal Armor gives an armor rating of D8 (p.77)',gv('arr')==='D8',gv('arr'));go(11);click('aug','Subdermal Armor');ok('and takes it away again',gv('arr')==='',gv('arr'));
+go(5);chg('co','Hacker');chg('pr','Decoder');go(11);if(B.sl)click('sl',B.sl);go(12);click('kit','0|0');ok('the Hacker kit writes its military datalink, with its slot',[...Array(5).keys()].some(i=>gv('au'+i)==='Datalink Upgrade (military)'&&gv('as'+i)==='1'),gv('au2'));
+go(11);ok('and then bars a street datalink',btn('sl','cy').disabled);
+go(3);chg('ct','Convert Cultists');go(11);ok('Converts are not offered biomorphics (p.23)',!btn('pk','bm')&&!btn('sl','bm'));
+go(0);chg('ht','Neo');ok('a Neo cannot be a Convert',gv('ct')===''&&/take no Neo/.test(said()),gv('ct'));
+go(3);chg('ct','Convert Cultists');ok('nor become one later',gv('ct')==='',gv('ct'));chg('ct','RPR Unit');ok('any other crew is fine',gv('ct')==='RPR Unit');
+ok('the Neo debt is in Contacts (p.17)',row('level 3 debt')!==undefined&&lit('cd'+row('level 3 debt')));
+go(1);chg('ss','Cop');ok('a Cop is owed a favor (p.18)',lit('cf'+row('level 3 favor')));go(1);click('pay');ok('and a Neo Cop can cancel one with the other',row('level 3 debt')===undefined&&row('level 3 favor')===undefined&&![0,1,2,3,4,5].some(i=>lit('cd'+i)||lit('cf'+i)));
+click('pay');chg('ss','Elite');ok('an Elite Neo has no debt (p.16)',row('level 3 debt')===undefined&&/lifestyle Step/.test(said()));
+chg('ss','Punk');{const i=row('level 3 debt');q('cn'+i).value='Owed to Vex, level 3';sync();ok('a debt line the player rewrote is left alone',gv('cn'+i)==='Owed to Vex, level 3'&&row('level 3 debt')===undefined)}
+go(10);{const e=PL.querySelector('[data-gt]'),n=[...e.options].slice(1).map(o=>o.value),pick=x=>{const e=PL.querySelector('[data-gt]');e.value=x;e.dispatchEvent(new Event('change',{bubbles:true}))};
+ok('the Neo picks from the 29 general talents (p.71)',n.length===29&&n[0]==='Blindside'&&n.includes('Haggle')&&n[28]==='Wrestler',n.length);
+const hp=+gv('hp');pick('Tough');ok('Tough counts on the sheet',+gv('hp')===hp+1&&gv('ta').includes('Tough'),gv('hp'));pick('Nimble');ok('and stops counting when changed',+gv('hp')===hp&&gv('tgh')==='',gv('hp'));
+go(0);chg('ht','Human');ok('a Human loses the Neo talent',!gv('ta').includes('Nimble'),gv('ta'))}
+go(9);chg('ld','');chg('ls','Moderate D8 (2)');chg('la','Squat (0)');ok('a dress code is needed',!OK[9]());btn('bare').click();ok('unless Minimal or Nude (p.54)',OK[9]()&&/Minimal or Nude/.test(gv('cl'))&&!btn('bare'),gv('cl'));
+go(5);chg('co','Factor');chg('pr','Fixer');go(5);ok('a Fixer has Fix or Heal (p.36)',/STREET \(required\), FIX or HEAL, PERSUADE/.test(said()),said());
+
 // Explanations: what a choice means is shown before it is made, and help opens on a press
 document.getElementById('clr').click();document.getElementById('bb').click();
-const said=()=>PL.querySelector('.bb').textContent,cardOf=p=>btn('set',p).textContent;
+const cardOf=p=>btn('set',p).textContent;
 go(0);ok('each humanity type says what it is',['Fabricant','Human','Neo','Ringer'].every(x=>HD[x]&&cardOf('ht|'+x).includes(HD[x])));
 go(1);ok('Status says it is rolled',/always rolled, never chosen/.test(said()));ok('every status has its line',SSO.every(x=>SD[x]));
 go(0);chg('ht','Human');go(5);ok('every concept and profession has its line',opts('co').every(x=>CD[x]&&cardOf('co|'+x).includes(CD[x]))&&Object.keys(PR).every(x=>PD[x])&&Object.keys(PD).length===27);
