@@ -17,7 +17,7 @@ function error(status: number, message: string): Response {
   return Response.json({ error: message }, { status });
 }
 
-async function createCampaign(request: Request, env: Env): Promise<Response> {
+async function readName(request: Request): Promise<string | Response> {
   const text = await request.text();
   if (text.length > MAX_BODY_CHARS) return error(413, "Request too large");
   let name: unknown;
@@ -29,7 +29,12 @@ async function createCampaign(request: Request, env: Env): Promise<Response> {
   if (typeof name !== "string" || !name.trim() || name.trim().length > MAX_NAME_CHARS) {
     return error(400, `name must be 1 to ${MAX_NAME_CHARS} characters`);
   }
-  name = name.trim();
+  return name.trim();
+}
+
+async function createCampaign(request: Request, env: Env): Promise<Response> {
+  const name = await readName(request);
+  if (name instanceof Response) return name;
 
   const id = crypto.randomUUID();
   const gmToken = newToken();
@@ -53,7 +58,7 @@ async function createCampaign(request: Request, env: Env): Promise<Response> {
   ]);
   const origin = new URL(request.url).origin;
   return Response.json(
-    { name, gmLink: `${origin}/#gm=${gmToken}`, joinLink: `${origin}/#join=${joinToken}` },
+    { id, name, gmLink: `${origin}/#gm=${gmToken}`, joinLink: `${origin}/#join=${joinToken}` },
     { status: 201 },
   );
 }
@@ -120,6 +125,15 @@ async function showCampaign(request: Request, env: Env): Promise<Response> {
     .first<{ token: string | null }>();
   const joinLink = link?.token ? `${new URL(request.url).origin}/#join=${link.token}` : null;
   return Response.json({ ...(await campaignInfo(env, caller)), joinLink });
+}
+
+async function renameCampaign(request: Request, env: Env): Promise<Response> {
+  const caller = await authorise(request, env, "gm");
+  if (caller instanceof Response) return caller;
+  const name = await readName(request);
+  if (name instanceof Response) return name;
+  await env.DB.prepare("UPDATE campaign SET name = ? WHERE id = ?").bind(name, caller.campaignId).run();
+  return Response.json({ name });
 }
 
 async function showJoin(request: Request, env: Env): Promise<Response> {
@@ -384,6 +398,7 @@ export default {
     if (own) return own;
     if (pathname === "/api/campaigns" && request.method === "POST") return createCampaign(request, env);
     if (pathname === "/api/campaign" && request.method === "GET") return showCampaign(request, env);
+    if (pathname === "/api/campaign/name" && request.method === "PUT") return renameCampaign(request, env);
     if (pathname === "/api/join" && request.method === "GET") return showJoin(request, env);
     if (pathname === "/api/campaign/party-view" && request.method === "PUT") return setPartyView(request, env);
     if (pathname === "/api/party" && request.method === "GET") return getParty(request, env);

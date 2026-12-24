@@ -1390,6 +1390,13 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var inner = el("div", null, { id: "ts-gm-page" });
     page.appendChild(inner);
     var heading = el("h1", "Your Campaign");
+    var editName = el("button", "Change name", { type: "button", id: "ts-gm-rename" });
+    editName.addEventListener("click", function () {
+      editCampaign({ name: gmCampaign, kind: "campaign" }, linkHeaders(), function (now) {
+        gmCampaign = heading.textContent = now.name;
+        nameTab("");
+      });
+    });
     var invite = el("section", null, { id: "ts-gm-invite" });
     var tools = el("div", null, { id: "ts-gm-tools", "class": "ts-gm-row" });
     var add = el("button", "Add character", { type: "button" });
@@ -1465,7 +1472,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var trashHost = el("section", null, { id: "ts-gm-trash" });
     var keep = link.token ? "Bookmark this page: its address is your GM link. Keep it to yourself, because anyone who has it runs this Campaign."
       : "You opened it by signing in. Next time, sign in on the start page and open it from your list.";
-    inner.append(el("a", "Start page", { id: "ts-gm-home", href: "/" }), heading, el("p", "GM dashboard. " + keep), message, invite, el("h2", "Roster"), tools, tableHost, scenariosHost, trashHost, linksHost, saveBox("Campaign", linkHeaders));
+    inner.append(el("a", "Start page", { id: "ts-gm-home", href: "/" }), heading, el("p", "GM dashboard. " + keep), editName, message, invite, el("h2", "Roster"), tools, tableHost, scenariosHost, trashHost, linksHost, saveBox("Campaign", linkHeaders));
     var back = el("button", "Back to Roster", { type: "button", id: "ts-gm-back" });
     document.body.append(page, back);
 

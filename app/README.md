@@ -112,6 +112,8 @@ JSON over HTTP. Tokens are sent in the `x-link-token` header, never in the URL.
 | `POST /api/solo/restore` body: a backup | 201 `{name, link}`; a separate copy as a new adventure, for whoever may `POST /api/solo`. 400 for any other file, 413 over 5,000,000 characters |
 | `GET /api/session` | 200 `{available, email, solo, saved: [{id, name, kind: "campaign" or "solo", createdAt}]}`, newest first; `email` is null when signed out. `solo` says whether that address can start solo adventures. `available` is false without a Resend key |
 | `DELETE /api/session` | 204; signs this browser out |
+| `PUT /api/campaign/name` with a GM token or signed in with `x-campaign`, and `PUT /api/solo/name` with an adventure token or the same, body `{"name": "..."}` | 200 `{name}`; 400 unless it is 1 to 100 characters |
+| `POST /api/characters/<id>/place` signed in, body `{"to": "<campaign id>", "move": false}` | 201 `{id}`; copies one of the person's characters to a Campaign or adventure saved to their address, or with `"to": "shelf"` outside any. With `"move": true` the original goes to the trash (ADR 0012). 404 if either end is not theirs, 400 if it is already there, 409 for a full crew |
 | `GET`, `PUT` or `DELETE /api/saved` with a GM or adventure token, or signed in with `x-campaign` | 200 `{available, email, savedTo, mine}`: who is signed in, and the address this is saved to, masked. `PUT` saves it to the signed-in address and `DELETE` stops saving it; both are 401 signed out and 409 if it is saved to another address |
 | `PUT /api/saved/<id>` signed in, body `{"state": "active"}`, `"archived"` or `"deleted"` | 204; archives, deletes or puts back a Campaign or adventure saved to that address, otherwise 404. A deleted one answers 401 to every link, as an unknown token does, until it is put back (ADR 0011). `GET /api/session` lists each with `archivedAt`, `deletedAt` and its number of `characters` |
 | any GM or solo endpoint, signed in, with `x-campaign: <id>` and no token | as with that Campaign's GM token or that adventure's token, if it is saved to the signed-in address; otherwise 401. `POST /api/campaigns` and `POST /api/solo` save what they create |
@@ -173,7 +175,7 @@ Export: the sheet's own Save to file button works unchanged in the app (it downl
 
 `node tests/e2e/join.mjs` checks sharing and joining: the Join link and new Players on the dashboard, a Player's first and later visits, links that do not work, changes reaching an open sheet, and the phone layout.
 
-`node tests/e2e/sign-in.mjs` checks the start page, signing in and out, a used link, saving and opening Campaigns and adventures, listing characters and importing them between a group and a solo adventure, making one on the start page, archiving and deleting, replacing a lost GM link, and a site without email set up. A local server stands in for Resend.
+`node tests/e2e/sign-in.mjs` checks the start page, signing in and out, a used link, saving and opening Campaigns and adventures, listing characters and importing them between a group and a solo adventure, making one on the start page, copying and moving one from there, changing names, archiving and deleting, replacing a lost GM link, and a site without email set up. A local server stands in for Resend.
 
 `node tests/e2e/create-campaign.mjs` checks creating a Campaign from the start page: the dialog makes one, shows the GM and Join links and can be cancelled; the sheet can be used on its own; and the start page is skipped when the address carries a link.
 

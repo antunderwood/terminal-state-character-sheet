@@ -171,3 +171,29 @@ describe("The purge", () => {
     expect(await setState(ada, recent.group.id, "active")).toBe(204);
   });
 });
+
+describe("Changing the name", () => {
+  it("is for a GM or the adventure's owner, by link or signed in, and every link then shows it", async () => {
+    const cookie = await signIn("ada@example.com");
+    const { group, solo } = await setUp(cookie);
+    expect(await json(api("PUT", "/api/campaign/name", { cookie, campaign: group.id }, { name: "  Acid Rain " }))).toEqual({ name: "Acid Rain" });
+    expect((await json(api("GET", "/api/join", { token: group.join }))).name).toBe("Acid Rain");
+    expect(await status(api("PUT", "/api/campaign/name", { token: group.gm }, { name: "Hard Rain" }))).toBe(200);
+    expect((await json(api("GET", "/api/character", { token: group.edit }))).campaign.name).toBe("Hard Rain");
+    expect(await status(api("PUT", "/api/solo/name", { cookie, campaign: solo.id }, { name: "Deep Hollows" }))).toBe(200);
+    expect((await json(api("GET", "/api/solo/view", { token: solo.view }))).name).toBe("Deep Hollows");
+    expect((await saved(cookie)).map((c) => c.name).sort()).toEqual(["Deep Hollows", "Hard Rain"]);
+  });
+
+  it("refuses players, viewers, other people and names that do not fit", async () => {
+    const cookie = await signIn("ada@example.com");
+    const { group, solo } = await setUp(cookie);
+    const eve = await signIn("eve@example.com");
+    const group_ = (who: Who, name: unknown = "X") => status(api("PUT", "/api/campaign/name", who, { name }));
+    const solo_ = (who: Who, name: unknown = "X") => status(api("PUT", "/api/solo/name", who, { name }));
+    expect(await Promise.all([group_({ token: group.join }), group_({ token: group.edit }), group_({ cookie: eve, campaign: group.id }), group_({})])).toEqual([403, 403, 401, 401]);
+    expect(await Promise.all([solo_({ token: solo.view }), solo_({ cookie: eve, campaign: solo.id })])).toEqual([401, 401]);
+    for (const name of ["", "  ", "x".repeat(101), 5]) expect([await group_({ token: group.gm }, name), await solo_({ token: solo.token }, name)]).toEqual([400, 400]);
+    expect((await saved(cookie)).map((c) => c.name).sort()).toEqual(["Hollows", "Neon Rain"]);
+  });
+});

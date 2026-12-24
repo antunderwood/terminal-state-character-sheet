@@ -73,7 +73,14 @@ async function createAdventure(request: Request, env: Env): Promise<Response> {
     env.DB.prepare("INSERT INTO solo_adventure (campaign_id, token_hash, created_at) VALUES (?, ?, ?)").bind(id, await hashToken(token), now),
     saveStatement(env, id, email),
   ]);
-  return Response.json({ name, link: `${new URL(request.url).origin}/solo#adventure=${token}` }, { status: 201 });
+  return Response.json({ id, name, link: `${new URL(request.url).origin}/solo#adventure=${token}` }, { status: 201 });
+}
+
+async function rename(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
+  const name = readText(body.name, "name", MAX_NAME_CHARS);
+  if (name instanceof Response) return name;
+  await env.DB.prepare("UPDATE campaign SET name = ? WHERE id = ?").bind(name, adventure.id).run();
+  return Response.json({ name });
 }
 
 // A new adventure from a backup file: the same rule for who may, and a separate copy with ids of its own (ADR 0008).
@@ -725,6 +732,7 @@ export async function handleSolo(request: Request, env: Env, pathname: string): 
     "POST queries": (body) => ask(env, adventure, body),
     "POST queries/id/push": (body) => pushQuery(env, adventure, id, body),
     "POST queries/id/accept": () => accept(env, adventure, id),
+    "PUT name": (body) => rename(env, adventure, body),
     "PUT share": (body) => setShared(request, env, adventure, body),
     "PUT meters": (body) => setMeters(env, adventure, body),
     "PUT edge": (body) => setEdge(env, adventure, body),
