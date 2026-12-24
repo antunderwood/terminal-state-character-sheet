@@ -17,6 +17,17 @@ chg('ht','Human');go(1);Math.random=()=>0.99;click('rollss');ok('roll 10+1 is El
 ok('fab switch offered',has('fab'));click('down');ok('downgrade to Corp',gv('ss')==='Corp');click('down');ok('second downgrade refused',gv('ss')==='Corp');
 Math.random=()=>0.5;go(2);click('rollor');ok('origin rolled',B.ob&&B.ob.length>0,B.ob);if(B.ob.length>1)click('setor',B.ob[0]);ok('origin set',!!gv('or'),gv('or'));ok('corp authority set',!!gv('ca')||opts('ca').length>1);
 go(3);click('rollct');ok('crew set',!!gv('ct'));click('nocrew');ok('no crew',gv('ct')==='');
+{const o=[...fld('ct').options].slice(1),n=o.map(x=>x.value);ok('crew themes run A to Z',n.length===12&&n.join('|')===[...n].sort((a,b)=>a.localeCompare(b)).join('|'),n);
+ok('every crew theme says what it is',o.every(x=>x.textContent.startsWith(x.value+': ')&&x.textContent.length>x.value.length+10),o.map(x=>x.textContent));
+ok('the D12 table still matches the list',BD.CREW.length===12&&BD.CREW.every(x=>n.includes(x.name)),n);
+Math.random=()=>0.1;click('rollct');ok('D12 roll of 2 is still RPR Unit',gv('ct')==='RPR Unit',gv('ct'));Math.random=()=>0.5;
+chg('ct','Rockstar or Influencer & Entourage');ok('choosing stores the plain name',gv('ct')==='Rockstar or Influencer & Entourage'&&fld('ct').value===gv('ct'),gv('ct'));
+const says=n=>{chg('ct',n);return PL.querySelector('.bb').textContent};
+ok('Bosozoku bonus names DRIVE and the shared vehicle',/Up 1 Step DRIVE, compact vehicle \(or .*heavy-duty/.test(says('Bosozoku or Rover Gang')));
+ok('Hacktivist bonus names DATA',/Up 1 Step DATA, Modulation Mask/.test(says('Hacktivist Enclave')));
+ok('RPR bonus gives both choices',/Up 1 Step MELEE, consumer spec melee weapon \(or upgrade one melee weapon to military spec\)/.test(says('RPR Unit')));
+ok('the sheet gives the same bonus',/Crew: ↑1 MELEE, consumer spec melee weapon \(or upgrade/.test(document.getElementById('bgn').textContent),document.getElementById('bgn').textContent);
+ok('Convert bonus gives its limits',/no biomorphic augments or Neo allowed/.test(says('Convert Cultists')));click('nocrew')}
 go(4);click('rollname');ok('name rolled',!!gv('name'),gv('name'));click('rollage');ok('age rolled',!!gv('ag'),gv('ag'));click('rollapp');ok('appearance',!!gv('hr')&&!!gv('fc')&&!!gv('cl')&&!!gv('af'));
 Math.random=()=>0.99;click('rollapp');ok('roll twice on a 10',gv('hr').includes(' + ')&&gv('cl').includes(' + '),gv('hr'));
 go(5);chg('co','Hacker');chg('pr','Decoder');ok('concept+prof',gv('co')==='Hacker'&&gv('pr')==='Decoder');ok('talents',gv('ta')==='Interface, Code Slinger',gv('ta'));
