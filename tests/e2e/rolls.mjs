@@ -70,7 +70,7 @@ pick('ts-dice-shoot','quick');await roll('shoot');
 pick('ts-dice-melee','none');await roll('melee');
 id('ts-dice-style-up').click();o.style=await roll('fix');o.stylePush=!!document.querySelector('#ts-roll-push-slot button');
 pick('ts-dice-datalink','8');await roll('datamine');await roll('persuade');await roll('heal');
-o.kept=id('ts-dice-set').textContent;
+o.kept=id('ts-dice-set').textContent;o.own=[...id('ts-dice-datalink').options].filter(x=>x.textContent.includes('(yours)')).map(x=>x.value).join();
 `);
   const sent = (await log()).slice(0, 8).reverse().map((r) => r.request);
   check("a fourth helper cannot be added", options.full && JSON.stringify(sent[0].helpers) === "[8,6,6]", options);
@@ -79,7 +79,7 @@ o.kept=id('ts-dice-set').textContent;
   check("a full-auto follow-up rolls the ammo die and offers no push", /ammo D8 = \d/.test(options.follow) && !options.followPush, options);
   check("a quick shot is sent as one, and unarmed Melee sends no weapon", sent[2].attack === "quick" && sent[3].accuracyDie === undefined && sent[3].gear === undefined, sent);
   check("Style adds a success and offers no push", /1 from Style/.test(options.style) && !options.stylePush && sent[4].styleSpent === 1, options);
-  check("hacking adds the datalink die to Datamine and Persuade only, and stays set", sent[5].datalinkDie === 8 && sent[6].datalinkDie === 8 && sent[7].datalinkDie === undefined && options.kept === "Hacking D8", { sent, options });
+  check("hacking adds the datalink die to Datamine and Persuade only, and stays set", sent[5].datalinkDie === 8 && sent[6].datalinkDie === 8 && sent[7].datalinkDie === undefined && options.kept === "Hacking D8" && options.own === "8", { sent, options });
 
   const checks = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
@@ -105,6 +105,25 @@ id('ts-dice-passive').click();o.set=id('ts-dice-set').textContent;await roll('he
   const [passive, high, , low] = (await log()).map((r) => r.request);
   check("a Broken Fabricant still rolls, and a skill below D8 is marked as not pushable", /FIX: /.test(fabricant.fix) && low.fabricantLowSkill === true && high.fabricantLowSkill === undefined, { fabricant, low, high });
   check("a passive roll offers no push", passive.passive === true && fabricant.set === "Passive" && !fabricant.passivePush, { fabricant, passive });
+
+  // Talents, DRIVE, Pride and a second push (core pp.31, 63, 68, 225, 235).
+  const ace = await character(gm, { _v: 1, name: "Ace", ab: "Target Practice", co: "Active", ta: "Bullseye, Calculated Shot, Educated", pd: "Best shot in Harney", body: "D6", flex: "D6", tech: "D10", cool: "D6", shoot: "D6", agility: "D6", fix: "D6", mv: "D8", vMnvr: "D10", mwa: "D8" });
+  const talent = await dump("#edit=" + ace.edit, PRE + `
+await w(1500);
+await roll('shoot');pick('ts-dice-swap','own');await roll('shoot');await roll('mv');pick('ts-dice-thrown','mw');await roll('agility');
+o.twice=null;for(let i=0;i<40&&o.twice===null;i++){await roll('fix');const b=()=>document.querySelector('#ts-roll-push-slot .ts-roll-push');if(!b())continue;b().click();await w(300);await done();if(!b()){o.twice='missing';break}o.again=b().textContent;b().click();await w(300);await done();o.twice=!!b();}
+for(let i=0;i<60&&!id('ts-roll-pride');i++)await roll('agility');
+o.pride=!!id('ts-roll-pride');id('ts-roll-pride').click();await w(300);await done();o.prideText=id('ts-dice-detail').textContent;
+o.used=document.querySelector('[data-k="pdx"]').classList.contains('on');o.pushAfter=!!document.querySelector('#ts-roll-push-slot button');
+document.querySelector('[data-k="vMnvr"]').value='';row('mv').click();await w(200);o.noMnvr=id('ts-dice-detail').textContent;
+`, { budget: 120000 });
+  const made = (await log()).filter((r) => r.roller === "Ace").reverse();
+  check("a talent's better attribute and its Step go into the roll", made[0].request.attribute === "tech" && made[0].request.modifier === 1 && JSON.stringify(made[0].request.dice) === "[10,6]" && made[0].label === "SHOOT (TECH by Calculated Shot, Target Practice +1)", made[0]);
+  check("the skill's own attribute can be chosen", made[1].request.attribute === "flex" && JSON.stringify(made[1].request.dice) === "[6,6]", made[1]);
+  check("DRIVE rolls the vehicle's Mnvr and names no attribute", made[2].label === "DRIVE" && JSON.stringify(made[2].request.dice) === "[10,8]" && made[2].request.attribute === undefined && /Mnvr die/.test(talent.noMnvr), { made: made[2], talent });
+  check("a thrown weapon adds its die to AGILITY", made[3].request.accuracyDie === 8 && made[3].request.gear === true, made[3]);
+  check("Educated pushes a TECH roll twice and no more", talent.again === "Push again" && talent.twice === false, talent);
+  check("Pride re-rolls a failure with a D12, once a session, without a push", talent.pride && /with Pride: .*pride D12 = /.test(talent.prideText) && talent.used && !talent.pushAfter, talent);
 
   const free = await dump("#gm=" + gm, PRE + `
 await w(1500);
@@ -133,7 +152,7 @@ const press=(el,key)=>el.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:
 const SK=['body','flex','tech','cool','endure','force','melee','agility','shoot','stealth','datamine','fix','heal','observe','persuade','street'];
 o.count=document.querySelectorAll('[data-ts-roll]').length;
 o.all=SK.concat('armor','firewall','ammo','credit').every(k=>row(k));
-o.drive=!document.querySelector('[data-k="mv"]').closest('[data-ts-roll]');
+o.drive=!!document.querySelector('[data-k="mv"]').closest('[data-ts-roll="mv"]');
 const r=row('melee');
 o.a11y=r.getAttribute('role')==='button'&&r.tabIndex===0&&getComputedStyle(r).cursor==='pointer'&&r.getAttribute('aria-label')==='Roll MELEE';
 r.focus();o.focusStyle=getComputedStyle(r).outlineStyle;
@@ -154,14 +173,14 @@ document.querySelector('[data-k="melee"]').closest('.sk').click();await w(300);o
 id('ts-mode-play').click();await w(200);
 o.backCount=document.querySelectorAll('[data-ts-roll]').length;o.backPanel=!id('ts-dice').hidden&&id('ts-dice-tray').hidden;
 `, { budget: 120000 });
-  check("Play mode makes the attributes, skills and four checks targets, not Drive", targets.count === 20 && targets.all && targets.drive, targets);
+  check("Play mode makes the attributes, skills and four checks and Drive targets", targets.count === 21 && targets.all && targets.drive, targets);
   check("targets look clickable and are focusable buttons with a focus outline", targets.a11y && targets.focusStyle !== "none" && targets.dieThrough && targets.tabs, targets);
   check("every attribute and skill rolls by click", JSON.stringify(targets.clicks) === JSON.stringify(targets.want), targets);
   check("every attribute and skill rolls by Enter or Space", JSON.stringify(targets.keys) === JSON.stringify(targets.want), targets);
   check("clicking or pressing Enter inside a skill row rolls it", targets.inside && targets.inside.every((x) => x === "MELEE"), targets);
   check("the Condition toggle works in Play without rolling, and saves", targets.toggled && !targets.rolledByToggle && targets.badge === "Saved", targets);
   check("Edit mode has no targets and no panel", targets.editMarks === 0 && !targets.editPanel && !targets.editRolled, targets);
-  check("switching back to Play restores the targets and an empty panel", targets.backCount === 20 && targets.backPanel, targets);
+  check("switching back to Play restores the targets and an empty panel", targets.backCount === 21 && targets.backPanel, targets);
 
   // The 3D dice, with software WebGL: every face of every die lands on the value it is given.
   const three = await dump("#edit=" + vex.edit, PRE + `

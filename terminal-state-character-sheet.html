@@ -110,7 +110,7 @@ body:not(.brief) #p0,body.brief #p1,body.brief #p2{display:none}
 @media print{body{background:#fff}.bar,.rb,.wn,#bld{display:none!important}body.bo{padding:0}.page{margin:0;padding:0;width:1000px;max-width:none;zoom:.73;break-after:page}@page{size:A4;margin:8mm}
 .sk .ln{overflow:visible}.ln{position:relative}.ln::before,.ln::after{content:"";position:absolute;bottom:-5px;width:6px;height:6px;background:linear-gradient(to top right,transparent 44%,var(--ink) 44% 56%,transparent 56%)}.ln::before{left:0}.ln::after{right:0}.sk .ar{display:block}}
 </style></head><body>
-<div class="bar"><span class="vw" role="group" aria-label="Sheet view"><button data-view="full" aria-pressed="true">Full sheet</button><button data-view="condensed" aria-pressed="false">Condensed</button></span><button id="exp">Save to file</button><button id="imp">Load from file</button><button id="bb">Build character</button><button id="ns">New session</button><button id="ra">Recalculate sheet</button><button onclick="print()">Print / PDF</button><button id="clr">Clear sheet</button><input type="file" id="fi" accept=".json" hidden><input type="file" id="si" accept="image/*" hidden></div>
+<div class="bar"><span class="vw" role="group" aria-label="Sheet view"><button data-view="full" aria-pressed="true">Full sheet</button><button data-view="condensed" aria-pressed="false">Condensed</button></span><button id="exp">Save to file</button><button id="imp">Load from file</button><button id="bb">Build character</button><button id="ns" title="Style back to its start, credit checks and Pride cleared">New session</button><button id="nc" title="Rolls the Cost of Living. If your Rep rose last scenario and your lifestyle did not, you may skip it.">New scenario</button><button id="ra">Recalculate sheet</button><button onclick="print()">Print / PDF</button><button id="clr">Clear sheet</button><input type="file" id="fi" accept=".json" hidden><input type="file" id="si" accept="image/*" hidden></div>
 <div class="page" id="p0"></div><div class="page" id="p1"></div><div class="page" id="p2"></div>
 <script>
 const hx=(k,c='')=>`<span class="hx ${c}"><input data-k="${k}"></span>`;
@@ -221,20 +221,83 @@ Smugglers|street|Satcomm Device|deliver anything for the right price`);
 const crewFx=(c,up)=>(c[1]?up+(c[1]==='mv'?'DRIVE':c[1].replace('datamine','DATA').toUpperCase())+', ':'')+c[2];
 const HREP={Fabricant:-1,Human:0,Neo:1,Ringer:0},SREP={Exile:3,Cop:4,Punk:4,Citizen:5,Corp:6,Elite:7};
 const DMZ={Exile:3,Cop:-1,Punk:1,Citizen:0,Corp:-3,Elite:-5},RC={Security:['BODY','Empathy Switch (Off)'],Labor:['TECH','Backup Organs'],Command:['COOL','Beautification'],Operations:['FLEX','Quickened Reflexes']};
-const RATE=n=>n<=0?'0':n<=4?'D6':n<=9?'D8':n<=14?'D10':'D12',CPB=n=>n===0?-1:n<=4?0:n<=9?1:n<=14?2:3;
+const CREDS=['0','D6','D8','D10','D12'],RATE=n=>n<=0?'0':n<=4?'D6':n<=9?'D8':n<=14?'D10':'D12',CPB=n=>n===0?-1:n<=4?0:n<=9?1:n<=14?2:3;
 const HN={Fabricant:'+1 Cybernetic, attribute ↑1 Step, one skill ↓1 Step, Rep -1',Human:'no adjustments',Neo:'Level 3 Debt, +1 General Talent, Rep +1',Ringer:'attribute ↓1 Step, skill step by caste'};
 const SN={Exile:'free Homestead accommodation',Cop:'owed a Level 3 Favor',Punk:'+1 Style per session',Citizen:'↑1 TECH skill step (your choice)',Corp:'+2 Contact Pool',Elite:'↑1 Step to Lifestyle'};
-const AE={'Target Practice':['shoot'],'Tough as Nails':['endure','force'],'Make ’em Talk':['persuade','street'],'Silent as the Grave':['stealth','mv'],'A Life in the Shadows':['street'],'Command Performance':['persuade','street'],'Measure Twice':['fix','heal'],'Plan of Attack':['melee','force'],'Chain of Command':['persuade','street'],'Like a Book':['observe']};
+const pkey=s=>String(s||'').replace(/\(.*?\)/g,'').toLowerCase().replace(/[^a-z]/g,'');
+// What a talent, ability or augment does to a roll (core p.62, p.66 to 73, p.77 to 81): name | always, in Steps | Steps when it
+// applies | attribute it can use instead, skill>attribute | what it lets you push twice. A skill key covers that skill, an attribute key every roll on it.
+const PERKS=Object.fromEntries(lines(`Target Practice|shoot+1|agility+1
+Tough as Nails|endure+1 force+1
+Make ’em Talk|persuade+1 street+1
+Silent as the Grave|stealth+1 mv+1
+A Life in the Shadows|street+1
+Measure Twice|fix+1 heal+1
+Plan of Attack|melee+1|force+1
+Command Performance||persuade+1 street+1
+Chain of Command||persuade+1 street+1
+Like a Book||observe+1
+Sharpshooter|shoot+1
+Combat Senses||observe+1 stealth+1
+Performance||persuade+1
+Pharmatoxicology||heal+1
+Melee Expert||melee+1
+Signature Weapon||shoot+1 melee+1 force+1
+Hard Hitter||melee+1 force+1
+Wrestler||melee+1 force+1
+Incorruptible||observe+1
+Seductive||persuade+1
+Sneaky||stealth+1
+Agile Fighter|||melee>flex
+Applied Force|||force>tech
+Calculated Shot|||shoot>tech
+Cunning|||stealth>cool
+Deductive Reasoning|||observe>tech
+Eagle Eyed|||observe>body
+Pattern Recognition|||persuade>tech
+Manual Control|||mv>flex
+Technical Driver|||mv>tech
+Intimidation|||persuade>body
+Swagger|||persuade>flex
+Machine Language|||datamine>cool
+Mechanist|||fix>body
+Stubborn|||endure>cool
+Educated||||tech
+True Grit||||body
+Nimble||||flex
+Factory Reset||||fix
+Artificial Muscles|agility+1
+Ambidexterity|agility+1
+Targeting Eye|shoot+1
+Life Support|endure+1
+Intelligence Boost|datamine+1 fix+1 heal+1 persuade-1
+Subdermal Armor|flex-1
+Auto-fire Stabilizer||shoot+1
+Exoskeleton||force+1
+Joint Locks||force+1
+Extra Appendage||force+1
+GPS Navigation||street+1
+Polygraph Unit||observe+1
+Multi-Translator||persuade+1
+Vocal Amplifier||persuade+1
+Beautification||persuade+1
+Pheromones||persuade+1
+Empathy Switch||persuade+1
+Extra Digits||datamine+1 fix+1 heal+1
+Gravitic Balance||agility+1
+Quickened Reflexes||agility+1
+Tox-Screener||endure+1
+Muscle Memory Suite||||force agility`).map(x=>[pkey(x[0]),x]));
 const AN={'Mandatory Upgrade':'+1 Style at the start of each session','Thick Skinned':'natural armor rating D6','Cult of Personality':'+2 Rep applied','Denial of Service':'+2 Firewall applied','Legitimate Business':'+3 Contact Pool applied'};
-const LIFE=['Scavenger (0)','Subsistence D6 (1)','Moderate D8 (2)','Wealthy D10 (4)','Luxe D12 (6)'],DRESS=['Secondhand/Refurb (0)','Off-the-rack/OEM (1)','Designer (2)','Tailor-made/Custom (3)'],ACC=['Homestead (2)','Squat (0)','Capsule dwell (1)','Sector dwell (2)','Corporate dwell (4)','Luxury dwell (6)'];
+const LIFE=['Scavenger (0)','Subsistence D6 (1)','Moderate D8 (2)','Wealthy D10 (4)','Luxe D12 (6)'],DRESS=['Secondhand/Refurb (0)','Off-the-rack/OEM (1)','Designer (2)','Tailor-made/Custom (3)'],GEAR=['Consumer (1)','Milspec (3)','Rare (5)'],ACC=['Homestead (2)','Squat (0)','Capsule dwell (1)','Sector dwell (2)','Corporate dwell (4)','Luxury dwell (6)'];
 const SKL=['endure','force','melee','agility','shoot','stealth','datamine','fix','heal','observe','persuade','street','mv'];
 const ATT={body:['endure','force','melee'],flex:['agility','shoot','stealth'],tech:['datamine','fix','heal'],cool:['observe','persuade','street']};
 const sl=(l,k)=>`<label class="ln"><b>${l} //</b><select data-k="${k}"></select></label>`;
 const bg=sl('Humanity type','ht')+sl('Ringer caste','rc')+sl('Social status','ss').replace('</select>','</select><button type="button" id="roll" class="rb">Roll</button>')+sl('Origin','or')+sl('Corp authority','ca')+sl('Crew theme','ct');
 document.getElementById('p1').innerHTML=
 g('1.3fr 1.3fr 80px',`<div class="logo">TERMINAL STATE</div><div>${ln('Name/Handle','name')}${ln('Pronouns','pron')}</div>${lh('Advancement points',hx('ap','md'))}`,'align-items:end')+
-g('1fr 1fr 1fr',`<div>${h2('Background')}${bg}</div><div>${h2('Concept &amp; Profession')}${sl('Concept','co')+sl('Abilities','ab')+sl('Profession','pr')+ln('Talents','ta')}</div><div class="more">${h2('&nbsp;')}${ln('Pride','pd')+ln('Problem','pb')+ln('Purpose','pu')}<div class="tl">Stat talents, times taken</div><div class="row">${lh('Tough',hx('tgh','sm'))}${lh('Desensitized',hx('tgr','sm'))}${lh('Pack Mule',hx('tgc','sm'))}</div></div>`)+
-`<div class="row life" style="gap:18px;align-items:flex-end">${sl('Lifestyle','ls')}${sl('Dress code','ld')}${sl('Accommodation','la')}${lh('On the NOR (+5)',tg('nor','sm'))}</div><div class="note" id="lsc"></div><div id="bgn"></div><div id="warn" class="wn"></div>`+
+g('1fr 1fr 1fr',`<div>${h2('Background')}${bg}</div><div>${h2('Concept &amp; Profession')}${sl('Concept','co')+sl('Abilities','ab')+sl('Profession','pr')+ln('Talents','ta')}</div><div class="more">${h2('&nbsp;')}${ln('Pride','pd')+`<div class="row">${lh('Pride used this session',tg('pdx','sm'))}</div>`+ln('Problem','pb')+ln('Purpose','pu')}<div class="tl">Stat talents, times taken</div><div class="row">${lh('Tough',hx('tgh','sm'))}${lh('Desensitized',hx('tgr','sm'))}${lh('Pack Mule',hx('tgc','sm'))}</div></div>`)+
+`<div class="row life" style="gap:18px;align-items:flex-end">${sl('Lifestyle','ls')}${sl('Dress code','ld')}${sl('Accommodation','la')}${lh('On the NOR (+5)',tg('nor','sm'))}${sl('New gear','sub')}${lh('Cred Steps lost',hx('cdn','sm'))}</div><div class="note" id="lsc"></div><div class="note" id="colr" role="status"></div><div id="bgn"></div><div id="warn" class="wn"></div>`+
 h2('Attributes, Stats &amp; Skills')+
 `<div class="row mv" style="justify-content:flex-end;margin-top:-24px;position:relative;background:#fff;float:right;padding-left:10px"><b style="font:800 13px Orbitron">MANEUVERABILITY</b>${lh('Drive',dd('mv','md','D6')+'<small class="tag" id="tg_mv"></small>')}</div><div style="clear:both"></div><div id="brk" style="display:none;font:800 10px Orbitron,sans-serif;border:2px solid #111;padding:3px 10px;width:max-content;margin:4px 0">ALL FOUR CONDITIONS: BROKEN</div>`+
 g('repeat(4,1fr)',attr('Body','Wounded',['endure','force','melee'])+attr('Flex','Fatigued',['agility','shoot','stealth'])+attr('Tech','Confused',['datamine','fix','heal'])+attr('Cool','Unnerved',['observe','persuade','street']),'gap:6px 16px;margin-top:6px')+
@@ -268,12 +331,32 @@ const A=['body','flex','tech','cool'];
 const stepDown=d=>{const i=DICE.indexOf(d);return i>0?DICE[i-1]:'below D6'};
 const v=k=>$k(k).value;
 function autoDerived(){const m=k=>num(v(k+'m')),b=m('body'),f=m('flex'),t=m('tech'),c=m('cool');
-setA('hp',Math.floor((b+f)/4)+num(v('tgh')));setA('rs',Math.floor((t+c)/4)+num(v('tgr')));setA('fw',Math.floor((f+t)/4)+(v('ab')==='Denial of Service'?2:0));setA('al',Math.floor((b+c)/2));setA('gcc',Math.floor((b+t)/2)+2*num(v('tgc')))}
+const x=augStats();setA('hp',Math.floor((b+f)/4)+num(v('tgh'))+x.hp);setA('rs',Math.floor((t+c)/4)+num(v('tgr'))+x.rs);setA('fw',Math.floor((f+t)/4)+(v('ab')==='Denial of Service'?2:0)+x.fw);setA('al',Math.floor((b+c)/2));setA('gcc',Math.floor((b+t)/2)+2*num(v('tgc'))+x.gcc)}
+const upTo=n=>Array.from({length:n},(_,i)=>i),augKeys=()=>upTo(10).map(i=>pkey(v('au'+i))).filter(Boolean);
+// A datalink's spec, from an augment row or from starting gear: Firewall, and Style at the start of a session (T.6.2.2, p.78).
+function datalink(){const t=upTo(10).flatMap(i=>[v('au'+i)+' '+v('ae'+i),v('gi'+i)]).filter(x=>/data\s*link/i.test(x)).join(' ');
+return /\brare\b/i.test(t)?{fw:1,st:1,die:12}:/milit|milspec/i.test(t)?{fw:1,st:0,die:10}:/\bstreet\b/i.test(t)?{fw:-1,st:0,die:6}:{fw:0,st:0,die:8}}
+// What augments add to the derived stats (p.77 to 81). Hidden Compartments can be bought more than once.
+function augStats(){const a=augKeys(),has=x=>a.includes(x)?1:0;return{hp:2*has('backuporgans'),rs:2*has('mindbodybridge'),gcc:2*has('exoskeleton')+2*a.filter(x=>x==='hiddencompartments').length,fw:datalink().fw}}
+// A sheet saved before augments counted: numbers the app filled in itself get the missing part, and no others.
+function freshStats(){const x=augStats();if(!Object.values(x).some(Boolean))return;const was={};Object.keys(x).forEach(k=>was[k]=v(k));autoDerived();Object.keys(x).forEach(k=>{if(was[k]===''||String(num(v(k))-x[k])!==was[k])$k(k).value=was[k]})}
+const perkHas=k=>v('ta').split(',').some(x=>pkey(x)===k);
+function perks(){const o={up:{},may:{},swaps:{},twice:[]},put=(t,k,x)=>(t[k]=t[k]||[]).push(x);
+new Set([v('ab'),...v('ta').split(','),...upTo(10).map(i=>v('au'+i))].map(x=>x.trim()).filter(Boolean)).forEach(n=>{const p=PERKS[pkey(n)];if(!p)return;const name=n.replace(/\s*\(.*\)$/,'');
+[[1,o.up],[2,o.may]].forEach(([i,t])=>(p[i]||'').split(' ').filter(Boolean).forEach(x=>{const m=/^([a-z]+)([+-]\d)$/.exec(x);put(t,m[1],{name,n:+m[2]})}));
+(p[3]||'').split(' ').filter(Boolean).forEach(x=>{const m=x.split('>');put(o.swaps,m[0],{name,att:m[1]})});
+const tw=(p[4]||'').split(' ').filter(Boolean),one=tw.length>1&&tw.filter(x=>n.toLowerCase().includes(x));o.twice.push(...(one&&one.length===1?one:tw))});return o}
 function limit(id,n,on){[...document.getElementById(id).children].forEach((h,i)=>h.classList.toggle('off',on&&i>=n))}
 function fill(k,opts,cur,group={}){const e=$k(k);let box=e;e.replaceChildren(new Option('',''));opts.forEach(o=>{const g=group[o];if(g&&box.label!==g){box=document.createElement('optgroup');box.label=g;e.append(box)}box.append(new Option(o,o))});e.value=opts.includes(cur)?cur:''}
 function fillDeps(g){const get=g||(k=>v(k)),pick=(k,T)=>Object.hasOwn(T,get(k))?get(k):'',co=pick('co',CONC),or=pick('or',OR); // an unknown concept or origin counts as blank
 fill('ab',co?CONC[co].ab:[],get('ab'));fill('pr',co?CONC[co].pr:Object.keys(PR),get('pr'));fill('ca',or?OR[or]:[],get('ca'))}
-function repSync(){recalc();if(v('rep')!==''&&!ov.has('cred'))$k('cred').value=RATE(num(v('rep'))-tl())}
+const price=k=>+((v(k).match(/\((\d+)\)$/)||[])[1]||0);
+// Elite and Wealth & Privilege each raise the lifestyle 1 Step, so the level picked costs what the one below it does (p.19, p.70). An Elite Neo spends theirs on the conversion debt (p.16).
+function lifeCost(gear){const up=(v('ss')==='Elite'&&v('ht')!=='Neo')+pkey(v('ta')).includes('wealthprivilege'),i=LIFE.indexOf(v('ls'));
+return (i<0?0:+LIFE[Math.max(0,i-up)].match(/\((\d+)\)/)[1])+price('ld')+price('la')+(gear?price('sub'):0)-(v('ss')==='Exile'&&/^Homestead/.test(v('la'))?2:0)+($k('nor').classList.contains('on')?5:0)}
+const overRep=gear=>Math.max(0,lifeCost(gear)-num(v('rep'))),credDown=(d,n)=>CREDS[Math.max(0,CREDS.indexOf(d)-n)];
+// Cred follows Rep, less 1 Step for each point of lifestyle above Rep, and for each 1 on the Cost of Living (p.55).
+function repSync(){recalc();if(v('rep')!==''&&!ov.has('cred'))$k('cred').value=credDown(RATE(num(v('rep'))-tl()),overRep()+num(v('cdn')))}
 function baseIx(){const C=CONC[v('co')],P=PR[v('pr')],cs=(CRW.find(c=>c[0]===v('ct'))||[])[1],ix={};SKL.forEach(x=>ix[x]=0);
 if(C)ATT[C.key].forEach(x=>ix[x]=1);if(P)ix[P.s[0]]=2;if(cs)ix[cs]=Math.min(2,ix[cs]+1); // fixed steps only, the player's free choices are left to the player
 return ix}
@@ -294,9 +377,11 @@ document.getElementById('brk').style.display=all?'block':'none';
 const r=v('rep');limit('cctr',Math.min(6,Math.floor(num(r)/2)),r!=='');
 $k('rat').value=r===''?'':RATE(num(r));
 if(r!==''&&v('ss'))setA('cp',(v('ss')==='Corp'?4:2)+CPB(num(r))+(v('ab')==='Legitimate Business'?3:0));
-const ab=v('ab'),fx=AE[ab]||[];SKL.forEach(x=>{const t=document.getElementById('tg_'+x);t.textContent=fx.includes(x)?'↑1':'';t.title=fx.includes(x)?ab:''});
-const c=k=>+((v(k).match(/\((\d+)\)$/)||[])[1]||0);let t=c('ls')+c('ld')+c('la');if(v('ss')==='Exile'&&/^Homestead/.test(v('la')))t-=2;const nor=$k('nor').classList.contains('on');if(nor)t+=5;
-document.getElementById('lsc').textContent=(v('ls')||v('ld')||v('la')||nor)?'Lifestyle cost '+t+(r!==''?' / Rep '+num(r):'')+(r!==''&&t>num(r)?' (over by '+(t-num(r))+': Cred ↓'+(t-num(r))+' Step)':''):'';
+const ab=v('ab'),pk=perks();SKL.forEach(x=>{const t=document.getElementById('tg_'+x),at=A.find(a=>ATT[a].includes(x)),up=(pk.up[x]||[]).concat(pk.up[at]||[]),may=pk.may[x]||[],n=up.reduce((a,b)=>a+b.n,0),w=l=>l.map(y=>y.name+' '+(y.n>0?'↑':'↓')+Math.abs(y.n)).join(', ');
+t.textContent=n?(n>0?'↑':'↓')+Math.abs(n):may.length?'(↑1)':'';t.title=[up.length?'Always: '+w(up):'',may.length?'When it applies, set the Steps yourself: '+w(may):''].filter(Boolean).join('. ')});
+const t=lifeCost(),nor=$k('nor').classList.contains('on');
+
+document.getElementById('lsc').textContent=(v('ls')||v('ld')||v('la')||nor)?'Lifestyle cost '+t+(r!==''?' / Rep '+num(r):'')+(r!==''&&t>num(r)?' (over by '+(t-num(r))+': Cred ↓'+(t-num(r))+(t-num(r)>1?' Steps)':' Step)'):'')+(price('sub')?'. New gear adds '+price('sub')+' at the next Cost of Living':''):'';
 const C=CONC[v('co')],ct=CRW.find(x=>x[0]===v('ct')),n=[];
 if(v('ht'))n.push('Humanity: '+HN[v('ht')]);if(v('ss'))n.push('Status: '+SN[v('ss')]);
 if(ct)n.push('Crew: '+crewFx(ct,'↑1 '));
@@ -315,24 +400,24 @@ document.getElementById('warn').textContent=w.length?'Check: '+w.join('; ')+'. I
 document.getElementById('bgn').textContent=n.join('   //   ');
 [['alu','as','al','extra augments cost permanent stress or damage'],['gcu','gs','gcc','FORCE check to move far']].forEach(([id,p,lim,msg])=>{const u=Array.from({length:10},(_,i)=>fr(v(p+i))).reduce((a,b)=>a+b,0),l=num(v(lim));document.getElementById(id).textContent=u||v(lim)?'Used '+u+' / '+l+(u>l?' OVER: '+msg:''):''});brief()}
 function apply(o,keep){o=o&&typeof o=='object'?o:{};const T=x=>typeof x=='string'||typeof x=='number'?String(x):'',plain=x=>x&&typeof x=='object'&&!Array.isArray(x); // loading never throws on odd values: anything unknown is blank
-Object.keys(B).forEach(k=>delete B[k]);Object.assign(B,B0(),plain(o._b)?o._b:{});ov.clear();(Array.isArray(o._ov)?o._ov:[]).forEach(k=>ov.add(k));fillDeps(k=>T(o[k]));els().forEach(e=>{const v=o[e.dataset.k];if(e.classList.contains('tg'))e.classList.toggle('on',v===true);else if(e.tagName=='SELECT'){e.value=[...e.options].some(x=>x.value===T(v))?T(v):(e.dataset.d||'')}else e.value=T(v)});setSketch(typeof o._sketch=='string'?o._sketch:'');recalc();if(!keep)onLoaded()}
+Object.keys(B).forEach(k=>delete B[k]);Object.assign(B,B0(),plain(o._b)?o._b:{});ov.clear();(Array.isArray(o._ov)?o._ov:[]).forEach(k=>ov.add(k));fillDeps(k=>T(o[k]));els().forEach(e=>{const v=o[e.dataset.k];if(e.classList.contains('tg'))e.classList.toggle('on',v===true);else if(e.tagName=='SELECT'){e.value=[...e.options].some(x=>x.value===T(v))?T(v):(e.dataset.d||'')}else e.value=T(v)});freshStats();setSketch(typeof o._sketch=='string'?o._sketch:'');recalc();if(!keep)onLoaded()}
 function setSketch(s){sketch=s;const b=document.getElementById('sk');b.querySelector('img')?.remove();if(s){const i=new Image();i.src=s;b.append(i)}brief()}
 let local=true; // host switch (TSSheet.localSave): false stops save() writing to this browser
 function save(){if(local)try{localStorage.setItem(KEY,JSON.stringify(collect()))}catch(e){}subs.forEach(f=>{try{f()}catch(e){}})}
 // Host hooks (see docs/adr/0001): copies in and out, onChange returns an unsubscribe. apply() stays silent so a host load does not echo back as a save.
 const copy=o=>JSON.parse(JSON.stringify(o));
-window.TSSheet={collect:()=>copy(collect()),apply:o=>apply(copy(o===undefined?null:o)),onChange:f=>{subs.add(f);return()=>subs.delete(f)},get localSave(){return local},set localSave(x){local=!!x},get view(){return document.body.classList.contains('brief')?'condensed':'full'},set view(x){showView(x)},get chosenView(){return chosenView}}; // setting view does not change chosenView, the player's own choice
+window.TSSheet={collect:()=>copy(collect()),apply:o=>apply(copy(o===undefined?null:o)),onChange:f=>{subs.add(f);return()=>subs.delete(f)},get localSave(){return local},set localSave(x){local=!!x},get perks(){return perks()},get datalinkDie(){return datalink().die},get view(){return document.body.classList.contains('brief')?'condensed':'full'},set view(x){showView(x)},get chosenView(){return chosenView}}; // setting view does not change chosenView, the player's own choice
 function onEdit(k){const mx=A.includes(k.slice(0,-1))&&k.endsWith('m');
 if(A.includes(k)||mx){const a=mx?k.slice(0,-1):k;if(DICE.indexOf(v(a))>DICE.indexOf(v(a+'m'))){if(mx)$k(a).value=v(k);else $k(a+'m').value=v(a)}autoDerived()}
 if(k==='or'){fillDeps();const c=OR[v('or')];if(c&&c.length===1)$k('ca').value=c[0]}
 if(k==='pr'){const p=v('pr');if(p&&!(CONC[v('co')]||{pr:[]}).pr.includes(p))$k('co').value=Object.keys(CONC).find(c=>CONC[c].pr.includes(p));fillDeps()}
 if(k==='co')fillDeps();
-if(['tgh','tgr','tgc'].includes(k))autoDerived();
+if(['tgh','tgr','tgc'].includes(k)||/^(au|ae|gi)\d$/.test(k))autoDerived();
 if(['co','pr','ct','ht','ss','ab','ld'].includes(k))bgAuto(['co','pr','ct'].includes(k));
-if(k==='rep')repSync();recalc()}
+if(['rep','ls','ld','la','cdn','ta'].includes(k))repSync();recalc()}
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k){if(AUTO.has(k)){if(e.target.value===''){ov.delete(k);bgAuto(true)}else ov.add(k)}onEdit(k);save()}});
-document.addEventListener('click',e=>{const t=e.target.closest('.tg');if(t){t.classList.toggle('on');recalc();save()}});
-fill('ht',Object.keys(HREP));fill('rc',Object.keys(RC));fill('ss',Object.keys(SREP));fill('or',Object.keys(OR),'',ORR);fill('co',Object.keys(CONC));fill('ct',CRW.map(c=>c[0]));fill('ls',LIFE);fill('ld',DRESS);fill('la',ACC);fillDeps();
+document.addEventListener('click',e=>{const t=e.target.closest('.tg');if(t){t.classList.toggle('on');if(t.dataset.k==='nor')repSync();recalc();save()}});
+fill('ht',Object.keys(HREP));fill('rc',Object.keys(RC));fill('ss',Object.keys(SREP));fill('or',Object.keys(OR),'',ORR);fill('co',Object.keys(CONC));fill('ct',CRW.map(c=>c[0]));fill('ls',LIFE);fill('ld',DRESS);fill('la',ACC);fill('sub',GEAR);fillDeps();
 let had=false;try{const s=localStorage.getItem(KEY);if(s){apply(JSON.parse(s));had=true}}catch(e){}
 if(!had)autoDerived();recalc();
 document.getElementById('exp').onclick=()=>{const n=(document.querySelector('[data-k=name]').value||'character').replace(/[^\w-]+/g,'_');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(collect())],{type:'application/json'}));a.download=n+'.terminal-state.json';a.click()};
@@ -342,7 +427,14 @@ document.getElementById('clr').onclick=()=>{if(confirm('Clear every field on thi
 document.getElementById('sk').onclick=()=>si.click();
 function rollStatus(){const d=rd(10),m={Fabricant:0,Human:1,Neo:2,Ringer:-1}[v('ht')]||0,t=d+m;$k('ss').value=t<=2?'Exile':t==3?'Cop':t<=7?'Punk':t<=9?'Citizen':t==10?'Corp':'Elite';onEdit('ss');save();return d+(m?(m>0?'+':'')+m:'')+'='+t}
 document.getElementById('roll').onclick=e=>{e.target.textContent='Roll ('+rollStatus()+')'}; // D10 as 1 to 10, status stays editable for the one-level downgrade
-document.getElementById('ns').onclick=()=>{for(let i=0;i<6;i++)$k('cc'+i).classList.remove('on');let n=Math.min(10,Array.from({length:10},(_,i)=>$k('st'+i).classList.contains('on')).filter(Boolean).length+(v('ss')==='Punk')+(v('ab')==='Mandatory Upgrade'));for(let i=0;i<10;i++)$k('st'+i).classList.toggle('on',i<n);recalc();save()};
+// Style goes back to its start each session: Punk, Mandatory Upgrade and a rare datalink add 1, and dress code adjusts it (p.54, p.55, p.78).
+const startStyle=()=>Math.max(0,(v('ss')==='Punk')+(v('ab')==='Mandatory Upgrade')+datalink().st+v('ld').startsWith('Designer')-v('ld').startsWith('Secondhand'));
+document.getElementById('ns').onclick=()=>{for(let i=0;i<6;i++)$k('cc'+i).classList.remove('on');$k('pdx').classList.remove('on');const n=startStyle();for(let i=0;i<10;i++)$k('st'+i).classList.toggle('on',i<n);recalc();save()};
+// Cost of Living (p.55): a credit check on the lifestyle, with the dearest new gear in it. The Steps it costs last for the scenario.
+document.getElementById('nc').onclick=()=>{const say=t=>{document.getElementById('colr').textContent=t};if(v('rep')===''){say('Fill in Rep first.');return}
+const gear=price('sub'),extra=overRep(true)-overRep();$k('cdn').value='';$k('sub').value='';repSync();
+const d=credDown(v('cred'),extra),n=num(d),roll=n>0?[rd(n),rd(n)]:[],ones=roll.filter(x=>x===1).length;$k('cdn').value=extra+ones?String(extra+ones):'';repSync();recalc();
+say('Cost of Living: '+(roll.length?d+' rolled '+roll.join(' and ')+'. ':'no Cred to roll. ')+(gear?'New gear added '+gear+' to the lifestyle. ':'')+(extra+ones?'Cred is '+(ov.has('cred')?'yours to lower by ':'down ')+(extra+ones)+(extra+ones>1?' Steps':' Step')+' for this scenario.':'Cred holds.')+(ones&&perkHas('haggle')?' Haggle can ignore one of the 1s: take 1 off Cred Steps lost.':''));save()};
 document.getElementById('ra').onclick=()=>{if(!confirm('Recalculate from your builder choices? This can replace skill steps and numbers you changed yourself.'))return;ov.clear();bgAuto(true);recalc();save()};
 si.onchange=()=>{const f=si.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const m=480,k=Math.min(1,m/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);setSketch(c.toDataURL('image/jpeg',.8));save()};i.src=r.result};r.readAsDataURL(f);si.value=''};
 
@@ -635,6 +727,7 @@ Blindside|Use STEALTH for a sneak attack
 Brawler|+1 unarmed attack per round, +1 unarmed damage
 Desensitized|+1 maximum Resolve
 Flyweight|Use FLEX instead of BODY to block in close combat
+Haggle|Once per session, ignore the first 1 on a credit check
 Hard Hitter|Give up your fast action: ↑1 Step to a close combat attack
 Improvised Weapon|+1 damage with objects not on the weapons list
 Incorruptible|↑1 Step to OBSERVE against PERSUADE and being puppeted
@@ -650,7 +743,7 @@ Reputable|Ignore the first loss of Rep each session
 Researcher|Taking Your Time on a TECH roll is halved
 Resilient|Roll BODY as armor against hazard damage
 Seductive|↑1 Step to PERSUADE when it applies
-Self-Sacrifice|Lose 1 Health for 1 extra success on a skill roll
+Self-Sacrifice|Once per session, lose 1 Health for 1 extra success on a skill roll
 Signature Weapon|↑1 Step to attacks with one type of weapon
 Silver-Tongued|Use STEALTH instead of PERSUADE to lie
 Sneaky|↑1 Step to STEALTH to move undetected
@@ -683,7 +776,7 @@ const list=(l,x)=>x.length?`<div class="e0"><b>${l}</b>${x.join('<br>')}</div>`:
 P0.innerHTML=`<div class="bh0"><div><h1>${esc(v('name')||'Unnamed')}</h1>${line('Pronouns',v('pron'))}${line('Humanity type',v('ht')+(v('ht')==='Ringer'&&v('rc')?' ('+v('rc')+')':''))}${line('Social status',v('ss'))}${line('Concept',v('co'))}${line('Profession',v('pr'))}</div>${sketch?`<img src="${esc(sketch)}" alt="Character sketch">`:''}</div>${now.length?`<p class="now">${now.map(esc).join(' / ')}</p>`:''}
 <div class="at0">${A.map(a=>{const c=isOn(a+'c'),d=c?stepDown(v(a)):v(a);return `<div><div class="big" data-r="${a}">${a.toUpperCase()}${die(DICE.includes(d)?d:'-')}</div>${ATT[a].map(x=>{const t=document.getElementById('tg_'+x).textContent;return `<div class="s0" data-r="${x}">${skn(x)}${t?' '+t:''}<u></u>${die(v(x)||'-')}</div>`}).join('')}<button class="cond" data-b="${a}c" aria-pressed="${c}">${CN[a]}</button></div>`}).join('')}</div>
 <div class="mid"><div class="vt">${Object.keys(DOWN).map(k=>{const n=DOWN[k][1];return v(k)===''?vital(n,'-'):vital(n,left(k),v(k),'Lose 1 '+n,'Regain 1 '+n,k,k==='fw'?'firewall':'')}).join('')}${vital('Armor',v('arr')||'-','','','','','armor')}${vital('Style',styleN(),'','Spend 1 Style','Gain 1 Style','st')}</div>
-<div class="tx"><div class="s0">MANEUVERABILITY / DRIVE<u></u>${die(v('mv'))}</div>${h0('Talents')}${talents.join('')||'None yet'}${h0('Augments')}${aug.join('')||'None yet'}
+<div class="tx"><div class="s0" data-r="mv">MANEUVERABILITY / DRIVE${document.getElementById('tg_mv').textContent?' '+document.getElementById('tg_mv').textContent:''}<u></u>${die(v('mv'))}</div>${h0('Talents')}${talents.join('')||'None yet'}${h0('Augments')}${aug.join('')||'None yet'}
 <div class="eq">${h0('Equipment')}<div>${bits([['Rep',v('rep')],['Lifestyle',v('ls')]])} <span class="rl" data-r="credit">Cred <b>${esc(v('cred'))}</b></span></div>${wpn('rw','Ranged')}${wpn('mw','Melee')}${armor}${list('Gear',gear)}${list('Apps',apps.length?[apps.join(', ')]:[])}${ride('d','Drone')}${ride('v','Vehicle')}</div></div></div>`;
 if(f){const b=P0.querySelector('[data-b="'+f+'"]'),n=b&&b.disabled?b.parentNode.querySelector('button:not(:disabled)'):b;if(n)n.focus()}} // redrawn under the keyboard: stay on the same button
 P0.onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;const k=b.dataset.b,up=k.endsWith('+');if(!up&&!k.endsWith('-')){$k(k).click();return}

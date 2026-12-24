@@ -192,13 +192,20 @@ describe("closing a scene (p.18, core pp.258 and 259)", () => {
     expect((await api("GET", "/markdown")).body.markdown).toContain("> **The scene closes.** Surveillance 0 to 3, Survival 0 to 1.\n>\n> - Violence with witnesses or cameras: Surveillance +2\n> - Fleeing the scene under alert: Surveillance +1\n> - Non-fatal injury: Survival +1");
   });
 
-  it("refuses what the tables do not allow, and recovery outside downtime", async () => {
+  it("refuses what the tables do not allow, and a second recovery", async () => {
     const api = await adventure();
     await api("POST", "/scenes", { title: "The dock" });
-    for (const triggers of [[surv(0, 2)], [surv(26, 1)], [surv(-1, 1)], [surv(0, 1), surv(0, 1)], [{ meter: "toString", row: 0, change: 1 }], [null], "x", [surv(22, -1)]]) {
+    for (const triggers of [[surv(0, 2)], [surv(26, 1)], [surv(-1, 1)], [surv(0, 1), surv(0, 1)], [{ meter: "toString", row: 0, change: 1 }], [null], "x", [surv(22, -1), surviv(18, -1)]]) {
       expect((await api("POST", "/closes", { triggers })).status).toBe(400);
     }
     expect((await api("POST", "/closes", { triggers: [] })).body).toMatchObject({ surveillance: 0, survival: 0 });
+  });
+
+  it("any scene can lower a meter once, as a bribe does (core p.258)", async () => {
+    const api = await adventure();
+    await api("PUT", "/meters", { surveillance: 3, survival: 1 });
+    await api("POST", "/scenes", { title: "The clerk" });
+    expect((await api("POST", "/closes", { triggers: [surv(23, -1), surviv(0, 1)] })).body).toMatchObject({ surveillance: 2, survival: 2 });
   });
 
   it("a downtime scene takes one recovery, never below 0, and comes between jobs", async () => {

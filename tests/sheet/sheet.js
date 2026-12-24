@@ -21,8 +21,40 @@ Math.random=()=>0;set('ht','Ringer');document.getElementById('roll').click();ok(
 ok('ringer caste enabled',!q('rc').closest('.ln').classList.contains('off'));set('rc','Labor');ok('caste note',document.getElementById('bgn').textContent.includes('Backup Organs'));
 set('ht','Human');ok('caste disabled',q('rc').closest('.ln').classList.contains('off'));
 set('co','Hacker');set('ab','Mandatory Upgrade');set('ss','Punk');tgl('st0');tgl('cc0');tgl('cc1');document.getElementById('ns').click();
-ok('style +2',[...Array(10).keys()].filter(i=>q('st'+i).classList.contains('on')).length==3);ok('cc cleared',!q('cc0').classList.contains('on'));
+const styles=()=>[...Array(10).keys()].filter(i=>q('st'+i).classList.contains('on')).length,session=()=>{document.getElementById('ns').click();return styles()};
+ok('Style starts the session at 2, whatever it was (p.55)',styles()==2,styles());
+set('ld','Designer (2)');ok('Designer +1 Style (p.54)',session()==3,styles());set('ld','Secondhand/Refurb (0)');ok('Secondhand -1 Style',session()==1,styles());set('ld','Tailor-made/Custom (3)');
+set('au0','Datalink Upgrade (rare)');ok('rare datalink +1 Style (p.78)',session()==3,styles());set('au0','');
+tgl('pdx');session();ok('Pride back each session (p.31)',!q('pdx').classList.contains('on'));ok('cc cleared',!q('cc0').classList.contains('on'));
 set('co','Errant');set('ab','Thick Skinned');ok('armour D6',gv('arr')=='D6',gv('arr'));
 set('ls','Moderate D8 (2)');tgl('nor');ok('nor in cost',document.getElementById('lsc').textContent.startsWith('Lifestyle cost 10'),document.getElementById('lsc').textContent);
 confirm=()=>false;document.getElementById('ra').click();ok('Recalculate asks first',JSON.parse(localStorage.getItem('terminal-state-sheet'))._ov.length>0);confirm=()=>true;document.getElementById('ra').click();ok('rerun clears ov',!JSON.parse(localStorage.getItem('terminal-state-sheet'))._ov.length);
 const sv=JSON.parse(localStorage.getItem('terminal-state-sheet'));ok('persist ov key',Array.isArray(sv._ov));
+
+// Rules check of December 2026. Expected values are from the core book.
+{const base={_v:1,ht:'Human',ss:'Punk',co:'Hacker',pr:'Decoder',body:'D8',bodym:'D8',flex:'D8',flexm:'D8',tech:'D8',techm:'D8',cool:'D8',coolm:'D8',rep:'4',rat:'D6',cred:'D6'};
+TSSheet.apply({...base,hp:'4',rs:'4',fw:'4',gcc:'8'});
+set('au0','Backup Organs');ok('Backup Organs +2 Health (p.81)',gv('hp')=='6',gv('hp'));
+set('au1','Mind-Body Bridge');ok('Mind-Body Bridge +2 Resolve (p.80)',gv('rs')=='6',gv('rs'));
+set('au2','Hidden Compartments (consumer)');set('au3','Exoskeleton (military)');ok('two augments +4 Carrying Capacity (p.77)',gv('gcc')=='12',gv('gcc'));
+set('gi0','Military DataLink Upgrade');ok('military datalink +1 Firewall (p.78)',gv('fw')=='5',gv('fw'));
+set('au0','');ok('taking an augment off takes its Health off',gv('hp')=='4',gv('hp'));
+TSSheet.apply({...base,hp:'4',rs:'4',fw:'4',gcc:'8',au0:'Backup Organs'});ok('an older sheet gets the missing Health',gv('hp')=='6'&&gv('rs')=='4',gv('hp'));
+TSSheet.apply({...base,hp:'9',au0:'Backup Organs'});ok('a number the app did not fill in is left alone',gv('hp')=='9',gv('hp'));
+TSSheet.apply({...base,hp:'4',au0:'Backup Organs',_ov:['hp']});ok('a hand-edited Health is left alone',gv('hp')=='4',gv('hp'));
+TSSheet.apply({...base,rep:'10',cred:'D10'});set('ls','Luxe D12 (6)');set('la','Luxury dwell (6)');ok('Cred down 1 Step for each point over Rep, to 0 (p.55)',gv('cred')=='D6',gv('cred'));
+set('la','Corporate dwell (4)');ok('Cred back within Rep',gv('cred')=='D10',gv('cred'));
+set('ss','Elite');set('rep','10');set('la','Luxury dwell (6)');ok('Elite gets a Step of lifestyle (p.53)',document.getElementById('lsc').textContent.startsWith('Lifestyle cost 10 ')&&gv('cred')=='D10',document.getElementById('lsc').textContent);
+{const h=gv('ht');set('ht','Neo');ok('an Elite Neo has spent that Step on the conversion debt (p.16)',document.getElementById('lsc').textContent.startsWith('Lifestyle cost 12 '),document.getElementById('lsc').textContent);set('ht',h)}
+const mr=Math.random,cost=()=>{document.getElementById('nc').click();return gv('cdn')+' '+gv('cred')+' '+document.getElementById('colr').textContent};
+Math.random=()=>0;ok('two 1s cost 2 Steps for the scenario (p.55)',cost().startsWith('2 D6 '),cost());
+Math.random=()=>.9;set('sub','Consumer (1)');ok('new gear waits for the next Cost of Living',gv('cred')=='D6',gv('cred'));
+const c1=cost();ok('new gear above Rep costs 1 Step, and is then paid',c1.startsWith('1 D8 ')&&gv('sub')==='',c1);
+const c2=cost();ok('the next scenario starts clean',c2.startsWith(' D10 '),c2);Math.random=mr;
+TSSheet.apply({...base,ab:'Mandatory Upgrade',ta:'Interface, Calculated Shot, Educated, Eagle-Eyed',au0:'Subdermal Armor (consumer)',au1:'Muscle Memory Suite (military)',au2:'Joint Locks'});
+const pk=TSSheet.perks;
+ok('talents name the attribute to swap to (p.68)',pk.swaps.shoot[0].att==='tech'&&pk.swaps.observe[0].att==='body',pk.swaps);
+ok('push twice covers TECH, FORCE and AGILITY',pk.twice.join()==='tech,force,agility',pk.twice);
+ok('Subdermal Armor weighs on every FLEX roll (p.80)',pk.up.flex[0].n===-1&&document.getElementById('tg_shoot').textContent==='\u21931',pk.up);
+ok('a bonus that depends on the moment is only a reminder',document.getElementById('tg_force').textContent==='(\u21911)'&&!pk.up.force,pk.may);
+localStorage.clear()}

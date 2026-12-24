@@ -160,10 +160,10 @@ describe("passive rolls", () => {
 });
 
 describe("pushing a roll with extra dice", () => {
-  it("a push re-rolls the base dice but keeps accuracy, datalink and helper dice, and counts them all", async () => {
+  it("a push re-rolls the base and helper dice but keeps accuracy and datalink dice, and counts them all (core p.225)", async () => {
     const { gm } = await newCampaign();
     const c = await newCharacter(gm, "Vex");
-    fixed([3, 8], [7, 6], [8, 8], [2, 6], [9, 8]); // roll: base, accuracy, datalink, helper; push: base
+    fixed([3, 8], [7, 6], [8, 8], [2, 6], [9, 8], [6, 6]); // roll: base, accuracy, datalink, helper; push: base, helper
     const first = await api("POST", "/api/rolls", c.edit, { label: "", dice: [8], modifier: 0, accuracyDie: 6, datalinkDie: 8, helpers: [6] });
     const entry = (await first.json()) as Rolled & { id: string };
     const pushed = await api("POST", `/api/rolls/${entry.id}/push`, c.edit);
@@ -173,9 +173,9 @@ describe("pushing a roll with extra dice", () => {
       { size: 8, value: 9, kind: "base" },
       { size: 6, value: 7, kind: "accuracy" },
       { size: 8, value: 8, kind: "datalink" },
-      { size: 6, value: 2, kind: "helper" },
+      { size: 6, value: 6, kind: "helper" },
     ]);
-    expect(body.result.push.successes).toBe(3);
+    expect(body.result.push.successes).toBe(4);
   });
 
   it("a passive roll cannot be pushed", async () => {

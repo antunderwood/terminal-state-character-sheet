@@ -413,7 +413,9 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
 
   // ---- Showing things ----
   function meterMeans(meter, level) {
-    if (level >= 6) return meter === "surveillance" ? "Lockdown. TECH and COOL stay 3 Steps down." : "Collapse. BODY and FLEX stay 3 Steps down.";
+    if (level >= 6) return meter === "surveillance"
+      ? "Lockdown. TECH and COOL stay 3 Steps down. Until it drops, choose one each session (p.259): sector lockdowns or sweeps, a strike team or bounty hunters, no access to the meshwork, Overnet security in the Mesh, or a major faction after you."
+      : "Collapse. BODY and FLEX stay 3 Steps down. Until it drops, choose one each session (p.259): a vital resource fails, a contact refuses or turns on you, a lasting injury or trauma, or the mission is abandoned or gets a major complication.";
     if (level < 3) return LEVEL[meter][level] + ".";
     return (meter === "surveillance" ? "TECH and COOL" : "BODY and FLEX") + " " + (level - 2) + (level === 3 ? " Step" : " Steps") + " down.";
   }
@@ -471,9 +473,9 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     function rows(meters, lower) { return [].concat.apply([], meters.map(function (m) { return state.triggers[m].map(function (t, i) { return { meter: m, row: i, t: t }; }).filter(function (r) { return r.t.changes[0] < 0 === lower; }); })); }
     var none = el("label", null, { "class": "tick" }), last = el("input", null, { type: "radio", name: "recovery" });
     last.checked = true; none.append(last, el("span", "None"));
-    box.replaceChildren.apply(box, (rest ? [group("What the rest did: one entry", rows(METERS, true), true)] : []).concat(METERS.map(function (m) { return group("What raised " + METER[m].toLowerCase(), rows([m], false)); })));
-    if (rest) { box.firstChild.append(none); box.firstChild.open = true; }
-    $("closing-how").textContent = rest ? "A downtime scene brings a meter down by one entry. Even rest can go sideways, so tick what raised one too." : "Tick what happened in this scene (core p.258 and 259). Where there is a choice, take the lower if it was contained, and the higher if it was loud, public or severe.";
+    box.replaceChildren.apply(box, [group(rest ? "What the rest did: one entry" : "What lowered a meter: one entry", rows(METERS, true), true)].concat(METERS.map(function (m) { return group("What raised " + METER[m].toLowerCase(), rows([m], false)); })));
+    box.firstChild.append(none); box.firstChild.open = rest;
+    $("closing-how").textContent = rest ? "A downtime scene brings a meter down by one entry. Even rest can go sideways, so tick what raised one too." : "Tick what happened in this scene (core p.258 and 259). One entry can also lower a meter, such as a bribe or a hacked log. Where there is a choice, take the lower if it was contained, and the higher if it was loud, public or severe.";
     showClosingSum();
   }
   function pickedTriggers() {
