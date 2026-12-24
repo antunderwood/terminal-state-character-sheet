@@ -116,3 +116,21 @@ ok('one PC completes Links but stays, with room for the others',OK[7]()&&B.s===7
 go(8);click('at+','tech');click('at+','tech');ok('Attributes waits, so a voluntary drop can be made',OK[8]()&&B.s===8&&!btn('at-','body').disabled,B.s);
 go(9);chg('ls','Moderate D8 (2)');chg('ld','Designer (2)');chg('la','Squat (0)');ok('Lifestyle waits, so NOR can be ticked',OK[9]()&&B.s===9&&!!PL.querySelector('[data-t="nor"]'),B.s);
 go(0);chg('ht','Human');go(10);chg('ab','Mandatory Upgrade');click('s+','fix');click('s+','observe');ok('Skills waits, so steps can be moved',OK[10]()&&B.s===10,B.s);
+
+// Skills: buttons that can do nothing are greyed out, and each skill says where its level comes from (rulebook p.023, 044, 058)
+document.getElementById('clr').click();document.getElementById('bb').click();
+go(0);chg('ht','Human');chg('ss','Citizen');chg('ct','Hacktivist Enclave');chg('co','Patch');chg('pr','Kitbash');go(10);
+const off=(a,p)=>btn(a,p).disabled,why=x=>btn('s+',x).parentNode.querySelector('.n').textContent;
+ok('DATAMINE says why it is D10',gv('datamine')==='D10'&&why('datamine')==='D8 from key attribute, +1 from crew, at the D10 limit',why('datamine'));
+ok('FIX says why it is D10',gv('fix')==='D10'&&why('fix')==='Required for Kitbash, at the D10 limit',why('fix'));
+ok('neither can move',['datamine','fix'].every(x=>off('s+',x)&&off('s-',x)));
+ok('a plain skill can go up but not down',!off('s+','force')&&off('s-','force')&&why('force')==='',why('force'));
+ok('the Citizen step is offered on HEAL only',off('cs','datamine')&&off('cs','fix')&&!off('cs','heal'));
+click('s+','heal');ok('HEAL filled by a free step leaves no room, and says so',off('cs','heal')&&/None of these has room/.test(PL.querySelector('.bb').textContent));
+click('s-','heal');click('cs','heal');ok('the Citizen step takes HEAL to D10',gv('heal')==='D10'&&why('heal')==='D8 from key attribute, +1 Citizen, at the D10 limit'&&off('s+','heal'),why('heal'));
+click('s+','force');ok('a free step can be taken back',why('force')==='+1 free'&&!off('s-','force'),why('force'));click('s+','street');
+ok('with no free steps left every plus is greyed out',SKL.every(x=>off('s+',x)));
+go(3);chg('ct','EMT First Responders');go(10);ok('a Citizen step left without room comes back',!B.cs&&gv('heal')==='D10'&&!off('cs','datamine'),B.cs);
+click('cs','datamine');ok('and can go elsewhere',gv('datamine')==='D10',gv('datamine'));
+go(0);chg('ht','Ringer');chg('rc','Labor');go(1);chg('ss','Punk');go(10);ok('a Ringer may take the required skill further',!off('rs','fix'));
+click('rs','fix');ok('to D12',gv('fix')==='D12'&&why('fix')==='Required for Kitbash, +1 Ringer, at the D12 limit',why('fix'));

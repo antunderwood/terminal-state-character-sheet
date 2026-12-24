@@ -460,7 +460,7 @@ const SSO=['Exile','Cop','Punk','Citizen','Corp','Elite'],STEPS=['1 Humanity','2
 const band=(t,n)=>t.find(b=>n>=b.lo&&n<=b.hi),roll=s=>{const m=s.match(/^(\d*)D(\d+)$/);let t=0;for(let i=0;i<(+m[1]||1);i++)t+=rd(+m[2]);return t};
 const setv=(k,x)=>{const e=$k(k);if(e.classList.contains('tg')){if(e.classList.contains('on')!==!!x)e.click();return}e.value=x;e.dispatchEvent(new Event('input',{bubbles:true}))};
 const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-const bt=(a,l,p='',on)=>`<button data-a="${a}" data-p="${esc(p)}" title="${esc(l)}"${on?' class="on"':''}>${esc(l)}</button>`;
+const bt=(a,l,p='',on,off)=>`<button data-a="${a}" data-p="${esc(p)}" title="${esc(l)}"${on?' class="on"':''}${off?' disabled':''}>${esc(l)}</button>`;
 const card=(a,p,title,tag,fx,on,off,note,cls)=>`<button class="card${on?' on':''}${cls?' '+cls:''}" data-a="${a}" data-p="${esc(p)}"${off?' disabled':''}><b>${esc(title)}</b>${tag?`<em>${esc(tag)}</em>`:''}${fx?`<span>${esc(fx)}</span>`:''}${note?`<small>${esc(note)}</small>`:''}${on?'<u>Picked</u>':''}</button>`;
 const sec=(n,title,sub,body)=>`<section class="sec"><h3>${n?`<i>${n}</i>`:''}${esc(title)}</h3>${sub?`<p class="n">${sub}</p>`:''}${body}</section>`;
 const opts=k=>[...$k(k).options].map(o=>o.value).filter(Boolean);
@@ -473,12 +473,24 @@ const chk=(k,l)=>`<label class="r"><input type="checkbox" data-t="${k}"${$k(k).c
 const kc=()=>(CONC[v('co')]||{}).key,kit=()=>(BD.CONC[v('co')]||{}).kit,krows=()=>kit()?kit().rows:[];
 const ups=()=>A.reduce((s,a)=>s+Math.max(0,B.at[a]||0),0),vol=()=>B.dr.length>(v('ht')==='Ringer'?1:0),budget=()=>2+(v('ht')==='Fabricant'?1:0)+(vol()?1:0),sleft=()=>2-SKL.reduce((s,x)=>s+(B.sk[x]||0),0);
 const sixRaw=x=>baseIx()[x]+(B.sk[x]||0)+(B.rs===x?1:0)+(B.cs===x?1:0)-(B.fs===x?1:0);
-const six=x=>Math.max(0,Math.min(v('ht')==='Ringer'&&B.rs===x&&(PR[v('pr')]||{s:[]}).s[0]===x?3:2,sixRaw(x)));
+const need1=()=>(PR[v('pr')]||{s:[]}).s[0]; // the profession's required skill
+// A starting skill stops at D10; only the Ringer step takes one to D12, on the required skill. rs: the skill that step is on.
+const capIx=(x,rs=B.rs)=>v('ht')==='Ringer'&&rs===x&&need1()===x?3:2;
+const six=x=>Math.max(0,Math.min(capIx(x),sixRaw(x)));
+const canUp=x=>sleft()>0&&sixRaw(x)<2,canDown=x=>B.sk[x]>0,canPick=(a,x)=>B[a]===x||a==='fs'||sixRaw(x)<capIx(x,a==='rs'?x:B.rs);
+// Where a skill's level comes from, in a few words.
+function skWhy(x){const w=[],req=need1()===x,crew=(CRW.find(c=>c[0]===v('ct'))||[])[1]===x;
+if(req)w.push('Required for '+v('pr'));else if(kc()&&ATT[kc()].includes(x))w.push('D8 from key attribute');
+if(crew)w.push(req?'crew step has no room':'+1 from crew');
+if(B.fs===x)w.push('-1 Fabricant');if(B.rs===x)w.push('+1 Ringer');if(B.cs===x)w.push('+1 Citizen');if(B.sk[x])w.push('+'+B.sk[x]+' free');
+if(sixRaw(x)>=2)w.push('at the '+DICE[capIx(x)]+' limit');return w.join(', ')}
 function fixB(){const ht=v('ht');if(ht==='Fabricant'&&B.pk==='bm')delete B.pk;B.dr=B.dr.filter(a=>B.at[a]===-1).slice(0,ht==='Ringer'?2:1);
 A.forEach(a=>{if(B.at[a]===-1&&!B.dr.includes(a))B.at[a]=0;const cap=kc()===a?2:1;if((B.at[a]||0)>cap)B.at[a]=cap});
 A.slice().reverse().forEach(a=>{const ex=ups()-budget();if(ex>0)B.at[a]=Math.max(0,(B.at[a]||0)-ex)});
 if(ht!=='Fabricant')delete B.fs;if(ht!=='Ringer')delete B.rs;if(v('ss')!=='Citizen')delete B.cs;
-for(let t=0;sleft()<0&&t<26;t++)B.sk[SKL.find(x=>B.sk[x]>0)]--}
+for(let t=0;sleft()<0&&t<26;t++)B.sk[SKL.find(x=>B.sk[x]>0)]--;
+// a step that no longer has room, say after a change of crew, goes back to the player instead of being lost
+SKL.forEach(x=>{while(sixRaw(x)>capIx(x)&&B.sk[x]>0)B.sk[x]--;if(sixRaw(x)>capIx(x)&&B.cs===x)delete B.cs;if(sixRaw(x)>capIx(x)&&B.rs===x)delete B.rs})}
 function sync(){if(B.kc!==v('co')){B.kc=v('co');B.kit={}}fixB();
 A.forEach(a=>{const d=DICE[1+(B.at[a]||0)];setv(a+'m',d);setv(a,d)});SKL.forEach(x=>setv(x,DICE[six(x)]));
 const C=CONC[v('co')],P=PR[v('pr')],t=[C&&C.tal,P&&P.t,B.gt].filter(Boolean).join(', ');if(t)setv('ta',t);trimAug();writeAug();trimApps();writeApps()}
@@ -487,7 +499,7 @@ if(d>0){if(c<0){if(B.dr.indexOf(a)>=(v('ht')==='Ringer'?1:0)&&ups()>budget()-1){
 else if(c>0)B.at[a]=c-1;else if(c===0&&B.dr.length<(v('ht')==='Ringer'?2:1)){B.at[a]=-1;B.dr.push(a)}}
 const OK=[()=>!!v('ht')&&(v('ht')!=='Neo'||!!B.neo)&&(v('ht')!=='Ringer'||!!v('rc')),()=>!!v('ss'),()=>!!v('or')&&!!v('ca'),()=>!!v('ct')||!!B.nc,()=>!!(v('name')&&v('ag')&&v('hr')&&v('fc')&&v('cl')&&v('af')),()=>!!v('co')&&!!v('pr'),()=>!!(v('pd')&&v('pb')&&v('pu')),()=>!!(v('rp0')&&v('rr0')),
 ()=>!!kc()&&ups()===budget()&&(v('ht')!=='Ringer'||B.dr.length>0),()=>!!(v('ls')&&v('ld')&&v('la')),()=>!!v('ab')&&sleft()===0&&(v('ht')!=='Fabricant'||!!B.fs)&&(v('ht')!=='Ringer'||!!B.rs)&&(v('ss')!=='Citizen'||!!B.cs)&&(v('ht')!=='Neo'||!!B.gt),()=>!!B.pk&&cnt('cybernetic')===allow().cy&&cnt('biomorphic')===allow().bm,()=>krowsG().length>0&&Object.keys(B.kit).length>=krowsG().length&&appsDone(),()=>!!v('cn0')];
-const summ=()=>`<p class="n">Health ${v('hp')}, Resolve ${v('rs')}, Firewall ${v('fw')}, AL ${v('al')}, CC ${v('gcc')}<br>Rep ${v('rep')}, Rating ${v('rat')}, Cred ${v('cred')}, Contact Pool ${v('cp')}</p>`,need='<p class="m">Choose a concept first (step 6).</p>',skr=x=>`<p>${x==='mv'?'DRIVE':x.toUpperCase()} ${v(x)} ${bt('s-',' - ',x)}${bt('s+',' + ',x)}</p>`;
+const summ=()=>`<p class="n">Health ${v('hp')}, Resolve ${v('rs')}, Firewall ${v('fw')}, AL ${v('al')}, CC ${v('gcc')}<br>Rep ${v('rep')}, Rating ${v('rat')}, Cred ${v('cred')}, Contact Pool ${v('cp')}</p>`,need='<p class="m">Choose a concept first (step 6).</p>',skr=x=>`<p>${x==='mv'?'DRIVE':x.toUpperCase()} ${v(x)} ${bt('s-',' - ',x,0,!canDown(x))}${bt('s+',' + ',x,0,!canUp(x))} <span class="n">${esc(skWhy(x))}</span></p>`;
 const R=[
 ()=>fsel('ht','Humanity type')+bt('rollht','Roll D8')+(v('ht')==='Neo'?`<p>Conversion type: <b>${esc(B.neo||'none')}</b></p>${bt('rollneo','Roll D6')}${BD.NEO.map(x=>bt('neo',x.type,x.type,B.neo===x.type)).join('')}`:'')+(v('ht')==='Ringer'?fsel('rc','Ringer caste')+bt('rollrc','Roll D10')+`<p class="n">${esc(RC[v('rc')]?'Skill step in a '+RC[v('rc')][0]+' skill, bonus biomorphic '+RC[v('rc')][1]:'')}</p>`:'')+`<p class="n">${esc(HN[v('ht')]||'')}</p>`,
 ()=>`<p>Status: <b>${esc(v('ss')||'not rolled')}</b> ${esc(B.rl||'')}</p>`+bt('rollss','Roll D10 + humanity')+bt('down','Downgrade one level')+(v('ss')==='Elite'&&v('ht')!=='Fabricant'?bt('fab','Switch to Fabricant'):'')+fsel('ss','Social status')+`<p class="n">${esc(SN[v('ss')]||'')}</p><p class="n">Status is rolled, not chosen. After rolling you may downgrade one level.</p>`,
@@ -499,7 +511,7 @@ const R=[
 ()=>{const c=BD.CONC[v('co')];return [0,1,2,3,4].map(i=>ftxt('rp'+i,'PC '+(i+1))+(c?`<select data-rel="${i}"><option value="">Relationship prompt</option>${c.relationships.map((r,j)=>`<option value="${j}">${esc(r)}</option>`).join('')}</select>`:'')+chk('ra'+i,'Ally')+chk('rv'+i,'Rival')).join('')},
 ()=>kc()?`<p>Steps left <b>${budget()-ups()}</b> of ${budget()} (2, +1 Fabricant, +1 for one voluntary drop to D6). ${kc().toUpperCase()} may reach D12, the others D10.</p>`+(v('ht')==='Ringer'?'<p class="n">Ringer: you must step one attribute down first.</p>':'')+A.map(a=>`<p${kc()===a?' class="kr"':''}><b>${a.toUpperCase()}</b> ${v(a)} ${bt('at-',' - ',a)}${bt('at+',' + ',a)} ${kc()===a?'<span class="key">KEY ATTRIBUTE, up to D12</span>':'<span class="n">max D10</span>'}</p>`).join('')+summ():need,
 ()=>fsel('ls','Lifestyle')+fsel('ld','Dress code')+fsel('la','Accommodation')+chk('nor','On the NOR (+5)')+`<p class="n">${esc(document.getElementById('lsc').textContent)}</p>`,
-()=>{const ht=v('ht'),pick=(a,l,xs)=>`<p>${l}</p>`+xs.map(x=>bt(a,x==='mv'?'DRIVE':x.toUpperCase(),x,B[a]===x)).join('');return `<p>Free steps left <b>${sleft()}</b> of 2. Start: all D6, key attribute skills D8, required skill D10, nothing above D10.</p>`+A.map(a=>`<p class="ah2"><b>${a.toUpperCase()}</b> ${v(a)}${kc()===a?' <span class="key">KEY ATTRIBUTE</span>':''}</p>`+ATT[a].map(skr).join('')).join('')+'<p class="ah2"><b>DRIVE</b></p>'+skr('mv')
+()=>{const ht=v('ht'),pick=(a,l,xs)=>`<p>${l}</p>`+xs.map(x=>bt(a,x==='mv'?'DRIVE':x.toUpperCase(),x,B[a]===x,!canPick(a,x))).join('')+(xs.length&&!xs.some(x=>canPick(a,x))?'<p class="m">None of these has room. Take back a free step from one of them first.</p>':xs.some(x=>!canPick(a,x))?'<p class="n">Greyed out: already at the limit.</p>':'');return `<p>Free steps left <b>${sleft()}</b> of 2. Start: all D6, key attribute skills D8, required skill D10, nothing above D10. Minus only takes back a free step you added.</p>`+A.map(a=>`<p class="ah2"><b>${a.toUpperCase()}</b> ${v(a)}${kc()===a?' <span class="key">KEY ATTRIBUTE</span>':''}</p>`+ATT[a].map(skr).join('')).join('')+'<p class="ah2"><b>DRIVE</b></p>'+skr('mv')
 +(ht==='Fabricant'?pick('fs','Fabricant: step one skill down',SKL.filter(x=>baseIx()[x]>0)):'')+(ht==='Ringer'?(RC[v('rc')]?pick('rs','Ringer: step a '+RC[v('rc')][0]+' skill up (required skill may reach D12)',ATT[RC[v('rc')][0].toLowerCase()]):'<p class="m">Pick a Ringer caste in step 1.</p>'):'')+(v('ss')==='Citizen'?pick('cs','Citizen: step a TECH skill up',ATT.tech):'')
 +fsel('ab','Concept ability')+(ht==='Neo'?`<label>General talent (Neo)<input data-gt value="${esc(B.gt||'')}"></label>`:'')+`<p class="n">Talents: ${esc(v('ta'))}</p>`},
 ()=>{const f=v('ht')==='Fabricant',a=allow(),P=BD.PROF[v('pr')],ex=[f?'Fabricant: +1 consumer cybernetic, no biomorphics':'',v('ht')==='Ringer'?(caste()?'Ringer: +1 biomorphic, '+caste()+' (added automatically)':'Ringer: pick a caste in step 1'):'',crewC()?'Crew: +1 cybernetic':''].filter(Boolean),
@@ -546,7 +558,7 @@ rollchas(){const n=rd(12),r=BD.APPEAR.fabricant[n-1];setv('ds',r.look);B.look='C
 rollco(){const t=rd(10)+rd(10);setv('co',band(BD.CONCEPT,t).concept);B.msg='2D10 rolled '+t},
 sug(p){const[k,i]=p.split('|');setv(k,BD.CONC[v('co')][{pd:'pride',pb:'problem',pu:'purpose'}[k]][+i])},
 'at+'(a){stepAt(a,1)},'at-'(a){stepAt(a,-1)},
-'s+'(x){if(sleft()>0&&sixRaw(x)<2)B.sk[x]=(B.sk[x]||0)+1},'s-'(x){if(B.sk[x]>0)B.sk[x]--},
+'s+'(x){if(canUp(x))B.sk[x]=(B.sk[x]||0)+1},'s-'(x){if(canDown(x))B.sk[x]--},
 fs(x){B.fs=B.fs===x?undefined:x},rs(x){B.rs=B.rs===x?undefined:x},cs(x){B.cs=B.cs===x?undefined:x},
 kit(p){const[i,j]=p.split('|').map(Number);B.kit[i]=j;Object.keys(B.kit).forEach(r=>{const o=kit().rows[r][B.kit[r]];setv('gi'+r,o.item);setv('ge'+r,o.qty||'')})}};
 // These steps have optional entries, or choices people rework once complete, so they wait for Next: Status (downgrade), Name (pronouns),
