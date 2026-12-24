@@ -75,10 +75,29 @@
       await box.initialize();
       neon(box);
       // The library works a throw out first, one step at a time, and swaps faces so the replay ends on the given
-      // values. It stops resting dice after every step the first time but once a frame in the replay, so on a slow
-      // frame a die could be knocked onto another face. This stops them after every step in both.
+      // values. The replay must repeat that throw exactly, or a die can end on another face. Left alone it differs
+      // in three ways, all put right here:
+      // - A die falls asleep after 0.9 s, exactly 54 steps, by a clock that never goes back. Its rounding changes as
+      //   it grows, so a die could sleep a step sooner or later in the replay. Both now start from 0.
+      // - Resting dice are fixed in place after every step the first time, but once a frame in the replay.
+      // - A throw that never settles is cut off after 1000 steps the first time, but 1000 frames in the replay.
+      var steps = 0, landed = false;
       var step = box.world.step.bind(box.world);
-      box.world.step = function (dt) { step(dt); if (box.animstate === "throw") box.throwFinished(); };
+      var simulate = box.simulateThrow.bind(box);
+      box.simulateThrow = function () {
+        box.world.time = 0;
+        simulate();
+        box.world.time = 0;
+        steps = 0;
+        landed = false;
+      };
+      box.world.step = function (dt) {
+        if (box.animstate !== "throw") return step(dt);
+        if (landed) return;
+        step(dt);
+        box.iteration = ++steps;
+        landed = box.throwFinished();
+      };
       return {
         // dice: [{size, value, kind}]. Resolves when they have landed.
         roll: async function (dice) {
