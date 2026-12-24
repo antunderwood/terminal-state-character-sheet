@@ -30,6 +30,29 @@ id('new-name').value='<b>Hollows</b>';document.querySelector('#create button').c
 o.hash=location.hash;o.name=id('name').textContent;o.keep=id('keep').textContent;o.play=!id('play').hidden;`, page);
   check("an invited player can create an adventure, and it opens and is saved", /^#adventure=/.test(made.hash) && made.name === "<b>Hollows</b>" && /is in your campaigns/.test(made.keep) && made.play, made);
 
+  // The start, in an adventure of its own: what is settled before the first scene, and what the empty writing box asks (PROXIE pp.14 to 18, 27).
+  const fresh = await dump("", PRE + `
+id('new-name').value='Fresh';document.querySelector('#create button').click();await w(1500);
+const hint=()=>document.querySelector('.ProseMirror [data-placeholder]')?.dataset.placeholder,line=x=>id('setup-'+x).querySelector('p').textContent,ticks=()=>['crew','job','meters'].filter(x=>id('setup-'+x).classList.contains('done')).join();
+o.hash=location.hash;o.hint=hint();o.setup=!id('setup').hidden&&id('steps').hidden;o.ticks=ticks();
+const f=document.createElement('iframe');f.style.cssText='position:fixed;top:0;left:0;z-index:99;border:0;width:320px;height:600px';f.src=location.href;document.body.appendChild(f);
+const d=()=>f.contentDocument;for(let i=0;i<200&&!d().querySelector('#setup-crew p')?.textContent;i++)await w(50);await w(300);const on=x=>d().getElementById(x).getBoundingClientRect();o.first=on('writer').bottom<300&&on('setup-crew').top<480;o.width=d().documentElement.scrollWidth;f.remove();
+await server('POST','/crew',{sheet:{_v:1,name:'<b>Reyes</b>'}});document.dispatchEvent(new Event('visibilitychange'));await w(800);o.crew=line('crew');o.sheet=id('setup-crew').querySelector('a').getAttribute('href');
+id('setup-offer').click();await w(50);await settled();o.offerHint=hint();o.offer=line('job');id('choice').querySelector('input').checked=false;id('choice').querySelector('[data-job="take"]').click();await w(50);await settled();id('continue').click();
+o.takenHint=hint();o.unset=ticks();id('sector').value='0';document.querySelector('#sector-form button').click();await w(800);o.meters=line('meters');o.set=ticks();
+type('Reyes needs rent');await w(1200);await meter('survival',1,1);o.byHand=line('meters');
+id('scene-name').value='The unit';document.querySelector('#next button.main').click();await w(800);o.scene=hint();o.gone=id('setup').hidden&&!id('steps').hidden;
+id('close-scene').click();id('close-done').click();await w(800);o.closed=hint();
+id('job').querySelector('[data-job="finish"]').click();await w(800);o.finished=hint();
+id('scene-name').value='The bathhouse';id('downtime').click();document.querySelector('#next button.main').click();await w(800);o.restFrame=hint();type('A bathhouse');await w(1200);
+id('check').click();await ask(id('question').value,'near-certain',12,9);id('continue').click();o.rest=hint();`, page);
+  check("a new adventure asks who you are, not what happens next, and shows the setup in place of the scene steps", /^Who are you/.test(fresh.hint) && fresh.setup && fresh.ticks === "", fresh);
+  check("on a narrow phone the writing box comes first and the setup starts in the first view", fresh.first && fresh.width <= 320, fresh);
+  check("each setup line shows what is settled, and where the meters came from", fresh.crew === "<b>Reyes</b>" && /&character=/.test(fresh.sheet) && /^On offer: /.test(fresh.offer) && fresh.unset === "crew,job" && fresh.set === "crew,job,meters" && /^Surveillance \d, Survival \d, from ./.test(fresh.meters) && /set by hand/.test(fresh.byHand), fresh);
+  check("the writing box asks about the job, without the lie", /make of the offer/.test(fresh.offerHint) && /as the client tells it/.test(fresh.takenHint), fresh);
+  check("the first scene takes over from the setup and asks for its frame", fresh.gone && /^Where are you, who is present/.test(fresh.scene), fresh);
+  check("between scenes, after a job and in downtime the box asks what fits", /Where are you now, and what is next/.test(fresh.closed) && /How did the job end/.test(fresh.finished) && /^Where are you, who is present/.test(fresh.restFrame) && /What does the quiet look like/.test(fresh.rest), fresh);
+
   const asked = await dump(made.hash, PRE + `
 await meter('surveillance',1,3);o.meters=newest();o.means=id('surveillance-is').textContent;
 await ask('Is the line on schedule?','likely',3);
