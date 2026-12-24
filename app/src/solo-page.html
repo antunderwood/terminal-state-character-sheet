@@ -84,7 +84,8 @@ button.tw{display:inline;font:inherit;letter-spacing:inherit;color:inherit;backg
 .clash{border:2px solid var(--red);padding:12px 14px;display:flex;flex-direction:column;gap:10px;margin-top:10px;cursor:default}.clash .note{background:var(--grey);padding:10px}
 #next{border:1px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:12px}#spend-now{background:var(--ink);color:#fff;padding:16px;display:flex;flex-direction:column;gap:12px}#spend-now .pick>div{display:flex;gap:3px}#spend-now .pick label{flex:1 1 0;justify-content:center;background:#fff;color:var(--ink);margin:0;min-height:44px}#spend-now .pick label:has(:checked){background:var(--cyan)}#spend-now legend{color:#fff}#spend-now select{width:auto}
 #check-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}#check-now p{flex:1 1 260px}
-#next ul,#closing ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0}
+#setup{border:1px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:12px}#setup ul{list-style:none;margin:0;padding:0}#setup li{border-top:1px solid #ccc;padding:12px 0;display:flex;flex-direction:column;gap:8px}#setup li:last-child{padding-bottom:0}#setup li>b{font-size:14px}#setup li.done>b::after{content:" \2713" / " (done)"}#setup li p{overflow-wrap:anywhere}#setup li p a{color:inherit}#setup .row{gap:6px}#setup button{min-height:40px}
+#closing ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0}
 /* Taking things out of the story: the button beside each entry, the question, and the list of what is out */
 .entry{position:relative}.entry>.card,.entry>.move{padding-right:44px}.entry>.take-out{position:absolute;top:0;right:0}.entry>.move+.take-out{top:-9px}.take-out{min-height:40px;min-width:40px;padding:0;border:0;background:none;color:#555;font-size:16px}.take-out:hover{color:var(--red)}
 .scene.wide{display:flex;align-items:baseline}.scene.wide>button:first-child{flex:1;width:auto}.scene .scene-out{flex:none;width:auto;margin-left:16px;font:400 13px/1.45 var(--mono);letter-spacing:0;text-transform:none}
@@ -130,7 +131,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
 #view{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;max-width:1180px;margin:0 auto;align-items:start}#view aside{display:flex;flex-direction:column;gap:14px;position:sticky;top:calc(var(--bar) + 16px);max-height:calc(100vh - var(--bar) - 32px);overflow-y:auto}
 #view #view-story{gap:14px;padding:20px 28px 28px}#view aside ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0;overflow-wrap:anywhere}#view .finished{color:#555;text-decoration:line-through}
 @media(max-width:800px){#view{display:flex;flex-direction:column;align-items:stretch;gap:8px}#view #view-story{padding:16px}#view aside{position:static;max-height:none}}
-@media print{#view{display:block}.next,.q-tip,.tt{display:none!important}.tw{border-bottom:0!important}header,.side,#left,#tools,#steps,#next,#check-now,#closing,#lie-now,#spend-now,#phone,.gap,#notice,.take-out,.scene-out,.written>div:last-child{display:none!important}.entry>.card,.entry>.move{padding-right:16px}#play{display:block}}
+@media print{#view{display:block}.next,.q-tip,.tt{display:none!important}.tw{border-bottom:0!important}header,.side,#left,#tools,#steps,#setup,#next,#check-now,#closing,#lie-now,#spend-now,#phone,.gap,#notice,.take-out,.scene-out,.written>div:last-child{display:none!important}.entry>.card,.entry>.move{padding-right:16px}#play{display:block}}
 </style>
 </head>
 <body>
@@ -202,12 +203,21 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       <ul id="close-list"><li>Tick off finished <button type="button" data-open="threads">Threads</button> and add new ones.</li><li>Add anyone new to the <button type="button" data-open="people">Cast</button></li></ul>
       <div class="row"><button class="main" id="close-done">Scene closed</button><button type="button" id="next-cancel">Not yet</button></div>
     </form>
+    <section id="setup" aria-labelledby="setup-title" hidden>
+      <h2 id="setup-title">Before the first scene</h2>
+      <p class="plain">Set up what you like, in any order, or go straight to the first scene.</p>
+      <ul>
+        <li id="setup-crew"><b>Who you play</b><p class="plain"></p><div class="row" id="setup-add"><button type="button" data-press="crew-new">New character</button><button type="button" data-press="crew-own">Import from my characters</button><button type="button" data-press="crew-file">From a saved file</button></div><div class="row" id="setup-more"><button type="button" data-open="crew">Add another</button></div><p class="warn" id="setup-said" role="alert" hidden></p></li>
+        <li id="setup-job"><b>The job</b><p class="plain"></p><div class="row"><button type="button" id="setup-offer">Roll a job offer</button></div></li>
+        <li id="setup-meters"><b>Starting meters</b><p class="plain"></p><div class="row"><button type="button" data-open="pressure"></button></div></li>
+      </ul>
+    </section>
     <form id="next" hidden>
-      <h2 id="next-title">Close the scene</h2>
-      <ul id="first-steps"><li id="step-meters"><button type="button" data-open="pressure">Set your starting meters</button> by hand or from a sector.</li><li id="step-crew"><button type="button" data-open="crew">Add your crew</button> and write what they want.</li><li id="step-job"><button type="button" data-open="job">Roll a job offer</button> or make up your own.</li><li>Name the first scene. Then make its Check, ask PROXIE questions, and write what the answers mean.</li></ul>
+      <h2 id="next-title">Frame the next scene</h2>
       <button type="button" id="job-next" data-open="job" style="align-self:flex-start" hidden></button>
       <label class="label" for="scene-name" style="margin:0" id="scene-label">Name the next scene</label>
       <input type="text" id="scene-name" maxlength="100" required placeholder="The loading dock">
+      <p class="hint">Then write where you are, who is present and what you want, a sentence each, and make the Check.</p>
       <label class="tick" id="downtime-line"><input type="checkbox" id="downtime">A downtime scene: rest between jobs</label>
       <div class="row"><button class="main">Start the scene</button></div>
     </form>
@@ -388,13 +398,25 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     }
     return false;
   }
+  // What the empty writing box asks after event number seq: the question that moment of play puts to the player.
+  function promptAt(seq) {
+    if (framing(seq)) return "Where are you, who is present, and what do you want?";
+    var before = state.events.filter(function (e) { return e.seq <= seq && ["removed", "meters", "edge", "style", "track"].indexOf(e.kind) < 0; }), last = before[before.length - 1], kind = last && last.kind;
+    if (kind === "job") return "What do you make of the offer?";
+    if (kind === "take") return "What is the job, as the client tells it?"; // the lie is held, not told (p.16)
+    if (kind === "finish" || kind === "debrief") return "How did the job end, and what does it leave behind?";
+    var scene = before.filter(function (e) { return e.kind === "scene"; }).pop();
+    if (!scene) return last || seq && !isBlank(contentOf(0)) ? "What else happened before the first scene?" : "Who are you, and why do you need the work?";
+    if (before.some(function (e) { return e.kind === "close" && e.seq > scene.seq; })) return "Where are you now, and what is next?"; // p.18, 7.4
+    return scene.data.downtime ? "What does the quiet look like?" : "Write what happens next..."; // p.18, 7.3
+  }
   // Moves the writing box to the place after event number seq.
   function writeAt(seq) {
     saveNotes();
     if (editor) editor.destroy();
     active = seq;
     editor = window.TSJournalEditor.create({
-      element: text, content: contentOf(seq) || "", label: "Your story", placeholder: framing(seq) ? "Where are you, who is present, and what do you want?" : "Write what happens next...", onChange: wrote,
+      element: text, content: contentOf(seq) || "", label: "Your story", placeholder: promptAt(seq), onChange: wrote,
       onFormat: function (on) { tools.querySelectorAll("[data-format]").forEach(function (b) { b.setAttribute("aria-pressed", !!on[b.dataset.format]); }); },
     });
   }
@@ -672,6 +694,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     $("by").replaceChildren.apply($("by"), crew.map(function (c) { return el("option", memberName(c), { value: c.id }); }));
     if (crew.some(function (c) { return c.id === by; })) $("by").value = by;
     showStyled();
+    showSetup();
   }
   // Whether a Style can buy a better die for this question.
   function showStyled() {
@@ -700,7 +723,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     $("go").disabled = $("close-scene").disabled = $("check").disabled = busy || !!state.openEventId || state.spendDue;
     $("keywords").disabled = $("search-now").disabled = busy; $("spend").disabled = busy || !!state.openEventId;
     $("owed").hidden = !state.spendDue || openAsked;
-    document.querySelectorAll("[data-m],[data-edge],#edge-empty,#sector-form button,#next button.main").forEach(function (b) { b.disabled = busy; });
+    document.querySelectorAll("[data-m],[data-edge],#edge-empty,#sector-form button,#next button.main,#setup-offer").forEach(function (b) { b.disabled = busy; });
   }
   function diceText(dice) { return dice.map(function (d) { return "D" + d.size + " = " + d.value; }).join(", "); }
   function diceLine(data, extra) {
@@ -1004,7 +1027,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     showFolds();
     $("downtime-line").hidden = !now || !!(state.job && state.job.taken && !state.job.finished);
     if ($("downtime-line").hidden) $("downtime").checked = false;
-    $("first-steps").hidden = !!now;
+    $("steps").hidden = !now; $("setup").hidden = !!now; $("phone-ask").classList.toggle("main", !!now);
+    showSetup();
     $("next-title").textContent = now ? "Frame the next scene" : "Frame the first scene";
     $("scene-label").textContent = now ? "Name the next scene" : "Name the scene";
     $("scenes").replaceChildren.apply($("scenes"), all.length ? all.map(function (s, i) {
@@ -1012,6 +1036,21 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       li.append(button(i + 1 + ". " + s.data.title, function () { unfolded[s.seq] = true; showLog(); showSheet(false); (s === now ? $("title") : $("scene-" + s.seq)).scrollIntoView(); }));
       return li;
     }) : [el("li", "No scenes yet.", { "class": "plain" })]);
+  }
+  // ---- Before the first scene (pp.10, 14 to 17, and the example on p.27) ----
+  // Each line says what is settled, so a choice made in a panel or on a sheet can be seen to have worked.
+  function showSetup() {
+    if (scenes().length) return;
+    var job = state.job, taken = job && job.taken && !job.finished, set = state.events.filter(function (e) { return e.kind === "meters" || e.kind === "take" && e.data.meters; }).pop(), sector = set && (set.data.sector ? set.data.sector.name : set.kind === "take" && jobPlace(set.data.jobId));
+    function line(id, done, text) { $(id).classList.toggle("done", !!done); $(id).querySelector("p").replaceChildren.apply($(id).querySelector("p"), text); }
+    line("setup-crew", state.crew.length, state.crew.length ? [].concat.apply([], state.crew.map(function (c, i) {
+      return [i ? ", " : "", el("a", (c.name || "").trim() || "Unnamed: open the sheet to build them", { href: "/" + location.hash + "&character=" + c.id })];
+    })) : ["One character, or a crew."]);
+    $("setup-add").hidden = state.crew.length > 0; $("setup-more").hidden = !state.crew.length;
+    line("setup-job", taken, [!job || job.finished ? "PROXIE rolls who pays, for what, where and how much. Or make up your own." : (taken ? "" : "On offer: ") + job.offer.ask.name + ", " + job.offer.location.name + "."]);
+    $("setup-offer").textContent = !job ? "Roll a job offer" : taken ? "Look at the job" : job.finished ? "Debrief the finished job" : "Take it or turn it down";
+    line("setup-meters", set, ["Surveillance " + state.surveillance + ", Survival " + state.survival + (set ? sector ? ", from " + sector + "." : ", set by hand." : ". Low for a slow burn, high for trouble at once." + (taken ? "" : " A job can set them."))]);
+    $("setup-meters").querySelector("button").textContent = set ? "Change them" : "Set by sector or by hand";
   }
   // ---- Folding panels ----
   // A panel is open because the player left it so, or because this moment of the scene needs it.
@@ -1037,8 +1076,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     $("scenario-key").textContent = tracks.map(function (t) { return t.name + " " + t.at; }).concat(held ? held + (held === 1 ? " secret" : " secrets") : []).join(", ") || "none";
     $("so-far-key").textContent = all.length + (all.length === 1 ? " scene" : " scenes");
     $("settings-key").textContent = $("own").checked ? "your own dice" : "";
-    $("step-meters").hidden = state.events.some(function (e) { return e.kind === "meters" || e.kind === "take"; }); $("step-crew").hidden = state.crew.length > 0; $("step-job").hidden = !!job;
-    $("job-next").hidden = !now && !job || !!job && !!job.taken && !job.finished;
+    $("job-next").hidden = !now || !!job && !!job.taken && !job.finished;
     $("job-next").textContent = !job ? "Roll a job offer" : job.finished ? "Debrief the finished job" : "Answer the job offer";
     showLevels();
     $("crew-add").classList.toggle("first", !state.crew.length);
@@ -1302,7 +1340,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   function moveSoon(what) { moved[what] = true; clearTimeout(meterTimer); meterTimer = setTimeout(saveMeters, SAVE_DELAY_MS); }
 
   // ---- Crew ----
-  function crewSaid(text) { $("crew-said").textContent = text; $("crew-said").hidden = !text; }
+  function crewSaid(text) { ["crew-said", "setup-said"].forEach(function (id) { $(id).textContent = text; $(id).hidden = !text; }); }
   // body: { sheet } from a file, { from } to copy a character by its id, or nothing for a blank one.
   function addMember(body) {
     crewSaid("");
@@ -1399,6 +1437,9 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   $("phone-ask").addEventListener("click", function () { showSheet(true); });
   ["sheet-close", "table-close"].forEach(function (id) { $(id).addEventListener("click", function () { showSheet(false); }); });
   $("phone-table").addEventListener("click", function () { document.body.classList.add("table"); $("left").scrollTop = 0; $("left").querySelector(".fold-by").focus(); });
+  document.querySelectorAll("[data-press]").forEach(function (b) { b.addEventListener("click", function () { $(b.dataset.press).click(); }); });
+  // With the player's own dice, the numbers are typed in the panel first.
+  $("setup-offer").addEventListener("click", function () { if (state.job || $("own").checked) openPanel("job"); else jobDo("", {}); });
   document.querySelectorAll("[data-open]").forEach(function (b) { b.addEventListener("click", function () { openPanel(b.dataset.open); }); });
   FOLDS.forEach(function (id) {
     $(id).querySelector(".fold-by").addEventListener("click", function () {
@@ -1579,7 +1620,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     })));
     $("views").hidden = $("download").hidden = $("share").hidden = $("rename").hidden = $("menu").hidden = false;
     view("journal"); show(); showTyped(); saveNotes();
-    if (state.events.length && writer.getBoundingClientRect().bottom > innerHeight) writer.scrollIntoView({ block: "center" });
+    if (scenes().length && writer.getBoundingClientRect().bottom > innerHeight) writer.scrollIntoView({ block: "center" });
   }
   function start() {
     var part = /^#(adventure|id|view)=(.+)$/.exec(location.hash);
