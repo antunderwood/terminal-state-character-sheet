@@ -64,7 +64,9 @@ export function rollStory(request: RollRequest, r: RollResult): { face: number; 
   const told = { face, outcome: outcome(r), dice: faces(r.dice), also };
   const p = r.push;
   if (!p) return told;
+  const first = r.firstPush;
   const after = [
+    first && `Pushed twice, first ${outcome(first)}: ${faces(first.after)}${first.condition && condition ? `, ${condition}` : ""}${first.styleGained ? `, gain ${first.styleGained} Style` : ""}`,
     p.condition && condition,
     p.styleGained > 0 && `Gain ${p.styleGained} Style`,
     p.fumble && "Fumble",

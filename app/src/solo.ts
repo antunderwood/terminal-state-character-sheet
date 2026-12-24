@@ -515,8 +515,8 @@ async function lastScene(env: Env, campaignId: string): Promise<LastScene | null
   return scene ? { seq: scene.seq, downtime: JSON.parse(scene.data).downtime === true, closed: results[0].kind === "close" } : null;
 }
 
-// The Close step (p.18): the meter triggers the scene earned. A downtime scene also takes one entry that lowers a meter, and
-// after a finished job it empties the system's Edge.
+// The Close step (p.18): the meter triggers the scene earned. Any scene can take one entry that lowers a meter: the core lets a
+// bribe or a hacked log do it at any time (core p.258). A downtime scene after a finished job empties the system's Edge.
 async function closeScene(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
   const stop = blocked(adventure);
   if (stop) return stop;
@@ -533,7 +533,7 @@ async function closeScene(env: Env, adventure: Adventure, body: Record<string, u
     picked.push({ meter, text: trigger.text, change: item.change as number });
   }
   const lowers = picked.filter((p) => p.change < 0).length;
-  if (lowers > (scene.downtime ? 1 : 0)) return error(400, scene.downtime ? "One recovery per downtime scene" : "Only a downtime scene brings the meters down");
+  if (lowers > 1) return error(400, "One recovery per scene");
   for (const p of picked) to[p.meter] += p.change;
   for (const m of METERS) to[m] = Math.min(MAX_METER, Math.max(0, to[m]));
   const job = scene.downtime && (await env.DB.prepare("SELECT kind FROM solo_event WHERE campaign_id = ? AND kind IN ('take', 'finish') AND seq < ? ORDER BY seq DESC LIMIT 1").bind(adventure.id, scene.seq).first<{ kind: EventKind }>());
