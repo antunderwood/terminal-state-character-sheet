@@ -665,7 +665,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   function applyLock() {
     var play = modeOn && mode === "play";
     // Clear sheet, New session and Re-run auto-fill could wipe a locked character: only in Edit mode.
-    ["ns", "nc", "ra", "clr"].forEach(function (id) { var b = document.getElementById(id); if (b) b.style.display = play ? "none" : ""; });
+    ["ns", "nc", "nsq", "nsh", "ra", "clr"].forEach(function (id) { var b = document.getElementById(id); if (b) b.style.display = play ? "none" : ""; });
     document.querySelectorAll("[data-k]:not(.tg)").forEach(function (f) {
       var locked = f.hasAttribute("data-ts-lock");
       if (play && !locked) {
@@ -1104,7 +1104,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     helpers.appendChild(clear);
     var weapons = el("div");
     weapons.append(line("Shoot", "ts-dice-shoot", shoot), line("Melee", "ts-dice-melee", melee), line("Thrown", "ts-dice-thrown", thrown), el("div", "Thrown or sneak attacks: adds the die to Agility or Stealth."), line("Drive", "ts-dice-drive", drive), line("Attribute", "ts-dice-swap", swap), line("Hacking", "ts-dice-datalink", datalink), el("div", "Hacking adds to Datamine, Persuade and Drive, but not for a bought app."));
-    options.append(summary, stepper("Steps", "steps", -MAX_STEPS, MAX_STEPS), weapons, helpers, stepper("Style", "style", 0, MAX_STYLE_SPEND), el("div", "Each Style is 1 success, and the roll cannot be pushed."), line("Passive", "ts-dice-passive", passive, el("span", "Reacting, not acting: cannot be pushed.")));
+    options.append(summary, stepper("Steps", "steps", -MAX_STEPS, MAX_STEPS), weapons, helpers, el("div", "Press the skill die of each person who helps you, up to 3. Their successes add to yours. Helping costs them the same kind of action, slow or fast."), stepper("Style", "style", 0, MAX_STYLE_SPEND), el("div", "Each Style is 1 success, and the roll cannot be pushed."), line("Passive", "ts-dice-passive", passive, el("span", "Reacting, not acting: cannot be pushed.")));
     options.insertBefore(el("div", "Each Step up raises your higher die first. Each Step down lowers your lower die first."), weapons);
     p.append(tray, how, free, options);
     document.body.appendChild(p);
@@ -1244,7 +1244,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     }
     if (!q.check && q.pride && !r.success) dice.detail.textContent += " Your Pride failed you: remove it, and play a full session before you choose another (p.31).";
     dice.push.textContent = "";
-    if (canPride(entry)) dice.push.appendChild(prideButton(entry));
+    if (canPride(entry)) dice.push.append(prideButton(entry), el("p", "If your Pride fits this moment, roll again with an extra D12, once a session. If it still fails, you lose your Pride."));
     if (!canPush(entry)) return;
     dice.push.appendChild(pushButton(entry, function (pushed, message) {
       if (pushed) { land(pushed, startRoll(entry.label)); return; }

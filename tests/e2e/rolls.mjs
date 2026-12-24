@@ -113,7 +113,7 @@ await w(1500);
 await roll('shoot');pick('ts-dice-swap','own');await roll('shoot');await roll('mv');pick('ts-dice-thrown','mw');await roll('agility');
 o.twice=null;for(let i=0;i<40&&o.twice===null;i++){await roll('fix');const b=()=>document.querySelector('#ts-roll-push-slot .ts-roll-push');if(!b())continue;b().click();await w(300);await done();if(!b()){o.twice='missing';break}o.again=b().textContent;b().click();await w(300);await done();o.twice=!!b();}
 for(let i=0;i<60&&!id('ts-roll-pride');i++)await roll('agility');
-o.pride=!!id('ts-roll-pride');id('ts-roll-pride').click();await w(300);await done();o.prideText=id('ts-dice-detail').textContent;
+o.pride=!!id('ts-roll-pride')&&/you lose your Pride/.test(id('ts-roll-push-slot').textContent);id('ts-roll-pride').click();await w(300);await done();o.prideText=id('ts-dice-detail').textContent;
 o.used=document.querySelector('[data-k="pdx"]').classList.contains('on');o.pushAfter=!!document.querySelector('#ts-roll-push-slot button');
 document.querySelector('[data-k="vMnvr"]').value='';row('mv').click();await w(200);o.noMnvr=id('ts-dice-detail').textContent;
 `, { budget: 120000 });
