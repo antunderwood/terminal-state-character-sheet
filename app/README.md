@@ -45,7 +45,10 @@ JSON over HTTP. Tokens are sent in the `x-link-token` header, never in the URL.
 | `GET /api/party` with a Join or Edit token | 200 `{characters: [{name, concept, profession, humanityType, mine}]}` for the live characters of that Campaign, `mine` true only for the caller's own character (Edit token); 403 `The GM has not shared the party` while the party view is off, and 403 for a GM token. Never returns sheet data, vitals, Rep, Cred or times |
 | `GET /api/join` with a Join token | 200 `{id, name, partyView}` of the Campaign |
 | `POST /api/join` with a Join token | 201 `{id, editLink}`; creates a character in that Campaign: blank, or the body `{"sheet": {...}}` imports a sheet JSON file (validated and size capped like a save, summary columns computed, a file without `_v` is fine; 400 for a sheet that fails the shape check below, 413 over 1,000,000 characters, nothing created on error). The link (`<origin>/#edit=<token>`) is returned this once; only its hash is stored |
-| `GET /api/characters` signed in | 200 `{email, characters: [{id, name, concept, profession, campaignId, campaign, kind}]}`: every live character in the Campaigns and adventures saved to that address (`kind` is `campaign` or `solo`). Signed out, `email` is null and the list empty |
+| `GET /api/characters` signed in | 200 `{email, characters: [{id, name, concept, profession, campaignId, campaign, kind}]}`: every live character in the Campaigns and adventures saved to that address, or on its shelf (`kind` is `campaign`, `solo` or `shelf`). Signed out, `email` is null and the list empty |
+| `POST /api/characters` signed in, body empty or `{"sheet": {...}}` | 201 `{id}`; adds a character to the person's shelf, outside any Campaign (ADR 0010). 401 signed out |
+| `DELETE /api/characters/<id>` or `POST /api/characters/<id>/restore` signed in | 204; removes a character from the shelf, or puts it back within 30 days. 404 for any other character |
+| any Edit link endpoint, signed in, with `x-character: <id>` and no token | as with that character's Edit token, if it is on the person's shelf; otherwise 401 |
 | `POST /api/join`, `/api/roster/characters` or `/api/solo/crew`, signed in, body `{"from": "<id>"}` | as with `{"sheet": ...}`, with a copy of that character's stored sheet. The id must be on the list above, otherwise 404 and nothing is created (ADR 0009) |
 | `GET /api/character` with an Edit token | 200 `{sheet, rev, id, campaign}` for that token's own character; `campaign` is as in `GET /api/join` |
 | `PUT /api/character` with an Edit token, body `{"sheet": {...}, "baseRev": <rev>}` or `{"sheet": {...}, "overwrite": true}` | 200 `{rev}`; replaces the sheet and increments `rev`. With `baseRev`, the save only happens if that is still the current revision, otherwise 409 `{error, rev}` with the current revision and nothing written (one atomic UPDATE). `overwrite: true` saves on top of whatever is current. One of the two is required (else 400). Sheets over 1,000,000 characters get 413, a sheet that fails the shape check gets 400 |
@@ -127,6 +130,8 @@ Sheet shape check (imports and saves): every value is a string, boolean or numbe
 
 Migration `0009_sign_in.sql` adds `saved_campaign` (the one address a Campaign or adventure is saved to), `sign_in_token` and `session` (hashed, expiring) and `sign_in_send` (what was sent, for the limits). The daily cron purges what has expired and send records older than a day. See ADR 0004.
 
+Migration `0017_shelf.sql` adds `shelf`, the campaign row that holds an address's characters outside any Campaign. See ADR 0010.
+
 A Character record (migration `0002_character.sql`) keeps the sheet JSON as TEXT, its schema version (the sheet's `_v`), `rev`, and created and updated times. `rev` is the revision: saves state which one they are based on and a stale save is rejected (see the API table).
 
 Migration `0003_roster_columns.sql` adds summary columns (name, concept, profession, humanity type, social status, health, resolve, firewall, rep, cred) that the Worker recomputes from the sheet on every save (`src/roster.ts`), in the same statement as the save, so the Roster never parses sheet JSON. Health, Resolve and Firewall are the maximum minus the ticked damage boxes within the maximum. There is no backfill (nothing was deployed before the columns existed): a character saved before them, only possible in a dev database, shows blank summary values until its next save.
@@ -135,6 +140,7 @@ In the browser the host script exposes `window.TSHost` (`link`, `api(path, init)
 
 - No link in the address: opens the start page (`src/account-script.ts`), with sign-in, Your campaigns (what is saved to the signed-in email, solo adventures included) and Your characters, Create a Campaign, Play solo and Use the sheet on its own. Create a Campaign shows the GM link and the Join link, with Copy buttons, and "Open the GM dashboard" switches to the GM link. The Join link stays on the dashboard; the GM link is not shown again. The badge bottom right leads back from the plain sheet.
 - `#signin=<token>`: from an email. A button signs in, then the start page opens. The sheet saved in this browser is left alone.
+- `#mine=<id>`: a character on the signed-in person's shelf, with Back to start page in place of a link. `&build`, as New character on the start page adds, starts the builder.
 - `#campaign=<id>`: the GM dashboard for someone signed in, opened from the start page. Without a session it goes back there. With `&character=<id>` it opens that character first.
 - Import from my characters (GM dashboard, Join dialog when signed in with characters elsewhere, and the solo page's Crew panel): lists the characters in the person's other Campaigns and adventures and copies the chosen one here.
 - `#join=<token>`: checks the link, then names the Campaign and offers any character already made for it on this device ("Continue as"), Build a new character or Import a sheet file (the file goes up in the same request as the join), creates it, shows the Edit link (with a warning and a copy button), switches the address bar to `#edit=<token>`, then starts the character builder. An imported character skips the builder.
@@ -164,7 +170,7 @@ Export: the sheet's own Save to file button works unchanged in the app (it downl
 
 `node tests/e2e/join.mjs` checks sharing and joining: the Join link and new Players on the dashboard, a Player's first and later visits, links that do not work, changes reaching an open sheet, and the phone layout.
 
-`node tests/e2e/sign-in.mjs` checks the start page, signing in and out, a used link, saving and opening Campaigns and adventures, listing characters and importing them between a group and a solo adventure, replacing a lost GM link, and a site without email set up. A local server stands in for Resend.
+`node tests/e2e/sign-in.mjs` checks the start page, signing in and out, a used link, saving and opening Campaigns and adventures, listing characters and importing them between a group and a solo adventure, making one on the start page, replacing a lost GM link, and a site without email set up. A local server stands in for Resend.
 
 `node tests/e2e/create-campaign.mjs` checks creating a Campaign from the start page: the dialog makes one, shows the GM and Join links and can be cancelled; the sheet can be used on its own; and the start page is skipped when the address carries a link.
 

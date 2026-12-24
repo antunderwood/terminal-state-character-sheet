@@ -23,7 +23,7 @@ o.said=$1('#ts-start .ts-signin [role=status]').textContent;`);
   check("asking for a link sends one email", /Check your inbox/.test(asked.said) && mails.length === 1, { asked, mails });
   const opened = await dump(lastLink(), PRE + `
 await w(300);o.before=!$1('#ts-start');btn('Sign in','#ts-host-dialog').click();await w(1000);
-o.header=$1('#ts-start header').textContent;o.hash=location.hash;o.empty=/Your campaignsNone yet/.test($1('#ts-start').textContent)&&/Your charactersNone yet/.test($1('#ts-start').textContent);
+o.header=$1('#ts-start header').textContent;o.hash=location.hash;o.empty=/Your campaignsNone yet/.test($1('#ts-start').textContent)&&/Your charactersNew character/.test($1('#ts-start').textContent);
 o.kept=JSON.parse(localStorage.getItem('terminal-state-sheet')||'{}').name;`, KEEP);
   check("the emailed link signs in once its button is pressed", opened.before && /ada@example\.com/.test(opened.header) && opened.hash === "" && opened.empty, opened);
   check("the sheet saved in this browser is left alone", opened.kept === "Kept", opened);
@@ -94,13 +94,32 @@ const f=document.createElement('iframe');f.style.cssText='position:fixed;top:0;l
 const d=f.contentDocument;d.getElementById('ts-gm-own').click();await w(1000);const b=d.getElementById('ts-pick').getBoundingClientRect();o.left=b.left;o.right=b.right;o.wide=d.getElementById('ts-pick').scrollWidth-d.getElementById('ts-pick').clientWidth;o.rows=d.querySelectorAll('#ts-pick li').length;`);
   check("the import dialog fits a phone", small.rows === 1 && small.left >= 0 && small.right <= 320 && small.wide <= 0, small);
 
-  // 5. Signed out: nothing is listed, and a saved address does not open.
+  // 5. A new character of one's own, from the start page: built outside any Campaign, then used in one.
+  // The new address reloads the page, and this code runs again there.
+  const built = await dump("", PRE + `
+await w(500);if(!location.hash){$1('[aria-label="Create a new character"]').click();await w(5000);}
+o.builder=document.body.classList.contains('bo');o.hash=location.hash;o.edit=$1('#ts-mode-edit').getAttribute('aria-pressed');
+const n=$1('[data-k=name]');n.value='Nova';n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));await w(2000);
+o.badge=$1('#ts-host-status').textContent;o.back=$1('#ts-to-journal').textContent;o.myLink=!!$1('#ts-mylink-btn');o.recent=localStorage.getItem('ts-recent');`);
+  check("New character opens its own sheet with the builder started, once, and the character saves", built.builder && built.edit === "true" && /^#mine=[\w-]+$/.test(built.hash) && built.badge === "Saved", built);
+  check("its way back is the start page, with no link to keep", /Back to start page/.test(built.back) && !built.myLink && !/Nova/.test(built.recent ?? ""), built);
+  const mineList = await dump("", PRE + `
+await w(500);const rows=()=>[...document.querySelectorAll('#ts-characters li')].map(l=>l.textContent);o.rows=rows();o.camps=document.querySelectorAll('#ts-start a[href^="/#campaign="]:not([href*=character])').length;
+$1('[aria-label="Delete Nova"]').click();await w(600);o.gone=rows()[1];$1('[aria-label="Put back Nova"]').click();await w(600);o.back=rows()[1];`);
+  check("the start page lists it, not in a campaign, and can delete it and put it back", /Nova.*Not in a campaign/.test(mineList.rows?.[1]) && mineList.camps === 1 && /Deleted/.test(mineList.gone) && /Nova.*Open/.test(mineList.back), mineList);
+  const used = await dump(mine.slice(1), PRE + `
+await w(500);$1('#ts-gm-own').click();await w(500);$1('[aria-label="Import Nova"]').click();await w(1000);btn('I have copied it','#ts-host-dialog').click();await w(1000);o.roster=$1('#ts-gm table').textContent;`);
+  check("it can be imported into a Campaign", /Nova/.test(used.roster), used);
+  const lost = await dump("#mine=nobody", PRE + `await w(1000);o.text=$1('#ts-host-dialog').textContent;`);
+  check("a character that is not there leads to the start page", /Sign in on the start page/.test(lost.text) && /Go to the start page/.test(lost.text), lost);
+
+  // 6. Signed out: nothing is listed, and a saved address does not open.
   const out = await dump("", PRE + `await w(300);btn('Sign out','#ts-start').click();await w(800);o.text=$1('#ts-start').textContent;o.listed=listed();o.people=$1('#ts-characters').textContent;`);
   check("signing out clears the list", /signed out/.test(out.text) && !/E2E saved/.test(out.text) && out.listed.length === 1 && out.people === "", out);
   const shut = await dump(mine.slice(1), PRE + `await w(500);o.text=$1('#ts-start').textContent;o.gm=!!$1('#ts-gm');`);
   check("a saved Campaign's address needs signing in", /Sign in, then open the Campaign/.test(shut.text) && !shut.gm, shut);
 
-  // 6. A GM who is not signed in saves an older Campaign from its dashboard.
+  // 7. A GM who is not signed in saves an older Campaign from its dashboard.
   const { gm } = await campaign("E2E older");
   await dump("#gm=" + gm, PRE + `await w(500);$1('#ts-save input').value='bob@example.com';btn('Email me a sign-in link','#ts-save').click();await w(1000);`);
   const saved = await dump(lastLink(), SIGN_IN + `o.listed=listed();`);
@@ -112,7 +131,7 @@ const d=f.contentDocument;d.getElementById('ts-gm-own').click();await w(1000);co
   close();
 }
 
-// 7. Without a Resend key there is no sign-in form, and the dashboard says to keep the link.
+// 8. Without a Resend key there is no sign-in form, and the dashboard says to keep the link.
 forgetCookie();
 await start({ RESEND_API_KEY: "" });
 try {

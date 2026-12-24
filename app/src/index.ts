@@ -1,6 +1,6 @@
 import sheet from "../../terminal-state-character-sheet.html";
 import { HOST_SCRIPT } from "./host-script";
-import { MAX_SHEET_CHARS, insertCharacter, listOwn, readImport } from "./characters";
+import { MAX_SHEET_CHARS, handleOwn, insertCharacter, readImport, shelfCharacter } from "./characters";
 import { summarise } from "./roster";
 import { sheetProblem } from "./sheet-validation";
 import { handlePush, handleRolls, purgeRolls } from "./rolls";
@@ -67,9 +67,10 @@ type Caller =
 // response: 401 for a missing or unknown token. Without a token, a signed-in caller is the GM of a
 // Campaign saved to their address, named in x-campaign.
 async function identify(request: Request, env: Env): Promise<Caller | Response> {
-  // The sheet of a solo adventure's crew: the adventure opens it, so there is no Edit link to keep (ADR 0006).
+  // The sheet of a solo adventure's crew, which the adventure opens (ADR 0006), or of a character on the signed-in
+  // person's shelf (ADR 0010): there is no Edit link to keep.
   const crew = request.headers.get("x-character");
-  if (crew) return (await soloCharacter(request, env, crew)) ?? error(401, "Unknown link token");
+  if (crew) return (await soloCharacter(request, env, crew)) ?? (await shelfCharacter(request, env, crew)) ?? error(401, "Unknown link token");
   const token = request.headers.get("x-link-token");
   if (!token) {
     const id = await savedCampaignId(request, env);
@@ -379,7 +380,8 @@ export default {
     if (isSoloPath(pathname)) return handleSolo(request, env, pathname);
     const account = await handleAccount(request, env, pathname);
     if (account) return account;
-    if (pathname === "/api/characters" && request.method === "GET") return listOwn(request, env);
+    const own = await handleOwn(request, env, pathname);
+    if (own) return own;
     if (pathname === "/api/campaigns" && request.method === "POST") return createCampaign(request, env);
     if (pathname === "/api/campaign" && request.method === "GET") return showCampaign(request, env);
     if (pathname === "/api/join" && request.method === "GET") return showJoin(request, env);
