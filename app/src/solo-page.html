@@ -65,6 +65,8 @@ main{padding:16px}#edge-up{position:fixed;inset:calc(var(--bar) + 12px) 12px aut
 .die{flex:none;width:46px;height:53px;background:var(--cyan);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:grid;place-items:center;font-size:18px;font-weight:800}
 .card button{align-self:flex-start}.card.sheet-roll{background:#fff;box-shadow:inset 0 0 0 2px var(--ink)}.sheet-roll .die,.system .die{background:var(--ink);color:#fff}.card.system{background:var(--grey)}.meta{font-size:11px}.a{font-size:16px;font-weight:800}.q,.dice,.say{font:400 14px/1.45 var(--mono);letter-spacing:0}.dice{font-size:12px;color:#333}
 .twist{border-top:1px solid #8fcfe8;padding-top:8px;margin-top:4px;font:400 14px/1.45 var(--mono);letter-spacing:0}.twist b{display:block;font:800 14px Orbitron,sans-serif}
+.next{font:600 13px/1.45 Orbitron,sans-serif}
+button.tw{display:inline;font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;border-bottom:2px dotted currentColor;min-height:0;padding:0;text-align:left}button.q-tip{min-height:28px;min-width:28px;padding:0;font-size:12px}.tt{display:block;flex-basis:100%;font:400 13px/1.45 var(--mono);letter-spacing:0;text-transform:none;border-left:4px solid var(--ink);padding-left:10px;margin:4px 0}
 .move{font:400 13px/1.45 var(--mono);letter-spacing:0;border-left:4px solid #ccc;padding:2px 0 2px 12px}
 .note,.ProseMirror{font:400 16px/1.65 var(--mono);letter-spacing:0;overflow-wrap:anywhere}
 .note>*,.ProseMirror>*{margin:0 0 .8em}.note>:last-child,.ProseMirror>:last-child{margin-bottom:0}
@@ -88,7 +90,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}legend,.label{padding:0;font-si
 .pick label{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid var(--ink);margin-bottom:3px;font-weight:600;font-size:12px;cursor:pointer}
 .pick label:hover{background:var(--pale)}.pick input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;min-height:0;cursor:pointer}
 .pick label:has(:checked){background:var(--ink);color:#fff}.pick label:has(:focus-visible){outline:3px solid var(--cyan);outline-offset:1px;z-index:1}
-#meter{display:flex;gap:3px}#meter label{flex:1 1 0;justify-content:center;text-align:center;min-height:46px;padding:4px;line-height:1.25;margin:0}
+#meter{display:flex;gap:3px}#meter small{display:block;font-size:10px;font-weight:400}#meter label{flex:1 1 0;justify-content:center;text-align:center;min-height:46px;padding:4px;line-height:1.25;margin:0}
 label.tick{display:flex;gap:10px;align-items:center;min-height:32px;font-size:12px}
 #open-question{background:var(--pale);padding:14px;display:flex;flex-direction:column;gap:10px}
 #go{flex:2;min-height:48px}#keywords{flex:1.4;min-height:48px;padding:0 10px}
@@ -117,11 +119,12 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
 .panel{padding:16px}h1{font-size:22px}#steps{gap:2px}#steps li{font-size:11px;padding:8px 0;word-spacing:100vw}.items+.add input{font-size:14px}
 #phone{flex-wrap:wrap;column-gap:8px}#phone p{flex:1 0 100%}#phone-ask,#phone-table{display:block;flex:1 1 0}#menu{display:block;margin-left:auto}header:not(.out)>:not(a):not(span):not(#menu){display:none}
 #asking{display:none}.sheet #asking{display:flex;position:fixed;inset:auto 0 0 0;z-index:7;max-height:92dvh;overflow-y:auto;box-shadow:0 0 0 100vh rgba(17,17,17,.55)}.sheet #sheet-close{display:block}}
+@media(max-width:400px){#steps li{font-size:10px;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}#steps li:nth-child(3){flex:1.3}}
 /* Someone else's adventure, by a view-only link */
 #view{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;max-width:1180px;margin:0 auto;align-items:start}#view aside{display:flex;flex-direction:column;gap:14px;position:sticky;top:calc(var(--bar) + 16px);max-height:calc(100vh - var(--bar) - 32px);overflow-y:auto}
 #view #view-story{gap:14px;padding:20px 28px 28px}#view aside ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0;overflow-wrap:anywhere}#view .finished{color:#555;text-decoration:line-through}
 @media(max-width:800px){#view{display:flex;flex-direction:column;align-items:stretch;gap:8px}#view #view-story{padding:16px}#view aside{position:static;max-height:none}}
-@media print{#view{display:block}header,.side,#left,#tools,#steps,#next,#check-now,#closing,#lie-now,#spend-now,#phone,.gap,#notice,.written>button{display:none!important}#play{display:block}}
+@media print{#view{display:block}.next,.q-tip,.tt{display:none!important}.tw{border-bottom:0!important}header,.side,#left,#tools,#steps,#next,#check-now,#closing,#lie-now,#spend-now,#phone,.gap,#notice,.written>button{display:none!important}#play{display:block}}
 </style>
 </head>
 <body>
@@ -144,8 +147,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
 <div id="play" hidden>
   <div class="side" id="left">
     <section class="panel fold" id="pressure" aria-label="Pressure"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Pressure</span></button></h2>
-      <div class="meters stack" style="gap:16px"><div class="meter"><div><strong id="l-surveillance">Surveillance</strong><button type="button" data-m="surveillance" data-by="-1" aria-label="Lower surveillance">-</button><output id="surveillance" aria-labelledby="l-surveillance">0</output><button type="button" data-m="surveillance" data-by="1" aria-label="Raise surveillance">+</button></div><div class="bars" id="surveillance-bars" aria-hidden="true"></div><p class="hint" id="surveillance-is"></p></div><div class="meter"><div><strong id="l-survival">Survival</strong><button type="button" data-m="survival" data-by="-1" aria-label="Lower survival">-</button><output id="survival" aria-labelledby="l-survival">0</output><button type="button" data-m="survival" data-by="1" aria-label="Raise survival">+</button></div><div class="bars" id="survival-bars" aria-hidden="true"></div><p class="hint" id="survival-is"></p></div>
-      <div class="meter" id="edge-meter"><div><strong id="l-edge">System Edge</strong><button type="button" data-edge="-1" aria-label="Lower System Edge">-</button><output id="edge" aria-labelledby="l-edge">0</output><button type="button" data-edge="1" aria-label="Raise System Edge">+</button></div><div class="bars" id="edge-bars" aria-hidden="true"></div><p class="hint" id="edge-is"></p><button type="button" id="edge-empty">Job done, downtime taken: empty it</button></div></div>
+      <div class="meters stack" style="gap:16px"><div class="meter"><div><strong id="l-surveillance">Surveillance</strong><button type="button" data-m="surveillance" data-by="-1" aria-label="Lower surveillance">-</button><output id="surveillance" aria-labelledby="l-surveillance">0</output><button type="button" data-m="surveillance" data-by="1" aria-label="Raise surveillance">+</button></div><div class="bars" id="surveillance-bars" aria-hidden="true"></div><p class="hint"><span id="surveillance-is"></span> <button type="button" class="q-tip" aria-expanded="false" aria-label="What is Surveillance?" data-tip="How closely the system is watching. From level 3 it steps down your TECH and COOL rolls.">?</button></p></div><div class="meter"><div><strong id="l-survival">Survival</strong><button type="button" data-m="survival" data-by="-1" aria-label="Lower survival">-</button><output id="survival" aria-labelledby="l-survival">0</output><button type="button" data-m="survival" data-by="1" aria-label="Raise survival">+</button></div><div class="bars" id="survival-bars" aria-hidden="true"></div><p class="hint"><span id="survival-is"></span> <button type="button" class="q-tip" aria-expanded="false" aria-label="What is Survival?" data-tip="How close you are to collapse. From level 3 it steps down your BODY and FLEX rolls.">?</button></p></div>
+      <div class="meter" id="edge-meter"><div><strong id="l-edge">System Edge</strong><button type="button" data-edge="-1" aria-label="Lower System Edge">-</button><output id="edge" aria-labelledby="l-edge">0</output><button type="button" data-edge="1" aria-label="Raise System Edge">+</button></div><div class="bars" id="edge-bars" aria-hidden="true"></div><p class="hint"><span id="edge-is"></span> <button type="button" class="q-tip" aria-expanded="false" aria-label="What is System Edge?" data-tip="Every Style you spend gives the system 1 Edge. At 3 or more it is armed: it spends at the start of each scene and after any twist.">?</button></p><button type="button" id="edge-empty">Job done, downtime taken: empty it</button></div></div>
       <form id="sector-form" class="stack"><label class="label" for="sector" style="margin:0">Set both meters from a sector (core p.172 to 215)</label><div class="row" style="flex-wrap:nowrap"><select id="sector"></select><button>Set</button></div></form>
     </section>
     <section class="panel fold" id="crew" aria-label="Crew"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Crew</span></button></h2><p class="hint" id="crew-none">Add who you play. Their sheets open from here, and what they roll is told in the story.</p><div id="members"></div>
@@ -212,8 +215,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
         <div id="open-question" hidden><p class="plain">That needs more than a yes or no. Search for keywords: two words for you to read into the story. No odds to choose.</p><button type="button" class="main" id="search-now">Search keywords</button><button type="button" id="yes-no-after-all">It is a yes or no question</button></div>
         <div id="yes-no" class="stack" style="gap:14px">
         <fieldset class="pick" id="confidence"><legend>2. How likely is a YES?</legend></fieldset>
-        <fieldset class="pick"><legend>3. What is it about?</legend><div id="meter"><label>People, systems<input type="radio" name="meter" value="surveillance" checked></label><label>Physical<input type="radio" name="meter" value="survival"></label><label>Could be either<input type="radio" name="meter" value="higher"></label></div><p class="hint" id="twist-at" style="margin-top:6px"></p></fieldset>
-        <label class="tick" id="stranger-line" hidden><input type="checkbox" id="stranger">About whether a stranger trusts you: one die lower at surveillance 4 or more</label>
+        <fieldset class="pick"><legend>3. What is it about?</legend><div id="meter"><label><span>People, systems <small>(Surveillance)</small></span><input type="radio" name="meter" value="surveillance" checked></label><label><span>Physical <small>(Survival)</small></span><input type="radio" name="meter" value="survival"></label><label><span>Could be either <small>(the higher meter)</small></span><input type="radio" name="meter" value="higher"></label></div><p class="hint" id="twist-at" style="margin-top:6px"></p></fieldset>
+        <label class="tick" id="stranger-line" hidden><input type="checkbox" id="stranger">About a stranger's hostility or suspicion: one die lower at surveillance 4 or more</label>
         <div class="stack" id="by-line" hidden><label class="label" for="by" style="margin:0">Who asks? The Style is theirs</label><select id="by"></select></div>
         <label class="tick"><input type="checkbox" id="styled"><span>Spend 1 Style: one step up, no push</span></label><p class="hint" id="styled-why" hidden></p>
         <div class="row" id="typed" hidden></div>
@@ -426,8 +429,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     });
     $("stranger-line").hidden = state.surveillance < 4;
     showLevels();
-    var level = about() === "higher" ? Math.max(state.surveillance, state.survival) : state[about()];
-    $("twist-at").textContent = level ? "A final roll of " + level + " or less also brings a twist." : "No twists while this meter is 0.";
+    var on = about() === "higher" ? (state.survival > state.surveillance ? "survival" : "surveillance") : about(), level = state[on];
+    $("twist-at").textContent = level ? METER[on] + " is " + level + ", so a final roll of " + level + " or less also brings a twist." : "No twists while " + (about() === "higher" ? "both meters are" : METER[on] + " is") + " 0.";
   }
   function edgeNow(edge) { return "System Edge is now " + edge + (edge >= 3 ? ": armed" : "") + "."; }
   // Says so when the Edge has gone up, over everything, the dice included.
@@ -576,7 +579,11 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   function printedDoctrine() { return $("doctrine-from").selectedOptions[0].parentNode === $("doctrine-from").lastElementChild; }
   function doctrineList(d, name) {
     var list = el("dl", null, { "class": "offer" });
-    [["Prefers", d.prefers], ["Breaks", d.breaks], ["Never", d.never]].forEach(function (x) { list.append(el("dt", x[0]), el("dd", x[1])); });
+    [["Prefers", d.prefers, "What they do when nothing forces a choice."], ["Breaks", d.breaks, "What makes them retreat, surrender or escalate."], ["Never", d.never, "The line they won't cross, and your possible way out."]].forEach(function (x) {
+      var says = el("dd", x[1]);
+      if (name) says.append(" ", helpButton(x[0], x[2]));
+      list.append(el("dt", x[0]), says);
+    });
     if (name) list.prepend(el("strong", name));
     return list;
   }
@@ -680,9 +687,58 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   function diceLine(data, extra) {
     return el("p", [diceText(data.dice) + (data.typed ? " (your dice)" : "")].concat(extra, data.style ? "Highest roll: gain 1 Style" : []).join(". ") + ".", { "class": "dice" });
   }
-  function twistBlock(twist) {
+  // ---- Help that opens on a press ----
+  var WORDS = /* setting words */[].map(function (w) { return { means: w[2], find: new RegExp("(^|[^\\w-])(" + w[1] + ")(?![\\w-])", w[0] === w[0].toUpperCase() ? "" : "i") }; });
+  function helpButton(what, text) { return el("button", "?", { type: "button", "class": "q-tip", "aria-expanded": "false", "aria-label": "What is " + what + "?", "data-tip": text }); }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-tip]");
+    if (!b) return;
+    var box = b.parentNode, open = b.getAttribute("aria-expanded") === "true";
+    box.querySelectorAll(":scope > .tt").forEach(function (t) { t.remove(); });
+    box.querySelectorAll(":scope > [data-tip]").forEach(function (t) { t.setAttribute("aria-expanded", "false"); });
+    if (open) return;
+    b.setAttribute("aria-expanded", "true");
+    box.append(el("span", b.dataset.tip, { "class": "tt", role: "status" }));
+  });
+  // Marks the first use of each setting word in PROXIE's own text. What the player wrote is left alone.
+  function markWords(parts) {
+    if (viewing) return parts;
+    var left = WORDS.slice();
+    parts.forEach(function (part) {
+      if (part.matches(".dice")) return;
+      var walk = document.createTreeWalker(part, NodeFilter.SHOW_TEXT), texts = [];
+      while (walk.nextNode()) if (!walk.currentNode.parentNode.closest(".dice,.next,button,b,dt")) texts.push(walk.currentNode);
+      texts.forEach(function (text) {
+        for (var i = 0; i < left.length; i++) {
+          var m = left[i].find.exec(text.data);
+          if (!m) continue;
+          var word = text.splitText(m.index + m[1].length), rest = word.splitText(m[2].length);
+          word.replaceWith(el("button", m[2], { type: "button", "class": "tw", "aria-expanded": "false", "data-tip": left[i].means }));
+          left.splice(i, 1);
+          texts.push(rest);
+          i = -1;
+        }
+      });
+    });
+    return parts;
+  }
+  // What to do with a result (pp.7, 9 and 17), only while it is the newest one.
+  function advice(text) { return el("p", text, { "class": "next" }); }
+  function newest(event) {
+    var root = event.data.queryId || event.id;
+    return !viewing && !state.events.some(function (e) { return e.seq > event.seq && e.data.queryId !== root && ["query", "keywords", "spend", "scene", "close"].indexOf(e.kind) >= 0; });
+  }
+  // The scene's Check is settled by its question, or by the push or the accepted NO that follows.
+  function checkAdvice(event) {
+    var d = event.data, query = event.kind === "query" ? event : (event.kind === "push" || event.kind === "accept") && eventOf(d.queryId);
+    if (!query || !query.data.check || event.kind === "query" && d.open) return "";
+    if (/^yes/.test(d.answer || "no")) return "The scene opens as you framed it. Play.";
+    if (d.twist || query.data.twist) return "Something is different, and the twist is what is different.";
+    return "Something is different: arrival, timing, who is here, or what state the place is in. Pull keywords or ask PROXIE follow-up questions until it takes shape.";
+  }
+  function twistBlock(twist, now) {
     var d = el("div", null, { "class": "twist" });
-    d.append(el("b", "Twist: " + twist.name), twist.text, el("div", METER[twist.meter] + " twist, D10 = " + twist.roll, { "class": "dice" }));
+    d.append(el("b", "Twist: " + twist.name), twist.text, now ? advice("Bring this in now or at the next natural beat. It lands in this scene, so do not save it or soften it.") : "", el("div", METER[twist.meter] + " twist, D10 = " + twist.roll, { "class": "dice" }));
     return d;
   }
   function choices(query) {
@@ -704,13 +760,15 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (event.kind === "table") parts.push(diceLine(d, []));
     if (event.kind === "surface") parts.push(el("p", d.lie.text, { "class": "say" }));
     if (event.kind === "keywords") parts.push(el("p", "D66 = " + d.action.dice.join("") + " and " + d.subject.dice.join("") + (d.rerollOf ? ". Second and last search." : "."), { "class": "dice" }));
+    if (event.kind === "keywords" && newest(event)) parts.push(advice("Take the first meaning that causes a problem."));
     if (event.kind === "query") parts.push(diceLine(d, [d.styled ? "1 Style spent: one step up, no push. The system gains 1 Edge" + (d.edge ? ", now " + d.edge + (d.edge >= 3 ? ": armed" : "") : "") : "", stranger(d) ? "One die lower for a stranger" : ""].filter(Boolean)));
     if (event.kind === "spend") parts.push(el("p", d.text, { "class": "say" }), el("p", "D10 = " + d.roll + (d.typed ? " (your die)" : "") + ". Edge " + d.from + " to " + d.to + (d.sentience ? ". AI sentience is now " + d.sentience : "") + ".", { "class": "dice" }));
     if (event.kind === "push") parts.push(diceLine(d, d.raised ? [METER[d.meter] + " +1"] : []));
     if (d.answer && ANSWER[d.answer][1]) parts.unshift(el("p", ANSWER[d.answer][1], { "class": "say" }));
-    if (d.twist) parts.push(twistBlock(d.twist));
+    if (newest(event) && checkAdvice(event)) parts.push(advice(checkAdvice(event)));
+    if (d.twist) parts.push(twistBlock(d.twist, newest(event)));
     if (d.twistSpends) parts.push(el("p", "This twist is what the armed system does as the scene starts. It costs no Edge.", { "class": "dice" }));
-    return parts;
+    return markWords(parts);
   }
   function stranger(d) {
     function at(name) { return CONFIDENCE.findIndex(function (c) { return c[0] === name; }); }
@@ -774,7 +832,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (event.kind === "roll") return rollCard(event);
     if (event.kind === "close") return el("p", "The scene closes. " + (METERS.filter(function (m) { return d.from[m] !== d.to[m]; }).map(function (m) { return METER[m] + " " + d.from[m] + " to " + d.to[m]; }).concat(d.emptied ? "System Edge " + d.emptied + " to 0, the job is behind you" : []).join(", ") || "The meters stay as they are") + "." + (d.triggers.length ? " " + d.triggers.map(function (t) { return t.text + " (" + signed(t.change) + ")"; }).join(". ") + "." : ""), { "class": "move" });
     if (event.kind === "debrief") return el("p", "Debrief. " + d.members.map(function (m) { return m.name + ": AP " + signed(m.ap) + ", Rep " + signed(m.rep); }).join(". ") + ". Mark it on the sheet.", { "class": "move" });
-    if (event.kind === "take") return el("p", "The job is taken, and its lie is held." + (d.meters ? " Meters set for " + state.events.filter(function (e) { return e.id === d.jobId; })[0].data.location.name + ": Surveillance " + d.meters.surveillance + ", Survival " + d.meters.survival + "." : ""), { "class": "move" });
+    if (event.kind === "take") return el("p", "The job is taken, and its lie is held." + (d.meters ? " Meters set for " + state.events.filter(function (e) { return e.id === d.jobId; })[0].data.location.name + (d.meters.surveillance || d.meters.survival ? ": " : ". This sector starts at ") + "Surveillance " + d.meters.surveillance + ", Survival " + d.meters.survival + "." : ""), { "class": "move" });
     if (event.kind === "decline" || event.kind === "finish") return el("p", "Job " + (event.kind === "finish" ? "finished" : "turned down") + ": " + d.ask + ", " + d.place + ".", { "class": "move" });
     if (event.kind === "style") return el("p", d.by.name + " spends 1 Style. System Edge " + d.edge + ".", { "class": "move" });
     if (event.kind === "track") return el("p", d.name + " " + d.from + " to " + d.to + "." + (d.note ? " " + d.note : ""), { "class": "move" });
@@ -834,7 +892,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     var shut = !!now && state.events.some(function (e) { return e.kind === "close" && e.seq > now.seq; });
     if (shut) closing = false;
     var at = !now ? 0 : closing || shut ? 4 : state.spendDue ? 2 : checked ? 3 : 1;
-    $("steps").replaceChildren.apply($("steps"), ["Frame", "Check", "Spend", "Play", "Close"].map(function (s, i) {
+    $("steps").replaceChildren.apply($("steps"), ["Frame", "Check", "System spends", "Play", "Close"].map(function (s, i) {
       return el("li", i + 1 + " " + s, i === at ? { "aria-current": "step" } : i < at ? { "class": "done" } : {});
     }));
     $("check-now").hidden = at !== 1;

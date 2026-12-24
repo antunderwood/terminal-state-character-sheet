@@ -5,7 +5,7 @@ Add a guided option that builds a character using the rulebook's 13 steps of cha
 ## Behaviour
 
 - A "Build character" button in the top bar opens a panel with 13 step chips (completed steps ticked), Back and Next. Chips allow jumping to any step.
-- A step moves on by itself only when its last pick leaves nothing more to do. Steps with optional entries, or choices people rework, wait for Next: Status, Name, Pride, Links, Attributes, Lifestyle and Skills.
+- A step moves on by itself only when its last pick leaves nothing more to do. Steps with optional entries, or choices people rework, wait for Next: Status, Name, Pride, Relationships, Attributes, Lifestyle and Skills.
 - Starting the builder asks for confirmation, clears the sheet, then begins at step 1. Reopening resumes at the first incomplete step. The current step and rolled results persist with the sheet.
 - The builder writes straight into the sheet fields. The sheet is the only source of truth. Leaving the builder leaves a normal, editable sheet.
 - Everything stays in the single HTML file. Rulebook tables are inline data. Nothing here changes print output.

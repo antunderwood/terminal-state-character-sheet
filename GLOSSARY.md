@@ -7,16 +7,16 @@ A fillable character sheet for the Terminal State tabletop RPG (Year Zero Engine
 ### Campaign app
 
 **Campaign**:
-A named group of characters and Scenarios run by one GM.
+A named group of characters and Scenarios run by one Referee.
 _Avoid_: Game, party, table
 
 **Scenario**:
 One adventure within a Campaign. Holds a name, notes, the characters who took part, and their start and end Snapshots.
 _Avoid_: Session (one night of play, not stored), mission
 
-**GM**:
-The person running a Campaign. Can see and edit every character in it.
-_Avoid_: Referee, admin
+**Referee**:
+The person running a Campaign, by the rulebooks' own name. Can see and edit every character in it. The code, the API and the `#gm=` address still say GM; the start page says it once, in brackets.
+_Avoid_: GM on screen, admin
 
 **Player**:
 Someone who owns one or more characters in a Campaign.
@@ -31,7 +31,7 @@ _Avoid_: Backup, version
 **Edit link**:
 The secret link that lets its holder edit one character. Replaces an account.
 
-**GM link**:
+**Referee link** (in the code, GM link):
 The secret link that lets its holder run a Campaign and edit all its characters.
 
 **My campaigns** (in the code, saved to an email):
@@ -55,10 +55,10 @@ _Avoid_: Library, pool, unassigned
 
 **Start page**:
 What the bare address shows: sign-in, My campaigns, My characters, and ways to start something new.
-_Avoid_: Home, dashboard (that is the GM's)
+_Avoid_: Home, dashboard (that is the Referee's)
 
 **Join link**:
-The campaign link that lets a Player create their own character and receive its Edit link. The GM dashboard always shows it.
+The campaign link that lets a Player create their own character and receive its Edit link. The Referee dashboard always shows it.
 
 **Edit mode**:
 The app's sheet mode in which every field is editable, as the standalone sheet always is. A new character and the builder open in it. The mode is shown and switched by an Edit | Play toggle that the app adds, never printed and absent from the standalone sheet. Saved character data does not record it. It has no roll controls.
@@ -71,7 +71,7 @@ The one-page view of the Character sheet for use in play: identity, attributes a
 _Avoid_: Compact sheet, summary, second sheet
 
 **Roster**:
-The GM's list of a Campaign's characters with a summary row each.
+The Referee's list of a Campaign's characters with a summary row each.
 
 ### Character creation
 
@@ -172,14 +172,14 @@ _Avoid_: Roll panel
 A throw of dice from the sheet that is not a skill Roll: armor, Firewall, ammo or credit. It is written to the Roll log and cannot be Pushed. The app says what it means and never changes the sheet.
 
 **Free roll**:
-A Roll the GM makes with no character: the roller is shown as GM, the dice are entered by hand and a label is required. Player links cannot make one.
+A Roll the Referee makes with no character: the roller is shown as Referee, the dice are entered by hand and a label is required. Player links cannot make one.
 
 **Mishap**:
 A 1 on every base die: on both, or on the only one. It stops a Push. A single 1 beside another base die is not a Mishap.
 _Avoid_: Fumble (a fumble is a 1 after a Push, or a jam when using gear)
 
 **Roll log**:
-The Campaign's record of Rolls, newest first, readable with any of its three links. It shows who rolled, what for, the dice, the successes and any mishap, as text. The GM can clear it; entries older than 30 days are removed automatically.
+The Campaign's record of Rolls, newest first, readable with any of its three links. It shows who rolled, what for, the dice, the successes and any mishap, as text. The Referee can clear it; entries older than 30 days are removed automatically.
 _Avoid_: History, chat
 
 **Broken**:
@@ -230,7 +230,7 @@ The combined cost of the chosen lifestyle level, dress code and accommodation. I
 One play session. Resets Credit checks and grants some Style.
 
 **Adventure**:
-A solo game run with PROXIE: a campaign row with both Game Meters and its own log, opened by one secret link. It has a Crew, but no GM and no Join link.
+A solo game run with PROXIE: a campaign row with both Game Meters and its own log, opened by one secret link. It has a Crew, but no Referee and no Join link.
 _Avoid_: Solo campaign
 
 **View-only link**:

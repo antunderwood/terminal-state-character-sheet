@@ -85,6 +85,13 @@ describe("jobs (pp.14 to 16)", () => {
     for (const verb of ["take", "decline", "target"]) expect((await api("POST", `/jobs/${id}/${verb}`)).status).toBe(409);
   });
 
+  it("says so when a sector starts at 0 and 0", async () => {
+    const api = await adventure();
+    const { id } = (await api("POST", "/jobs", { typed: [9, 8, 4, 3, 5, 1, 6] })).body.event; // Little Jordania, core p.196
+    await api("POST", `/jobs/${id}/take`, { typed: [5], meters: true });
+    expect((await api("GET", "/markdown")).body.markdown).toContain("Meters set for Little Jordania. This sector starts at Surveillance 0, Survival 0.");
+  });
+
   it("leaves the meters alone unless asked", async () => {
     const api = await adventure();
     await api("PUT", "/meters", { surveillance: 4, survival: 1 });

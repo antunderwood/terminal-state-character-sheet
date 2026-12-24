@@ -153,9 +153,9 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     h.textContent = kind === "solo" || kind === "mine" ? "This sheet did not open" : "This link does not work";
     p.textContent = kind === "solo" ? "The character may have left the crew, or you may be signed out. Open it again from the journal."
       : kind === "mine" ? "You may be signed out, or the character was deleted. Sign in on the start page and open it from your list."
-      : kind === "join" ? "Check that you copied all of the Join link. If you did, your GM may have replaced it or deleted the Campaign: ask them."
-      : kind === "edit" ? "Check that you copied all of the link. If you did, your GM may have replaced it, or deleted the character or the Campaign. Ask your GM: they can send you a new link or put it back."
-      : "Check that you copied all of the GM link. If you did, it was replaced by a newer one, or the Campaign was deleted. Whoever has it in their campaigns can put it back from the start page.";
+      : kind === "join" ? "Check that you copied all of the Join link. If you did, your Referee may have replaced it or deleted the Campaign: ask them."
+      : kind === "edit" ? "Check that you copied all of the link. If you did, your Referee may have replaced it, or deleted the character or the Campaign. Ask your Referee: they can send you a new link or put it back."
+      : "Check that you copied all of the Referee link. If you did, it was replaced by a newer one, or the Campaign was deleted. Whoever has it in their campaigns can put it back from the start page.";
     d.addEventListener("cancel", function (e) { e.preventDefault(); });
     home.type = "button"; home.className = "ts-main"; home.textContent = kind === "solo" ? "Back to the journal" : "Go to the start page";
     home.addEventListener("click", function () { location.replace(kind === "solo" ? link.journal : location.pathname); });
@@ -219,7 +219,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     }).catch(function (e) {
       saving = false; afterSave = null;
       if (e.status === 401) showProblem((link.token ? "This link stopped working" : "You were signed out") + " while the character was open, so your latest changes are not saved. Use Save to file to keep a copy, then " +
-        (link.journal ? "open this sheet again from the journal." : link.kind === "edit" && link.token ? "ask your GM for a new link." : link.token ? "open the newer GM link." : "sign in again from the start page."));
+        (link.journal ? "open this sheet again from the journal." : link.kind === "edit" && link.token ? "ask your Referee for a new link." : link.token ? "open the newer Referee link." : "sign in again from the start page."));
       if (conflicted) {
         // A failed overwrite: the banner stays usable (Reload latest, or Overwrite again) and the badge retries it.
         setBusy(false);
@@ -393,7 +393,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var h = document.createElement("h2");
     h.textContent = words.title || "Your character is ready";
     var p = document.createElement("p");
-    p.textContent = words.text || "This is your private link to the character. It opens it on any phone or computer, so save it now: bookmark this page or send the link to yourself. Do not share it, because anyone who has it can edit your character. If you lose it, your GM can make you a new one.";
+    p.textContent = words.text || "This is your private link to the character. It opens it on any phone or computer, so save it now: bookmark this page or send the link to yourself. Do not share it, because anyone who has it can edit your character. If you lose it, your Referee can make you a new one.";
     var input = document.createElement("input");
     input.readOnly = true;
     input.setAttribute("value", editLink);
@@ -556,7 +556,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
           TSSheet.apply(sheet || {});
         } catch (e) {
           TSSheet.apply({});
-          showProblem("The imported sheet could not be opened. Your character was created with that data and your Edit link works: open it again from the link, or ask the GM. Nothing will be saved from this page.");
+          showProblem("The imported sheet could not be opened. Your character was created with that data and your Edit link works: open it again from the link, or ask the Referee. Nothing will be saved from this page.");
           setStatus("Could not show this character", "failed");
           return;
         }
@@ -598,7 +598,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     document.body.appendChild(d);
     d.showModal();
     api("/api/party").then(function (res) {
-      if (res.status === 403) { body.textContent = "The GM has not shared the party view."; return null; }
+      if (res.status === 403) { body.textContent = "The Referee has not shared the party view."; return null; }
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
     }).then(function (data) {
@@ -646,7 +646,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     barButton("ts-mylink-btn", "My link", function () {
       showEditLink(ownLink(), function () { /* the dialog closes itself */ }, {
         title: "Your Edit link",
-        text: "This opens your character on any phone or computer. Keep it private: anyone who has it can edit your character. If you lose it, your GM can make you a new one.",
+        text: "This opens your character on any phone or computer. Keep it private: anyone who has it can edit your character. If you lose it, your Referee can make you a new one.",
         button: "Close"
       });
     });
@@ -774,7 +774,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     if (modeBox) { modeBox.style.display = ""; return; }
     modeBox = el("div", null, { id: "ts-mode", role: "group", "aria-label": "Sheet mode" });
     ["edit", "play"].forEach(function (m) {
-      var b = el("button", m === "edit" ? "Edit" : "Play", { type: "button", id: "ts-mode-" + m, "data-mode": m });
+      var b = el("button", m === "edit" ? "Edit" : "Play", { type: "button", id: "ts-mode-" + m, "data-mode": m, title: m === "edit" ? "Unlocks the sheet so you can change it." : "Locks the sheet so that pressing a skill or attribute rolls it." });
       b.addEventListener("click", function () { setMode(m); });
       modeBox.appendChild(b);
     });
@@ -1050,6 +1050,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       "#ts-dice #ts-dice-hide{position:absolute;right:1px;top:1px;z-index:1;border:0;font-size:18px;background:none}#ts-dice-box[hidden]+#ts-dice-out{padding-right:44px}#ts-dice-out{display:flex;gap:10px;align-items:center;padding:8px 0;min-height:52px}#ts-dice-out>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}#ts-dice-head{display:block;font:800 16px Orbitron,sans-serif;text-transform:uppercase}" +
       "#ts-dice #ts-roll-push-slot button{background:#111;color:#fff;min-height:44px;padding:0 14px}.ts-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}.ts-line>:first-child{width:64px}.ts-line select,.ts-line input{flex:1;min-width:0}.ts-line b{min-width:24px;text-align:center}" +
       "#ts-dice summary{cursor:pointer;min-height:32px;padding-top:8px;font-weight:600}#ts-dice-set{float:right;font-weight:400;max-width:190px;text-align:right}" +
+      "#ts-dice p{margin:0;font-size:12px}#ts-dice #ts-dice-tray:not([hidden])+#ts-dice-how,#ts-push-cost{display:none}#ts-dice-out:has(.ts-roll-push)+#ts-push-cost{display:block;padding-bottom:8px}" + // each line only while it helps
       "@media screen{body.ts-dice-on{padding-bottom:380px}}@media screen and (min-width:1280px){body.ts-dice-on{padding-right:346px}body.ts-dice-on .bar{margin-right:-346px}}@media print{#ts-dice{display:none!important}}"));
     var p = el("aside", null, { id: "ts-dice", "aria-label": "Dice" });
     var tray = el("div", null, { id: "ts-dice-tray" });
@@ -1063,8 +1064,9 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var push = el("div", null, { id: "ts-roll-push-slot" });
     words.append(head, detail);
     out.append(words, push);
-    tray.append(hide, box, out);
+    tray.append(hide, box, out, el("p", "Roll again, except accuracy and datalink dice. The new result stands. If it fails, you suffer a Condition and gain 1 Style. Any 1 is a fumble: you lose your next fast action, or your gear jams.", { id: "ts-push-cost" }));
     tray.hidden = true;
+    var how = el("p", "Press a skill or an attribute on the sheet to roll it.", { id: "ts-dice-how" });
 
     var label = el("input", null, { id: "ts-roll-label", type: "text", maxlength: "100" });
     var freeA = dieSelect("ts-roll-free-a", "none"), freeB = dieSelect("ts-roll-free-b", "none");
@@ -1103,9 +1105,11 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var weapons = el("div");
     weapons.append(line("Shoot", "ts-dice-shoot", shoot), line("Melee", "ts-dice-melee", melee), line("Thrown", "ts-dice-thrown", thrown), el("div", "Thrown or sneak attacks: adds the die to Agility or Stealth."), line("Drive", "ts-dice-drive", drive), line("Attribute", "ts-dice-swap", swap), line("Hacking", "ts-dice-datalink", datalink), el("div", "Hacking adds to Datamine, Persuade and Drive, but not for a bought app."));
     options.append(summary, stepper("Steps", "steps", -MAX_STEPS, MAX_STEPS), weapons, helpers, stepper("Style", "style", 0, MAX_STYLE_SPEND), el("div", "Each Style is 1 success, and the roll cannot be pushed."), line("Passive", "ts-dice-passive", passive, el("span", "Reacting, not acting: cannot be pushed.")));
-    p.append(tray, free, options);
+    options.insertBefore(el("div", "Each Step up raises your higher die first. Each Step down lowers your lower die first."), weapons);
+    p.append(tray, how, free, options);
     document.body.appendChild(p);
     dice = { panel: p, tray: tray, box: box, head: head, detail: detail, push: push, free: free, label: label, freeA: freeA, freeB: freeB, options: options, set: set, shoot: shoot, melee: melee, thrown: thrown, drive: drive, swap: swap, datalink: datalink, passive: passive, helperButtons: helperButtons, clear: clear, weapons: weapons };
+    dice.how = how;
     next = newOptions();
     showOptions();
   }
@@ -1141,6 +1145,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     if (!dice) return;
     dice.panel.hidden = !on;
     dice.free.hidden = !freeRoll;
+    dice.how.hidden = freeRoll;
     dice.weapons.hidden = freeRoll;
     document.body.classList.toggle("ts-dice-on", on);
   }
@@ -1235,7 +1240,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
           else parts.push((q.attribute ? "take a " + (physical ? "physical" : "mental") + " Condition" : "take a Condition") + (q.gear ? " or drop the item's reliability 1 Step" : ""), "a mishap cannot be pushed");
         } else if (q.fabricantLowSkill && !q.styleSpent) parts.push("a Fabricant can only push a skill of D8 or better");
       }
-      say(n ? n + (n === 1 ? " success" : " successes") + (mishap ? ", mishap" : "") : mishap ? "Mishap" : "Failed", sentence(parts.concat(note)), mishap);
+      say(n ? n + (n === 1 ? " success" : " successes") + (mishap ? ", mishap" : "") : mishap ? "Mishap" : "Failed", sentence(parts.concat(n || mishap || r.zeroDice ? [] : "No success: you need 6 or higher on at least one die", note)), mishap);
     }
     if (!q.check && q.pride && !r.success) dice.detail.textContent += " Your Pride failed you: remove it, and play a full session before you choose another (p.31).";
     dice.push.textContent = "";
@@ -1458,12 +1463,12 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var invite = el("section", null, { id: "ts-gm-invite" });
     var tools = el("div", null, { id: "ts-gm-tools", "class": "ts-gm-row" });
     var add = el("button", "Add character", { type: "button" });
-    var importBtn = el("button", "Import character", { type: "button", id: "ts-gm-import" });
+    var importBtn = el("button", "Import from a file", { type: "button", id: "ts-gm-import" });
     var importFile = fileInput("ts-gm-import-file");
     var ownBtn = el("button", "Import from my characters", { type: "button", id: "ts-gm-own" });
     tools.append(add, importBtn, ownBtn);
     var linksHost = el("section", null, { id: "ts-gm-links" });
-    var newGm = el("button", "Replace GM link", { type: "button" });
+    var newGm = el("button", "Replace Referee link", { type: "button" });
     var newJoin = el("button", "Replace Join link", { type: "button" });
     var clearLog = el("button", "Clear roll log", { type: "button", id: "ts-gm-clear-rolls" });
     clearLog.addEventListener("click", function () {
@@ -1528,9 +1533,9 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var tableHost = el("div");
     var scenariosHost = el("section", null, { id: "ts-gm-scenarios" });
     var trashHost = el("section", null, { id: "ts-gm-trash" });
-    var keep = link.token ? "Bookmark this page: its address is your GM link. Keep it to yourself, because anyone who has it runs this Campaign."
+    var keep = link.token ? "Bookmark this page: its address is your Referee link. Keep it to yourself, because anyone who has it runs this Campaign."
       : "You opened it by signing in. Next time, sign in on the start page and open it from your list.";
-    inner.append(el("a", "Start page", { id: "ts-gm-home", href: "/" }), heading, el("p", "GM dashboard. " + keep), editName, message, invite, el("h2", "Roster"), tools, tableHost, scenariosHost, trashHost, linksHost, saveBox("Campaign", linkHeaders));
+    inner.append(el("a", "Start page", { id: "ts-gm-home", href: "/" }), heading, el("p", "Referee dashboard. " + keep), editName, message, invite, el("h2", "Roster"), tools, tableHost, scenariosHost, trashHost, linksHost, saveBox("Campaign", linkHeaders));
     var back = el("button", "Back to Roster", { type: "button", id: "ts-gm-back" });
     document.body.append(page, back);
 
@@ -1619,7 +1624,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       scenariosHost.textContent = "";
       scenarioMessage.textContent = "";
       scenariosHost.appendChild(el("h2", "Scenarios"));
-      if (!scenarios.length) scenariosHost.appendChild(el("p", "No Scenarios yet.", { class: "empty" }));
+      if (!scenarios.length) scenariosHost.appendChild(el("p", "No Scenarios yet. A Scenario saves each character as they are at the start and at the end.", { class: "empty" }));
       var ul = el("ul");
       scenarios.forEach(function (sc) {
         var li = el("li");
@@ -1855,8 +1860,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         return res.json();
       }).then(function (body) {
         trashHost.textContent = "";
+        trashHost.hidden = !body.items.length;
         trashHost.appendChild(el("h2", "Trash"));
-        if (!body.items.length) trashHost.appendChild(el("p", "The trash is empty.", { class: "empty" }));
         var ul = el("ul");
         body.items.forEach(function (item) {
           var isCharacter = item.kind === "character";
@@ -2010,8 +2015,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     }
     newGm.addEventListener("click", function () {
       reissueLink(newGm, "/api/reissue/gm", "gmLink",
-        "Replace the GM link? The old GM link stops working immediately. You will be shown the new one once and must save it.",
-        { title: "New GM link", text: "This is the new GM link. It is shown once. The old GM link no longer works. Save it now (bookmark it); anyone who has it can run this Campaign.", button: "I have saved it" },
+        "Replace the Referee link? The old Referee link stops working immediately. You will be shown the new one once and must save it.",
+        { title: "New Referee link", text: "This is the new Referee link. It is shown once. The old Referee link no longer works. Save it now (bookmark it); anyone who has it can run this Campaign.", button: "I have saved it" },
         function (newLink) {
           if (!link.token) return; // signed in: this page does not use the link
           // The token this page holds is dead now: switch to the new one.
@@ -2068,7 +2073,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var h = document.createElement("h2");
     h.textContent = "Create a Campaign";
     var p = document.createElement("p");
-    p.textContent = "A Campaign holds your group's characters. You get a GM link to run it and a Join link to send to your players.";
+    p.textContent = "A Campaign holds your group's characters. You get a Referee link to run it and a Join link to send to your players.";
     var name = document.createElement("input");
     name.maxLength = 100;
     name.placeholder = "Campaign name";
@@ -2099,16 +2104,16 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         var h2 = document.createElement("h2");
         h2.textContent = "Your Campaign links";
         var w = document.createElement("p");
-        w.textContent = "Your GM link runs the Campaign. Bookmark the dashboard, because its address is your GM link, and keep it to yourself. The Join link is always on the dashboard, ready to send to your players.";
+        w.textContent = "Your Referee link runs the Campaign. Bookmark the dashboard, because its address is your Referee link, and keep it to yourself. The Join link is always on the dashboard, ready to send to your players.";
         var go = document.createElement("button");
         go.type = "button";
-        go.textContent = "Open the GM dashboard";
+        go.textContent = "Open the Referee dashboard";
         go.addEventListener("click", function () {
           history.replaceState(null, "", location.pathname + location.search + "#gm=" + gmToken);
           location.reload();
         });
         d.append(h2, w);
-        linkRow(d, "GM link (keep it secret, it runs the Campaign)", body.gmLink);
+        linkRow(d, "Referee link (keep it secret, it runs the Campaign)", body.gmLink);
         linkRow(d, "Join link (send it to your players)", body.joinLink);
         var gmToken = /#gm=([A-Za-z0-9_-]+)$/.exec(body.gmLink)[1];
         d.append(saveBox("Campaign", function () { return { "x-link-token": gmToken }; }), go);

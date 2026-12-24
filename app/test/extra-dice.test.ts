@@ -198,12 +198,12 @@ describe("pushing a roll with extra dice", () => {
 });
 
 describe("free rolls", () => {
-  it("the GM link can roll with no character: roller GM, dice as entered", async () => {
+  it("the GM link can roll with no character: roller Referee, dice as entered", async () => {
     const { gm } = await newCampaign();
     fixed([6, 10], [6, 8]);
     const { status, rolled } = await rollAs(gm, { label: "Security door", dice: [10, 8], modifier: 0 });
     expect(status).toBe(201);
-    expect(rolled.roller).toBe("GM");
+    expect(rolled.roller).toBe("Referee");
     expect(rolled.result.successes).toBe(2);
   });
 

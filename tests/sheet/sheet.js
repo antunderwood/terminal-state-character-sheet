@@ -28,7 +28,7 @@ set('au0','Datalink Upgrade (rare)');ok('rare datalink +1 Style (p.78)',session(
 tgl('pdx');session();ok('Pride back each session (p.31)',!q('pdx').classList.contains('on'));ok('cc cleared',!q('cc0').classList.contains('on'));
 set('co','Errant');set('ab','Thick Skinned');ok('armour D6',gv('arr')=='D6',gv('arr'));
 set('ls','Moderate D8 (2)');tgl('nor');ok('nor in cost',document.getElementById('lsc').textContent.startsWith('Lifestyle cost 10'),document.getElementById('lsc').textContent);
-document.getElementById('ra').click();ok('rerun clears ov',!JSON.parse(localStorage.getItem('terminal-state-sheet'))._ov.length);
+confirm=()=>false;document.getElementById('ra').click();ok('Recalculate asks first',JSON.parse(localStorage.getItem('terminal-state-sheet'))._ov.length>0);confirm=()=>true;document.getElementById('ra').click();ok('rerun clears ov',!JSON.parse(localStorage.getItem('terminal-state-sheet'))._ov.length);
 const sv=JSON.parse(localStorage.getItem('terminal-state-sheet'));ok('persist ov key',Array.isArray(sv._ov));
 
 // Rules check of December 2026. Expected values are from the core book.

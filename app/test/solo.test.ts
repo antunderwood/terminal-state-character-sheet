@@ -71,6 +71,9 @@ describe("solo adventures", () => {
     expect(res.status).toBe(200);
     for (const twist of [...TWISTS.surveillance, ...TWISTS.survival]) expect(html).not.toContain(twist.name);
     expect(html).not.toContain("SCAPEGOAT");
+    // The sheet's own setting words (core glossary), so both pages say the same.
+    expect(html).toContain('["DMZ","DMZs?","A lawless neutral zone, free of direct hyper-corp control."]');
+    expect(html).not.toContain("/* setting words */");
   });
 });
 

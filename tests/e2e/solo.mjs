@@ -37,13 +37,14 @@ o.open=newest();o.goLocked=id('go').disabled;o.choice=id('choice').textContent;
 await act('accept');o.accepted=newest();o.afterAccept=id('choice').hidden;
 await ask('is the line on schedule','likely',9);o.repeat=id('again').textContent;
 id('changed').click();await w(50);await settled();o.changed=newest();
-await ask('Do the permits hold up?','unlikely',4);await act('push',1);o.pushed=newest();o.level=id('surveillance').textContent;
+o.oldAdvice=/Bring this in now/.test(id('log').textContent);o.twistAt=id('twist-at').textContent;await ask('Do the permits hold up?','unlikely',4);await act('push',1);o.pushed=newest();o.level=id('surveillance').textContent;
 await ask('Is my ride there?','near-certain',2,9);o.near=newest();o.nearChoice=id('choice').hidden;
 await ask('Is there another way out?','very-unlikely',2);o.very=newest();o.veryChoice=id('choice').hidden;
 `, page);
   check("several meter clicks are one entry, and level 3 says what it does", /Surveillance 0 to 3/.test(asked.meters) && /TECH and COOL 1 Step down/.test(asked.means), asked);
   check("a NO waits for accept or push, and asking is locked until then", /NO/.test(asked.open) && /Accept this NO/.test(asked.open) && asked.goLocked && /Push with a D10/.test(asked.choice) && !/twist/.test(asked.open), asked);
   check("accepting it checks the twist", /Surveillance twist, D10 = \d+/.test(asked.accepted) && asked.afterAccept, asked);
+  check("a twist says when to use it, until the next question is asked", /Bring this in now/.test(asked.accepted) && !asked.oldAdvice && /^Surveillance is 3, so a final roll of 3 or less/.test(asked.twistAt), asked);
   check("the same question is stopped, and can be asked when the situation changed", /already asked/.test(asked.repeat) && /YES/.test(asked.changed), asked);
   check("a pushed 1 is NO, AND and raises the meter", /NO, AND/.test(asked.pushed) && /Surveillance \+1/.test(asked.pushed) && asked.level === "4", asked);
   check("Near Certain reads the higher die", /YES/.test(asked.near) && /D12 = 2, D12 = 9/.test(asked.near) && asked.nearChoice, asked);
@@ -57,13 +58,13 @@ id('question').value='What does the fixer want?';id('question').dispatchEvent(ne
 id('yes-no-after-all').click();o.back=id('open-question').hidden&&!id('yes-no').hidden&&id('question').value==='What does the fixer want?';
 id('question').value='';id('question').dispatchEvent(new Event('input',{bubbles:true}));id('question').value='What is it?';id('question').dispatchEvent(new Event('input',{bubbles:true}));
 id('search-now').click();await w(50);await settled();o.words=newest();o.formAfter=id('open-question').hidden&&!id('yes-no').hidden&&id('question').value==='';
-cards().at(-1).querySelector('button').click();await w(50);await settled();o.second=newest();o.buttons=id('log').querySelectorAll('.card button').length;
+cards().at(-1).querySelector('button').click();await w(50);await settled();o.second=newest();o.buttons=id('log').querySelectorAll('.card button:not(.tw)').length;
 `, page);
   check("the page asks for questions where YES is good for the player", more.framing, more);
   check("the log is still there after coming back", more.kept === 6, more);
   check("at surveillance 4 a stranger question is one die lower", more.strangerShown && /D8 = \d/.test(more.stranger) && /One die lower/.test(more.stranger), more);
   check("an open question turns the form into a keyword search, unless the player says it is yes or no", more.hint && more.back && more.formAfter, more);
-  check("a keyword search gives two words, and one more search only", /Keyword search.+ \/ .+\?D66 = /.test(more.words) && /Second and last/.test(more.second) && more.buttons === 0, more);
+  check("a keyword search gives two words, and one more search only", /Keyword search.+ \/ .+\?D66 = .*Take the first meaning/.test(more.words) && /Second and last/.test(more.second) && more.buttons === 0, more);
 
   // The dice show over the page however far down it is, and the result goes into the story.
   const over = await dump(made.hash, PRE + `
@@ -84,13 +85,14 @@ const hint=()=>document.querySelector('.ProseMirror [data-placeholder]')?.datase
 o.title=id('title').textContent;o.step=document.querySelector('[aria-current]').textContent;
 document.querySelector('[data-format="numbers"]').click();type('Alarm');await w(1500);
 id('check').click();o.checkQuestion=id('question').value;pick('likely');id('go').click();await w(50);await settled();if(!id('choice').hidden)await act('accept');id('roll').close();
-o.after=document.querySelector('[aria-current]').textContent;o.laterHint=hint();o.log=id('log').textContent;
+o.advice=cards().at(-1).querySelector('.next')?.textContent;o.verdict=cards().at(-1).querySelector('.a').textContent;o.after=document.querySelector('[aria-current]').textContent;o.laterHint=hint();o.log=id('log').textContent;
 const holds=()=>id('writer').contains(id('tools'))&&id('writer').contains(document.querySelector('.ProseMirror'));o.bar=holds();o.folded=!/Vesper runs now/.test(id('log').textContent);id('scene-0').querySelector('button').click();document.querySelector('.written .note').click();o.barMoved=holds()&&document.querySelectorAll('#tools').length===1&&id('log').lastElementChild!==id('writer');o.empty=id('question').value==='';
 document.querySelector('[data-view="markdown"]').click();await w(800);o.md=id('markdown').textContent;`, page);
   check("the writing is there after coming back", /<strong>Vesper runs now<\/strong>/.test(scene.back), scene);
   check("the formatting bar is in the box being written in, for new and earlier writing", scene.bar && scene.barMoved, scene);
   check("what came before the scene being played is folded away, and opens again", scene.folded && scene.barMoved, scene);
   check("a scene is named, checked and played", scene.title === "Scene 1: The dock" && scene.step === "2 Check" && /start the way I expect/.test(scene.checkQuestion) && scene.after === "4 Play" && scene.empty, scene);
+  check("the Check says what to do with its answer", /^YES/.test(scene.verdict) ? /opens as you framed it/.test(scene.advice) : /^Something is different/.test(scene.advice), scene);
   check("a new scene asks for its frame, and after the Check for what happens (PROXIE p.17)", /Where are you, who is present, and what do you want/.test(scene.frameHint) && /what happens next/.test(scene.laterHint), scene);
   check("the story and its Markdown have the scene, the list and the Check", /Alarm/.test(scene.log) && /## Scene 1: The dock\n\n1\. Alarm\n\n> \*\*/.test(scene.md) && /\(Check, Likely/.test(scene.md), scene);
 
@@ -147,7 +149,7 @@ document.querySelector('.member .row button').click();await w(600);o.spendOne=ne
   check("saved sheets join the crew, with their names as text", crew.none && crew.links.length === 2 && /<b>Vesper<\/b>/.test(crew.first) && !/<b><b>/.test(crew.html), crew);
   check("a styled question steps up, needs a Style, and arms the system", crew.noStyle && /D10 = 9/.test(crew.styled) && /1 Style spent/.test(crew.styled) && crew.edge === "3" && /Armed/.test(crew.edgeIs) && /System Edge 0 to 2/.test(crew.edgeLog), crew);
   check("the page says when the system gains Edge and when that arms it, and shows more than 3", /\+1, now 3\. The system is armed/.test(crew.toast) && /\+1, now 1\.$/.test(crew.toastOne) && /now 3: armed/.test(crew.styled) && crew.above === "5 5", crew);
-  check("after the Check the armed system spends before anything else is asked", crew.step === "3 Spend" && crew.locked && crew.box && /ENVIRONMENTAL HAZARD/.test(crew.spent) && crew.left === "0" && crew.after, crew);
+  check("after the Check the armed system spends before anything else is asked", crew.step === "3 System spends" && crew.locked && crew.box && /ENVIRONMENTAL HAZARD/.test(crew.spent) && crew.left === "0" && crew.after, crew);
   check("Style spent elsewhere leaves the sheet and becomes Edge", /spends 1 Style. System Edge 1/.test(crew.spendOne), crew);
 
   const SHEET = "const w=ms=>new Promise(r=>setTimeout(r,ms));const id=x=>document.getElementById(x);";
@@ -216,8 +218,9 @@ id('close-scene').click();box('surveillance',22).click();box('survival',18).clic
   // How an enemy fights: rolled on a table, then a printed profile. The panel keeps this scene's enemies.
   const foes = await dump(made.hash, PRE + `
 own(true);id('foe').value='Two <i>guards</i>';id('doctrine-from').value='street';id('doctrine-from').dispatchEvent(new Event('change'));id('doctrine-typed').querySelector('input').value=1;id('doctrine-go').click();await w(50);await settled();o.told=id('roll').innerText;id('continue').click();
-id('doctrine-from').value='corpsec';id('doctrine-from').dispatchEvent(new Event('change'));o.noDie=!id('doctrine-typed').querySelector('input');id('doctrine-go').click();await w(800);o.newest=newest();o.panel=id('foes').innerText;
+id('doctrine-from').value='corpsec';id('doctrine-from').dispatchEvent(new Event('change'));o.noDie=!id('doctrine-typed').querySelector('input');id('doctrine-go').click();await w(800);o.newest=newest();o.panel=id('foes').innerText;const help=[...id('foes').querySelectorAll('.q-tip')].at(-1),word=cards().at(-1).querySelector('.tw');help.click();word.click();o.help=help.parentNode.querySelector('.tt').textContent;o.word=word.textContent+': '+word.parentNode.querySelector('.tt').textContent;word.click();o.shut=!word.parentNode.querySelector('.tt');
 id('scene-name').value='The roof';document.querySelector('#next button.main').click();await w(800);o.next=id('foes').textContent;`, page);
+  check("doctrine terms and setting words explain themselves on a press", /possible way out/.test(foes.help) && /^datalink: The nano-organic/.test(foes.word) && foes.shut, foes);
   check("an enemy gets a doctrine, rolled or ready made, and the panel keeps it for the scene", /Two <i>guards<\/i>/.test(foes.told) && /loud show of force/.test(foes.told) && foes.noDie && /below street level/.test(foes.newest) && /guards[^]*Corpsec patrol/.test(foes.panel) && foes.next === "", foes);
 
   // A printed scenario: a secret held until it surfaces, a track with the player's own step notes, and a table roll.
