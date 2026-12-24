@@ -665,7 +665,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   function applyLock() {
     var play = modeOn && mode === "play";
     // Clear sheet, New session and Re-run auto-fill could wipe a locked character: only in Edit mode.
-    ["ns", "ra", "clr"].forEach(function (id) { var b = document.getElementById(id); if (b) b.style.display = play ? "none" : ""; });
+    ["ns", "nc", "ra", "clr"].forEach(function (id) { var b = document.getElementById(id); if (b) b.style.display = play ? "none" : ""; });
     document.querySelectorAll("[data-k]:not(.tg)").forEach(function (f) {
       var locked = f.hasAttribute("data-ts-lock");
       if (play && !locked) {
@@ -697,6 +697,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         if (sr) out.push({ row: sr, key: skill, label: skill.toUpperCase() });
       });
     });
+    var drive = document.querySelector('[data-k="mv"]').closest(".hl");
+    if (drive) out.push({ row: drive, key: "mv", label: "DRIVE" });
     Object.keys(ROLL_CHECKS).forEach(function (check) {
       var f = document.querySelector('[data-k="' + ROLL_CHECKS[check].field + '"]');
       var row = f && f.closest(".hl");
@@ -705,7 +707,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     // The condensed view names what each of its rows rolls.
     document.querySelectorAll("#p0 [data-r]").forEach(function (row) {
       var key = row.getAttribute("data-r");
-      out.push({ row: row, key: key, label: ROLL_CHECKS[key] ? ROLL_CHECKS[key].label : key.toUpperCase() });
+      out.push({ row: row, key: key, label: ROLL_CHECKS[key] ? ROLL_CHECKS[key].label : key === "mv" ? "DRIVE" : key.toUpperCase() });
     });
     return out;
   }
@@ -742,6 +744,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var key = row.getAttribute("data-ts-roll");
     if (ROLL_CHECKS[key]) { rollCheck(key); return; }
     if (ROLL_ATT[key]) { rollSkill(key.toUpperCase(), key, null); return; }
+    if (key === "mv") { rollSkill("DRIVE", null, "mv"); return; }
     Object.keys(ROLL_ATT).forEach(function (att) {
       if (ROLL_ATT[att].indexOf(key) >= 0) rollSkill(key.toUpperCase(), att, key);
     });
@@ -839,6 +842,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   // only show its result. The roller never writes to the sheet. Names and labels are player input, so
   // everything goes in with textContent.
   var ROLL_ATT = { body: ["endure", "force", "melee"], flex: ["agility", "shoot", "stealth"], tech: ["datamine", "fix", "heal"], cool: ["observe", "persuade", "street"] };
+  // DRIVE rolls on the vehicle's or drone's Mnvr instead of an attribute (core p.63).
   var ROLL_CHECKS = { armor: { field: "arr", label: "ARMOR" }, firewall: { field: "fw", label: "FIREWALL" }, ammo: { field: "rwam", label: "AMMO" }, credit: { field: "cred", label: "CREDIT CHECK" } };
   var ROLL_DICE = ["D6", "D8", "D10", "D12"];
   var MAX_HELPERS = ${MAX_HELPERS};
@@ -873,10 +877,23 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     }
     return spent("hp", "hpt") || spent("rs", "rst") || Object.keys(ROLL_ATT).every(function (a) { return sheet[a + "c"] === true; });
   }
-  function rollDice(att, skill) {
-    var sheet = TSSheet.collect();
+  // What stands in for the attribute: the usual one, or one a talent allows (core p.68 to 73), whichever die is bigger now.
+  // DRIVE starts from the vehicle's Mnvr, or the drone's, which is no attribute.
+  function rollBase(sheet, att, skill) {
+    var perks = TSSheet.perks;
+    var own = att === null
+      ? { att: null, size: next.drive === "drone" || !typedDie(sheet.vMnvr) ? typedDie(sheet.dMnvr) : typedDie(sheet.vMnvr) }
+      : { att: att, size: currentAttributeDie(sheet, att) };
+    function worth(b) {
+      var steps = b.att ? (perks.up[b.att] || []).reduce(function (sum, p) { return sum + p.n; }, 0) : 0;
+      return (b.size || 4) + 2 * steps;
+    }
+    if (next.swap === "own" && own.size) return own;
+    return (perks.swaps[skill] || []).map(function (s) { return { att: s.att, size: currentAttributeDie(sheet, s.att), name: s.name }; })
+      .reduce(function (best, s) { return worth(s) > worth(best) ? s : best; }, own);
+  }
+  function rollDice(sheet, a, skill) {
     var dice = [];
-    var a = currentAttributeDie(sheet, att);
     if (a !== null) dice.push(a);
     var k = skill ? dieSize(sheet[skill]) : null;
     if (k !== null) dice.push(k);
@@ -938,15 +955,15 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var name = check === "ammo" ? "ammo die" : "Cred";
     return [r.drop ? name + " drops " + stepsText(r.drop) : name + " holds"];
   }
-  // A roll can be pushed once; the Worker enforces the same rules.
+  // A roll can be pushed once, or twice with some talents; the Worker enforces the same rules.
   function canPush(entry) {
     var r = entry.result;
     var q = entry.request || {};
-    if (r.push || q.passive || q.fabricantLowSkill || q.check || q.styleSpent || q.attack === "auto" || q.attack === "follow") return false;
+    if ((r.push && (q.pushes !== 2 || r.firstPush)) || q.passive || q.fabricantLowSkill || q.check || q.styleSpent || q.pride || q.attack === "auto" || q.attack === "follow") return false;
     return !isMishap(r.dice);
   }
   function pushButton(entry, onDone) {
-    var b = el("button", "Push", { type: "button", "class": "ts-roll-push" });
+    var b = el("button", entry.result.push ? "Push again" : "Push", { type: "button", "class": "ts-roll-push" });
     b.addEventListener("click", function () {
       b.disabled = true;
       api("/api/rolls/" + entry.id + "/push", { method: "POST" }).then(function (res) {
@@ -956,6 +973,22 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         applyToSheet(out.data);
         onDone(out.data);
       }, function () { b.disabled = false; onDone(null, "The push could not be made. Try again."); });
+    });
+    return b;
+  }
+  // Pride (core p.31): once a session, a failed skill roll is made again with an extra D12. Whether it fits is the player's call.
+  function canPride(entry) {
+    var q = entry.request, r = entry.result, sheet = freeRoll ? {} : TSSheet.collect();
+    return !q.check && !q.pride && !q.styleSpent && !(r.push || r).success && !!sheet.pd && sheet.pdx !== true;
+  }
+  function prideButton(entry) {
+    var b = el("button", "Use Pride", { type: "button", id: "ts-roll-pride" });
+    b.addEventListener("click", function () {
+      if (rolling) return;
+      sheetBox("pdx").click();
+      var body = { label: (entry.label + " with Pride").slice(0, 100), modifier: 0, pride: true }, q = entry.request;
+      ["dice", "modifier", "attribute", "gear", "reliabilityDie", "accuracyDie", "datalinkDie", "helpers", "passive", "fabricantLowSkill", "attack", "ammoDie"].forEach(function (k) { if (q[k] != null) body[k] = q[k]; });
+      sendRoll(body);
     });
     return b;
   }
@@ -988,7 +1021,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   var rolling = 0; // the roll in progress, or 0; a roll whose panel was reset is dropped
   var rollCount = 0;
   var trayReady = null; // a promise of the 3D tray, or of null when it cannot run
-  function newOptions() { return { steps: 0, style: 0, passive: false, helpers: [], shoot: "normal", melee: "normal", datalink: next ? next.datalink : "" }; }
+  function newOptions() { return { steps: 0, style: 0, passive: false, helpers: [], shoot: "normal", melee: "normal", thrown: "", drive: "vehicle", swap: "", datalink: next ? next.datalink : "" }; }
   function choice(id, options) {
     var s = el("select", null, { id: id });
     options.forEach(function (o) { s.appendChild(el("option", o[1], { value: o[0] })); });
@@ -1049,7 +1082,10 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var shoot = choice("ts-dice-shoot", [["normal", "Normal: 1 weapon die"], ["rare", "Rare weapon: 2 dice"], ["quick", "Quick shot: no weapon die"], ["burst", "Burst: 2 dice, then ammo"], ["called", "Called shot: 2 dice"], ["auto", "Full auto: 1 Step down"], ["follow", "Full auto, next: ammo die"]]);
     var melee = choice("ts-dice-melee", [["normal", "Armed: 1 weapon die"], ["rare", "Rare weapon: 2 dice"], ["none", "Unarmed: no weapon die"]]);
     var datalink = choice("ts-dice-datalink", [["", "No"], ["6", "Street datalink: D6"], ["8", "Consumer datalink: D8"], ["10", "Military datalink: D10"], ["12", "Rare datalink: D12"]]);
-    [[shoot, "shoot"], [melee, "melee"], [datalink, "datalink"]].forEach(function (pair) {
+    var thrown = choice("ts-dice-thrown", [["", "No weapon die"], ["mw", "Melee weapon's die"], ["rw", "Ranged weapon's die"]]);
+    var drive = choice("ts-dice-drive", [["vehicle", "The vehicle"], ["drone", "The drone"]]);
+    var swap = choice("ts-dice-swap", [["", "A talent's, if better"], ["own", "The skill's own"]]);
+    [[shoot, "shoot"], [melee, "melee"], [thrown, "thrown"], [drive, "drive"], [swap, "swap"], [datalink, "datalink"]].forEach(function (pair) {
       pair[0].addEventListener("change", function () { next[pair[1]] = pair[0].value; showOptions(); });
     });
     var passive = el("input", null, { id: "ts-dice-passive", type: "checkbox" });
@@ -1065,11 +1101,11 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     clear.addEventListener("click", function () { next.helpers = []; showOptions(); });
     helpers.appendChild(clear);
     var weapons = el("div");
-    weapons.append(line("Shoot", "ts-dice-shoot", shoot), line("Melee", "ts-dice-melee", melee), line("Hacking", "ts-dice-datalink", datalink), el("div", "Hacking adds to Datamine and Persuade, but not for a bought app."));
+    weapons.append(line("Shoot", "ts-dice-shoot", shoot), line("Melee", "ts-dice-melee", melee), line("Thrown", "ts-dice-thrown", thrown), el("div", "Thrown or sneak attacks: adds the die to Agility or Stealth."), line("Drive", "ts-dice-drive", drive), line("Attribute", "ts-dice-swap", swap), line("Hacking", "ts-dice-datalink", datalink), el("div", "Hacking adds to Datamine, Persuade and Drive, but not for a bought app."));
     options.append(summary, stepper("Steps", "steps", -MAX_STEPS, MAX_STEPS), weapons, helpers, stepper("Style", "style", 0, MAX_STYLE_SPEND), el("div", "Each Style is 1 success, and the roll cannot be pushed."), line("Passive", "ts-dice-passive", passive, el("span", "Reacting, not acting: cannot be pushed.")));
     p.append(tray, free, options);
     document.body.appendChild(p);
-    dice = { panel: p, tray: tray, box: box, head: head, detail: detail, push: push, free: free, label: label, freeA: freeA, freeB: freeB, options: options, set: set, shoot: shoot, melee: melee, datalink: datalink, passive: passive, helperButtons: helperButtons, clear: clear, weapons: weapons };
+    dice = { panel: p, tray: tray, box: box, head: head, detail: detail, push: push, free: free, label: label, freeA: freeA, freeB: freeB, options: options, set: set, shoot: shoot, melee: melee, thrown: thrown, drive: drive, swap: swap, datalink: datalink, passive: passive, helperButtons: helperButtons, clear: clear, weapons: weapons };
     next = newOptions();
     showOptions();
   }
@@ -1078,7 +1114,11 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     if (next.steps) set.push((next.steps > 0 ? "+" : "") + next.steps + (Math.abs(next.steps) === 1 ? " Step" : " Steps"));
     if (!freeRoll) {
       dice.shoot.value = next.shoot; dice.melee.value = next.melee; dice.datalink.value = next.datalink;
+      dice.thrown.value = next.thrown; dice.drive.value = next.drive; dice.swap.value = next.swap;
       [dice.shoot, dice.melee].forEach(function (s) { if (s.value !== "normal") set.push(s.selectedOptions[0].textContent.split(":")[0]); });
+      if (next.thrown) set.push("Weapon die");
+      if (next.drive === "drone") set.push("Drone");
+      if (next.swap) set.push("Own attribute");
       if (next.datalink) set.push("Hacking D" + next.datalink);
     }
     if (next.helpers.length) set.push("Helpers " + next.helpers.map(function (n) { return "D" + n; }).join(" "));
@@ -1178,7 +1218,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       if (r.style) parts.push((link.journal ? "" : "gain ") + r.style + " Style from spare Steps" + (link.journal ? ", now on the sheet" : ""));
       if (p) {
         if (!p.success && link.journal) parts.push((takes ? CONDITION[takes] + " and " : "") + p.styleGained + " Style, now on the sheet");
-        else if (!p.success) parts.push("take a " + (p.condition ? p.condition + " " : "") + "Condition, and gain " + p.styleGained + " Style");
+        if (!p.success && link.journal && !q.attribute) parts.push("take a Condition: the book names none for a vehicle's Mnvr");
+        if (!p.success && !link.journal) parts.push("take a " + (p.condition ? p.condition + " " : "") + "Condition, and gain " + p.styleGained + " Style");
         if (p.reliability) parts.push("reliability D" + p.reliability.die + " = " + p.reliability.value + (p.reliability.drops ? ", drops 1 Step" : ", holds"));
         if (p.jam) parts.push("jam: a fast action to clear");
         if (p.fumble) parts.push("fumble: lose your next fast action");
@@ -1193,7 +1234,9 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       }
       say(n ? n + (n === 1 ? " success" : " successes") + (mishap ? ", mishap" : "") : mishap ? "Mishap" : "Failed", sentence(parts.concat(note)), mishap);
     }
+    if (!q.check && q.pride && !r.success) dice.detail.textContent += " Your Pride failed you: remove it, and play a full session before you choose another (p.31).";
     dice.push.textContent = "";
+    if (canPride(entry)) dice.push.appendChild(prideButton(entry));
     if (!canPush(entry)) return;
     dice.push.appendChild(pushButton(entry, function (pushed, message) {
       if (pushed) { land(pushed, startRoll(entry.label)); return; }
@@ -1265,13 +1308,18 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var fabricant = sheet.ht === "Fabricant";
     // A Broken Fabricant keeps operating (core p.249); ENDURE stays open for a lethal injury or fire (pp.245, 251).
     if (!fabricant && skill !== "endure" && isBroken(sheet)) { refuse("Broken: no skill rolls until you recover, except ENDURE to survive."); return; }
-    var body = { label: label, dice: rollDice(att, skill), attribute: att };
+    var base = rollBase(sheet, att, skill), perks = TSSheet.perks;
+    if (skill === "mv" && !base.size) { refuse("Fill in the vehicle's or drone's Mnvr die on the sheet first."); return; }
+    var body = { label: label, dice: rollDice(sheet, base.size, skill) }, notes = [];
+    if (base.att) body.attribute = base.att;
+    if (base.name) notes.push(base.att.toUpperCase() + " by " + base.name);
     if (fabricant && !(dieSize(sheet[skill]) >= 8)) body.fabricantLowSkill = true;
-    var attack = skill === "shoot" ? next.shoot : skill === "melee" ? next.melee : "none";
+    var attack = skill === "shoot" ? next.shoot : skill === "melee" ? next.melee : next.thrown && (skill === "agility" || skill === "stealth") ? "normal" : "none";
     if (attack !== "none") {
-      var prefix = skill === "shoot" ? "rw" : "mw";
+      var prefix = skill === "shoot" ? "rw" : skill === "melee" ? "mw" : next.thrown;
       var weapon = typedDie(sheet[prefix + "a"]);
       var ammo = skill === "shoot" ? typedDie(sheet.rwam) : null;
+      if (skill !== "shoot" && skill !== "melee" && !weapon) { refuse("Fill in that weapon's Acc/Rel die on the sheet first."); return; }
       if (attack === "follow" && !ammo) { refuse("Fill in the ranged weapon's Ammo die on the sheet first."); return; }
       if (weapon || ammo || attack !== "normal") {
         body.attack = attack;
@@ -1283,8 +1331,15 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     }
     var has = styleBoxes(true).length;
     if (link.journal && next.style > has) { refuse(has ? "This character has only " + has + " Style." : "This character has no Style to spend."); return; }
-    if (next.datalink && (skill === "datamine" || skill === "persuade")) body.datalinkDie = Number(next.datalink);
-    sendRoll(withOptions(body));
+    if (next.datalink && (skill === "datamine" || skill === "persuade" || skill === "mv")) body.datalinkDie = Number(next.datalink);
+    // Steps that always apply. A Targeting Eye does nothing for a quick shot (core p.80).
+    var always = (skill && perks.up[skill] || []).concat(base.att && perks.up[base.att] || []).filter(function (p) { return !(attack === "quick" && p.name === "Targeting Eye"); });
+    always.forEach(function (p) { notes.push(p.name + (p.n > 0 ? " +" : " ") + p.n); });
+    if (perks.twice.indexOf(base.att) >= 0 || perks.twice.indexOf(skill) >= 0) body.pushes = 2;
+    withOptions(body);
+    body.modifier = Math.max(-MAX_STEPS, Math.min(MAX_STEPS, always.reduce(function (sum, p) { return sum + p.n; }, body.modifier)));
+    if (notes.length) body.label = (label + " (" + notes.join(", ") + ")").slice(0, 100);
+    sendRoll(body);
   }
   function rollCheck(check) {
     if (rolling) return;

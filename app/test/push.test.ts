@@ -150,8 +150,30 @@ describe("pushing a roll", () => {
     const { gm } = await newCampaign();
     fixed([3, 8], [1, 8]);
     const r = await rollAs(gm, { label: "x", dice: [8], modifier: 0, attribute: "body", helpers: [8] });
-    fixed([7, 8]);
+    fixed([7, 8], [1, 8]);
     expect((await pushAs(gm, r.id)).body.result.push).toMatchObject({ anyOne: false, noIllEffect: true, fumble: false });
+  });
+
+  it("a talent such as Educated allows a second push, from the first one's dice, and no third (core p.69)", async () => {
+    const { gm } = await newCampaign();
+    fixed([3, 8], [2, 6]);
+    const r = await rollAs(gm, { label: "FIX", dice: [8], modifier: 0, attribute: "tech", accuracyDie: 6, pushes: 2 });
+    fixed([4, 8]);
+    expect((await pushAs(gm, r.id)).body.result.push).toMatchObject({ success: false, styleGained: 1 });
+    fixed([7, 8]);
+    const { body } = await pushAs(gm, r.id);
+    expect(body.result.push).toMatchObject({ success: true, before: [{ value: 4 }, { value: 2 }], after: [{ value: 7 }, { value: 2 }] });
+    expect(body.result).toMatchObject({ firstPush: { success: false, after: [{ value: 4 }, { value: 2 }] } });
+    expect((await pushAs(gm, r.id)).status).toBe(409);
+  });
+
+  it("Pride adds a D12, takes no Style, and cannot be pushed (core p.31, p.55)", async () => {
+    const { gm } = await newCampaign();
+    fixed([3, 8], [10, 12]);
+    const r = await rollAs(gm, { label: "FIX with Pride", dice: [8], modifier: 0, attribute: "tech", pride: true });
+    expect(r.result).toMatchObject({ successes: 2, dice: [{ kind: "base" }, { size: 12, value: 10, kind: "pride" }] });
+    expect((await pushAs(gm, r.id)).status).toBe(409);
+    expect((await api("POST", "/api/rolls", gm, { label: "x", dice: [8], modifier: 0, pride: true, styleSpent: 1 })).status).toBe(400);
   });
 
   it("a Fabricant cannot push a skill below D8 (core p.58)", async () => {

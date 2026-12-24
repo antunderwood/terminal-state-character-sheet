@@ -3,11 +3,11 @@
 //
 // Shapes are stored as JSON in the roll table (migrations/0008_rolls.sql), so a later push
 // (ticket #26) can read a stored roll, re-roll some dice and write the roll back. Dice carry
-// a `kind` for that: base dice are the attribute and skill dice; accuracy, ammo, datalink
-// and helper dice are added as new kinds and are never re-rolled by a push.
+// a `kind` for that: base dice are the attribute and skill dice; accuracy, ammo, datalink, helper
+// and Pride dice are added as new kinds. A push re-rolls all but the weapon and datalink dice.
 
 export type DieSize = 6 | 8 | 10 | 12;
-export type DieKind = "base" | "accuracy" | "ammo" | "datalink" | "helper";
+export type DieKind = "base" | "accuracy" | "ammo" | "datalink" | "helper" | "pride";
 // How a weapon is used, which decides its extra dice (core pp.86, 227, 235, 236).
 export const ATTACKS = ["normal", "rare", "quick", "burst", "called", "auto", "follow"] as const;
 export type Attack = (typeof ATTACKS)[number];
@@ -57,6 +57,8 @@ export interface RollRequest {
   check?: Check; // a roll that is not a skill (rollCheck)
   helpers?: DieSize[]; // up to three helpers, each rolling only their skill die
   attribute?: Attribute; // the attribute rolled: decides a push's Condition
+  pushes?: 2; // a talent lets this roll be pushed twice, such as Educated (core p.69)
+  pride?: true; // the once-a-session re-roll of a failed roll, with an extra D12 (core p.31)
   gear?: boolean; // an item is used: a push 1 is a jam, and a failed push rolls its reliability
   reliabilityDie?: DieSize; // the item's reliability die
   pressure?: Pressure; // solo only: the Steps a Game Meter takes off, on top of modifier
@@ -75,7 +77,8 @@ export interface RollResult {
   style: number; // surplus step-ups, 1 Style each
   ammo?: { die: DieSize; value: number; empty: boolean }; // after a burst: a 1 empties the weapon and drops the ammo die one Step
   drop?: number; // a check: Steps lost, or Breach gained, for the 1s shown
-  push?: PushRecord; // written once, by a push (ticket #26)
+  push?: PushRecord; // written by a push (ticket #26); after a second push, the second
+  firstPush?: PushRecord; // the first of two pushes
 }
 
 // One Step up: the higher die first until it is a D12, then the other. Surplus when both are D12
@@ -152,6 +155,7 @@ export function roll(request: RollRequest, random: Random): RollResult {
   for (const { size, kind } of weaponDice(request)) extra.push(rollDie(size, kind));
   if (request.datalinkDie) extra.push(rollDie(request.datalinkDie, "datalink"));
   for (const size of request.helpers ?? []) extra.push(rollDie(size, "helper"));
+  if (request.pride) extra.push(rollDie(12, "pride"));
   const successes = countSuccesses([...base, ...extra], zeroDice) + (request.styleSpent ?? 0);
   const ammo = request.attack === "burst" && request.ammoDie ? rollDie(request.ammoDie, "ammo") : null;
   return {
@@ -189,7 +193,7 @@ export function rollCheck(check: Check, dice: DieSize[], random: Random): RollRe
 
 export interface PushRecord {
   before: DieResult[];
-  after: DieResult[]; // every die, re-rolled base dice and kept others, which all count
+  after: DieResult[]; // every die, re-rolled or kept, which all count
   successes: number;
   success: boolean;
   anyOne: boolean; // a 1 on any of the roller's own dice after the push
@@ -205,7 +209,8 @@ export interface PushRecord {
 
 // Why a stored roll cannot be pushed, or null when it can.
 export function pushRefusal(request: RollRequest, result: RollResult): string | null {
-  if (result.push) return "This roll has already been pushed";
+  if (result.push && (request.pushes !== 2 || result.firstPush)) return "This roll has already been pushed";
+  if (request.pride) return "A Pride re-roll cannot be pushed";
   if (request.passive) return "A passive roll cannot be pushed";
   if (request.fabricantLowSkill) return "A Fabricant can only push a skill of D8 or better";
   if (request.check) return "This kind of roll cannot be pushed";
@@ -215,10 +220,11 @@ export function pushRefusal(request: RollRequest, result: RollResult): string | 
   return null;
 }
 
-// Re-rolls the base dice only (accuracy, datalink and helper dice keep their values).
+// Re-rolls every die except the weapon and datalink dice (core p.225). A second push starts from the first one's dice.
+const KEPT: readonly DieKind[] = ["accuracy", "ammo", "datalink"];
 export function push(request: RollRequest, result: RollResult, random: Random): PushRecord {
-  const before = result.dice;
-  const after = before.map((d) => (d.kind === "base" ? { ...d, value: 1 + Math.floor(random() * d.size) } : d));
+  const before = result.push?.after ?? result.dice;
+  const after = before.map((d) => (KEPT.includes(d.kind) ? d : { ...d, value: 1 + Math.floor(random() * d.size) }));
   const successes = countSuccesses(after, result.zeroDice);
   const success = successes > 0;
   // Any of the roller's own dice counts, re-rolled or not (core p.225); a helper's die is not theirs.

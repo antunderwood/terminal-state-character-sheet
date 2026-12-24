@@ -150,7 +150,7 @@ document.getElementById('ts-mode-edit').click();await w(200);o.edit=shown();
 document.getElementById('ts-mode-play').click();await w(200);o.play=shown();
 document.getElementById('ts-mode-edit').click();await w(200);document.querySelector('[data-view="condensed"]').click();await w(200);o.fromEdit=shown()+' '+pressed();
 `);
-  check("the condensed view replaces the full sheet and rolls the same things", brief.shown === "p0" && brief.targets.length === 19 && ["body", "melee", "datamine", "armor", "firewall", "credit"].every((k) => brief.targets.includes(k)), brief);
+  check("the condensed view replaces the full sheet and rolls the same things", brief.shown === "p0" && brief.targets.length === 20 && ["body", "melee", "mv", "datamine", "armor", "firewall", "credit"].every((k) => brief.targets.includes(k)), brief);
   check("a skill on the condensed view rolls with the Condition counted", /MELEE: D10 = \d+, D8 = \d+\./.test(brief.rolled), brief);
   check("damage taken on the condensed view is saved, and its rows still roll", brief.badge === "Saved" && brief.stillTargets && (await api("GET", "/api/character", reyes.edit)).body.sheet.hpt0 === true, brief);
   check("Edit shows the full sheet, Play goes back to the condensed view", brief.edit === "p1,p2" && brief.play === "p0", brief);
