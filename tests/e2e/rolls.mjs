@@ -69,7 +69,7 @@ pick('ts-dice-shoot','quick');await roll('shoot');
 pick('ts-dice-melee','none');await roll('melee');
 id('ts-dice-style-up').click();o.style=await roll('fix');o.stylePush=!!document.querySelector('#ts-roll-push-slot button');
 pick('ts-dice-datalink','8');await roll('datamine');await roll('persuade');await roll('heal');
-o.kept=id('ts-dice-set').textContent;
+o.kept=id('ts-dice-set').textContent;o.own=[...id('ts-dice-datalink').options].filter(x=>x.textContent.includes('(yours)')).map(x=>x.value).join();
 `);
   const sent = (await log()).slice(0, 8).reverse().map((r) => r.request);
   check("a fourth helper cannot be added", options.full && JSON.stringify(sent[0].helpers) === "[8,6,6]", options);
@@ -78,7 +78,7 @@ o.kept=id('ts-dice-set').textContent;
   check("a full-auto follow-up rolls the ammo die and offers no push", /ammo D8 = \d/.test(options.follow) && !options.followPush, options);
   check("a quick shot is sent as one, and unarmed Melee sends no weapon", sent[2].attack === "quick" && sent[3].accuracyDie === undefined && sent[3].gear === undefined, sent);
   check("Style adds a success and offers no push", /1 from Style/.test(options.style) && !options.stylePush && sent[4].styleSpent === 1, options);
-  check("hacking adds the datalink die to Datamine and Persuade only, and stays set", sent[5].datalinkDie === 8 && sent[6].datalinkDie === 8 && sent[7].datalinkDie === undefined && options.kept === "Hacking D8", { sent, options });
+  check("hacking adds the datalink die to Datamine and Persuade only, and stays set", sent[5].datalinkDie === 8 && sent[6].datalinkDie === 8 && sent[7].datalinkDie === undefined && options.kept === "Hacking D8" && options.own === "8", { sent, options });
 
   const checks = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);

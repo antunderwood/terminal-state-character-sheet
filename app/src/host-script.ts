@@ -1114,6 +1114,9 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     if (next.steps) set.push((next.steps > 0 ? "+" : "") + next.steps + (Math.abs(next.steps) === 1 ? " Step" : " Steps"));
     if (!freeRoll) {
       dice.shoot.value = next.shoot; dice.melee.value = next.melee; dice.datalink.value = next.datalink;
+      // Points out the die of the sheet's own datalink. It stays a choice, as only some rolls are hacks.
+      var own = window.TSSheet && window.TSSheet.datalinkDie;
+      [].forEach.call(dice.datalink.options, function (o) { o.textContent = o.textContent.replace(" (yours)", "") + (o.value && Number(o.value) === own ? " (yours)" : ""); });
       dice.thrown.value = next.thrown; dice.drive.value = next.drive; dice.swap.value = next.swap;
       [dice.shoot, dice.melee].forEach(function (s) { if (s.value !== "normal") set.push(s.selectedOptions[0].textContent.split(":")[0]); });
       if (next.thrown) set.push("Weapon die");
