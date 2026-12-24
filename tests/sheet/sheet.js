@@ -45,6 +45,7 @@ TSSheet.apply({...base,hp:'4',au0:'Backup Organs',_ov:['hp']});ok('a hand-edited
 TSSheet.apply({...base,rep:'10',cred:'D10'});set('ls','Luxe D12 (6)');set('la','Luxury dwell (6)');ok('Cred down 1 Step for each point over Rep, to 0 (p.55)',gv('cred')=='D6',gv('cred'));
 set('la','Corporate dwell (4)');ok('Cred back within Rep',gv('cred')=='D10',gv('cred'));
 set('ss','Elite');set('rep','10');set('la','Luxury dwell (6)');ok('Elite gets a Step of lifestyle (p.53)',document.getElementById('lsc').textContent.startsWith('Lifestyle cost 10 ')&&gv('cred')=='D10',document.getElementById('lsc').textContent);
+{const h=gv('ht');set('ht','Neo');ok('an Elite Neo has spent that Step on the conversion debt (p.16)',document.getElementById('lsc').textContent.startsWith('Lifestyle cost 12 '),document.getElementById('lsc').textContent);set('ht',h)}
 const mr=Math.random,cost=()=>{document.getElementById('nc').click();return gv('cdn')+' '+gv('cred')+' '+document.getElementById('colr').textContent};
 Math.random=()=>0;ok('two 1s cost 2 Steps for the scenario (p.55)',cost().startsWith('2 D6 '),cost());
 Math.random=()=>.9;set('sub','Consumer (1)');ok('new gear waits for the next Cost of Living',gv('cred')=='D6',gv('cred'));

@@ -350,8 +350,8 @@ function fill(k,opts,cur,group={}){const e=$k(k);let box=e;e.replaceChildren(new
 function fillDeps(g){const get=g||(k=>v(k)),pick=(k,T)=>Object.hasOwn(T,get(k))?get(k):'',co=pick('co',CONC),or=pick('or',OR); // an unknown concept or origin counts as blank
 fill('ab',co?CONC[co].ab:[],get('ab'));fill('pr',co?CONC[co].pr:Object.keys(PR),get('pr'));fill('ca',or?OR[or]:[],get('ca'))}
 const price=k=>+((v(k).match(/\((\d+)\)$/)||[])[1]||0);
-// Elite and Wealth & Privilege each raise the lifestyle 1 Step, so the level picked costs what the one below it does (p.19, p.70).
-function lifeCost(gear){const up=(v('ss')==='Elite')+pkey(v('ta')).includes('wealthprivilege'),i=LIFE.indexOf(v('ls'));
+// Elite and Wealth & Privilege each raise the lifestyle 1 Step, so the level picked costs what the one below it does (p.19, p.70). An Elite Neo spends theirs on the conversion debt (p.16).
+function lifeCost(gear){const up=(v('ss')==='Elite'&&v('ht')!=='Neo')+pkey(v('ta')).includes('wealthprivilege'),i=LIFE.indexOf(v('ls'));
 return (i<0?0:+LIFE[Math.max(0,i-up)].match(/\((\d+)\)/)[1])+price('ld')+price('la')+(gear?price('sub'):0)-(v('ss')==='Exile'&&/^Homestead/.test(v('la'))?2:0)+($k('nor').classList.contains('on')?5:0)}
 const overRep=gear=>Math.max(0,lifeCost(gear)-num(v('rep'))),credDown=(d,n)=>CREDS[Math.max(0,CREDS.indexOf(d)-n)];
 // Cred follows Rep, less 1 Step for each point of lifestyle above Rep, and for each 1 on the Cost of Living (p.55).
