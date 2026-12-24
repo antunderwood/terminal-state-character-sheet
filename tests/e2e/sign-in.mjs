@@ -104,7 +104,7 @@ o.badge=$1('#ts-host-status').textContent;o.back=$1('#ts-to-journal').textConten
   check("New character opens its own sheet with the builder started, once, and the character saves", built.builder && built.edit === "true" && /^#mine=[\w-]+$/.test(built.hash) && built.badge === "Saved", built);
   check("its way back is the start page, with no link to keep", /Back to start page/.test(built.back) && !built.myLink && !/Nova/.test(built.recent ?? ""), built);
   const mineList = await dump("", PRE + `
-await w(500);const rows=()=>[...document.querySelectorAll('#ts-characters li')].map(l=>l.textContent);o.rows=rows();o.camps=document.querySelectorAll('#ts-start a[href^="/#campaign="]:not([href*=character])').length;
+await w(500);const rows=()=>[...document.querySelectorAll('#ts-characters li')].map(l=>l.textContent);o.rows=rows();o.camps=document.querySelectorAll('#ts-start a.go[href^="/#campaign="]:not([href*=character])').length;
 $1('[aria-label="Delete Nova"]').click();await w(600);o.gone=rows()[1];$1('[aria-label="Put back Nova"]').click();await w(600);o.back=rows()[1];`);
   check("the start page lists it, not in a campaign, and can delete it and put it back", /Nova.*Not in a campaign/.test(mineList.rows?.[1]) && mineList.camps === 1 && /Deleted/.test(mineList.gone) && /Nova.*Open/.test(mineList.back), mineList);
   const used = await dump(mine.slice(1), PRE + `
@@ -126,18 +126,41 @@ window.confirm=()=>false;await press('Delete E2E saved');o.kept=main();`);
   check("deleting warns about the players, and can be undone", /its 3 characters/.test(tidy.asked) && /players can no longer open/.test(tidy.asked) && !/E2E saved/.test(tidy.deleted[1]) && /30 days left/.test(tidy.deleted[2][0]) && /E2E saved/.test(tidy.back[0]) && tidy.back[1] === 0 && tidy.titles === 1, tidy);
   check("saying no deletes nothing", /E2E saved/.test(tidy.kept), tidy);
 
+  // 7. A character's campaign is a link, and the character goes from there to a new adventure and on to another Campaign.
+  const placed = await dump("", PRE + `
+const people=()=>[...document.querySelectorAll('#ts-characters li')].map(l=>l.textContent),say=()=>$1('#ts-start [role=status]').textContent;
+const pick=t=>{const s=$1('#ts-pick select');s.selectedIndex=[...s.options].findIndex(x=>x.textContent===t);s.dispatchEvent(new Event('change'))};
+const open=async l=>{$1('[aria-label="'+l+'"]').click();await w(100)},go=async t=>{btn(t,'#ts-pick').click();await w(1500)};
+await w(600);o.links=[...document.querySelectorAll('#ts-characters small a')].map(a=>[a.textContent,a.getAttribute('href')]);
+await open('Copy or move Nova');o.options=[...$1('#ts-pick select').options].map(x=>x.textContent);pick('A new solo adventure');o.about=$1('#ts-pick').innerText;
+$1('#ts-pick input[type=text]').value='E2E new';await go('Copy');o.copied=[say(),people()];
+await open('Copy or move Nova from E2E new');pick('E2E saved');$1('#ts-pick label:nth-of-type(4) input').click();o.moveAbout=$1('#ts-pick').innerText;await go('Move');o.moved=[say(),people()];`);
+  check("a character's campaign is a link to it", placed.links?.some(([t, h]) => t === "E2E saved" && h === mine) && placed.links.some(([t, h]) => t === "E2E solo" && h === adventure), placed);
+  check("a character is copied to a new solo adventure", placed.options?.includes("E2E solo (solo)") && !placed.options.some((t) => /not in a campaign/.test(t)) && /Later changes to one/.test(placed.about) && /Nova is copied to E2E new/.test(placed.copied[0]) && placed.copied[1].some((t) => /Nova.*In E2E new \(solo\)/.test(t)) && placed.copied[1].some((t) => /Nova.*Not in a campaign/.test(t)), placed);
+  check("and moved from there to a Campaign", /story keeps/.test(placed.moveAbout) && /Nova is moved to E2E saved/.test(placed.moved?.[0]) && !placed.moved[1].some((t) => /E2E new/.test(t)) && placed.moved[1].filter((t) => /Nova.*In E2E saved/.test(t)).length === 2, placed);
+
+  // 8. Names can be changed from the list, the dashboard and the adventure.
+  const RENAME = (to) => `$1('#ts-pick input[type=text]').value='${to}';btn('Save','#ts-pick').click();await w(1200);`;
+  const edited = await dump("", PRE + `await w(500);$1('[aria-label="Edit E2E saved"]').click();$1('#ts-pick input[type=checkbox]').click();${RENAME("E2E list")}
+o.said=$1('#ts-start [role=status]').textContent;$1('[aria-label="Edit E2E list"]').click();o.party=$1('#ts-pick input[type=checkbox]').checked;`);
+  check("a Campaign's name and party view are edited from the list", /E2E saved is now called E2E list/.test(edited.said) && edited.party === true, edited);
+  const dashName = await dump(mine.slice(1), PRE + `await w(800);o.party=$1('#ts-gm-party').checked;$1('#ts-gm-rename').click();${RENAME("E2E saved")}o.name=$1('#ts-gm h1').textContent;`);
+  check("and its name from the dashboard", dashName.name === "E2E saved" && dashName.party === true, dashName);
+  const soloName = await dump(adventure.replace("/solo", ""), PRE + `await w(500);$1('#rename').click();${RENAME("E2E renamed")}o.name=[$1('#name').textContent,$1('#title').textContent,document.title];$1('#rename').click();${RENAME("E2E solo")}`, { page: "solo" });
+  check("and an adventure's from its page", soloName.name?.every((n) => n === "E2E renamed"), soloName);
+
   const narrow = await dump("", PRE + `
 if(top!==window)return;const f=document.createElement('iframe');f.style.cssText='position:fixed;top:0;left:0;z-index:99;border:0;width:320px;height:600px';f.src='/?phone';document.body.appendChild(f);await w(2500);
-const d=f.contentDocument;o.rows=[...d.querySelectorAll('#ts-campaigns li')].map(l=>new Set([...l.children].slice(1).map(b=>Math.round(b.getBoundingClientRect().top))).size);o.width=d.getElementById('ts-start').scrollWidth;`);
-  check("on a phone a campaign's buttons are on one line", narrow.rows?.length === 2 && narrow.rows.every((n) => n === 1) && narrow.width <= 320, narrow);
+const d=f.contentDocument;o.rows=[...d.querySelectorAll('#ts-campaigns li,#ts-characters li:not(:first-child)')].map(l=>new Set([...l.children].slice(1).map(b=>Math.round(b.getBoundingClientRect().top))).size);o.width=d.getElementById('ts-start').scrollWidth;`);
+  check("on a phone a row's buttons are on one line", narrow.rows?.length === 9 && narrow.rows.every((n) => n === 1) && narrow.width <= 320, narrow);
 
-  // 7. Signed out: nothing is listed, and a saved address does not open.
+  // 9. Signed out: nothing is listed, and a saved address does not open.
   const out = await dump("", PRE + `await w(300);btn('Sign out','#ts-start').click();await w(800);o.text=$1('#ts-start').textContent;o.listed=listed();o.people=$1('#ts-characters').textContent;`);
   check("signing out clears the list", /signed out/.test(out.text) && !/E2E saved/.test(out.text) && out.listed.length === 1 && out.people === "", out);
   const shut = await dump(mine.slice(1), PRE + `await w(500);o.text=$1('#ts-start').textContent;o.gm=!!$1('#ts-gm');`);
   check("a saved Campaign's address needs signing in", /Sign in, then open the Campaign/.test(shut.text) && !shut.gm, shut);
 
-  // 8. A GM who is not signed in saves an older Campaign from its dashboard.
+  // 10. A GM who is not signed in saves an older Campaign from its dashboard.
   const { gm } = await campaign("E2E older");
   await dump("#gm=" + gm, PRE + `await w(500);$1('#ts-save input').value='bob@example.com';btn('Email me a sign-in link','#ts-save').click();await w(1000);`);
   const saved = await dump(lastLink(), SIGN_IN + `o.listed=listed();`);
@@ -149,7 +172,7 @@ const d=f.contentDocument;o.rows=[...d.querySelectorAll('#ts-campaigns li')].map
   close();
 }
 
-// 9. Without a Resend key there is no sign-in form, and the dashboard says to keep the link.
+// 11. Without a Resend key there is no sign-in form, and the dashboard says to keep the link.
 forgetCookie();
 await start({ RESEND_API_KEY: "" });
 try {

@@ -183,13 +183,13 @@ async function describeSession(request: Request, env: Env): Promise<Response> {
   if (!email) return Response.json({ available, email: null, solo: false, saved: [] });
   const { results } = await env.DB.prepare(
     "SELECT campaign.id AS id, campaign.name AS name, CASE WHEN solo_adventure.campaign_id IS NULL THEN 'campaign' ELSE 'solo' END AS kind, " +
-      "campaign.created_at AS createdAt, archived_at AS archivedAt, campaign.deleted_at AS deletedAt, " +
+      "campaign.created_at AS createdAt, party_view AS partyView, archived_at AS archivedAt, campaign.deleted_at AS deletedAt, " +
       "(SELECT COUNT(*) FROM character WHERE campaign_id = campaign.id AND deleted_at IS NULL) AS characters FROM saved_campaign JOIN campaign ON campaign.id = saved_campaign.campaign_id " +
       "LEFT JOIN solo_adventure ON solo_adventure.campaign_id = campaign.id WHERE saved_campaign.email = ? ORDER BY campaign.created_at DESC, campaign.id",
   )
     .bind(email)
-    .all();
-  return Response.json({ available, email, solo: maySolo(env, email), saved: results });
+    .all<{ partyView: number }>();
+  return Response.json({ available, email, solo: maySolo(env, email), saved: results.map((c) => ({ ...c, partyView: c.partyView === 1 })) });
 }
 
 // ---- Saving a Campaign or adventure to an address ----

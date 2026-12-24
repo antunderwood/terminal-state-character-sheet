@@ -111,7 +111,7 @@ dialog>div{display:flex;flex-direction:column;gap:12px}#box{height:190px;overflo
 #phone{display:flex;gap:4px 24px;justify-content:center;align-items:center;position:fixed;inset:auto 0 0 0;z-index:6;background:#fff;border-top:2px solid var(--ink);padding:6px 8px 8px}#phone button{min-height:48px;padding:0 6px}#phone-ask{display:none}#phone-table{flex:0 1 400px}
 #left{display:none}.table #left{display:flex;position:fixed;inset:0 auto 0 0;z-index:7;width:400px;max-width:100%;max-height:none;box-shadow:0 0 0 100vmax rgba(17,17,17,.55)}.table #table-close{display:block}.table,.sheet{overflow:hidden}}
 @media(max-width:800px){:root{--bar:52px}#edge-up{top:8px}
-header{gap:4px 8px;padding:4px 8px 8px;position:static}header>span{flex:1 0 40%;white-space:normal;overflow-wrap:anywhere;font-size:0;letter-spacing:0}.views{flex:1 0 100%}#copy,#share,#download{flex:1}.views button{flex:1;padding:0 7px}header button,header button.main{padding:0 9px;font-size:11px}
+header{gap:4px 8px;padding:4px 8px 8px;position:static}header>span{flex:1 0 40%;white-space:normal;overflow-wrap:anywhere;font-size:0;letter-spacing:0}.views{flex:1 0 100%}#copy,#rename,#share,#download{flex:1}.views button{flex:1;padding:0 7px}header button,header button.main{padding:0 9px;font-size:11px}
 html{scroll-padding-top:8px}#tools{order:-1;top:0;bottom:auto;padding:2px 6px}#tools button{width:34px;min-height:40px}#writer>div:first-child{padding-top:4px}
 main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:stretch;gap:8px}#right{display:contents}#story{padding:16px}.table #left{inset:auto 0 0 0;width:auto;max-height:92dvh}#left>.panel{padding-left:16px;padding-right:16px}
 .panel{padding:16px}h1{font-size:22px}#steps{gap:2px}#steps li{font-size:11px;padding:8px 0;word-spacing:100vw}.items+.add input{font-size:14px}
@@ -127,7 +127,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
 <body>
 <header><a href="/">Start page</a><span>ADVENTURE // <b id="name">Terminal State solo</b></span><button type="button" id="menu" aria-expanded="false" hidden>Menu</button>
 <div class="views" id="views" role="group" aria-label="View" hidden><button type="button" data-view="journal" aria-pressed="true">Journal</button><button type="button" data-view="markdown" aria-pressed="false">Markdown</button></div>
-<button id="copy" type="button" hidden title="For you only: whoever has it can play and change the adventure">Copy my link</button><button id="share" type="button" hidden>Share</button><button id="download" type="button" class="main" hidden>Download .md</button></header>
+<button id="copy" type="button" hidden title="For you only: whoever has it can play and change the adventure">Copy my link</button><button id="rename" type="button" hidden>Rename</button><button id="share" type="button" hidden>Share</button><button id="download" type="button" class="main" hidden>Download .md</button></header>
 <main>
 <div id="edge-up" popover="manual" role="status"></div>
 <p id="notice" class="plain" role="status" hidden></p>
@@ -1400,6 +1400,9 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   }
   window.addEventListener("online", function () { if (state && !viewing) saveNotes(); });
   document.addEventListener("visibilitychange", function () { if (viewing) return; if (document.hidden && state) { saveNotes(); Object.keys(trackSaves).forEach(function (id) { trackSaves[id].save(); }); if (!busy) saveMeters(); } else refresh(); });
+  $("rename").addEventListener("click", function () {
+    editCampaign({ name: state.name, kind: "solo" }, access, function (now) { state.name = $("name").textContent = document.title = now.name; showScenes(); });
+  });
   $("copy").addEventListener("click", function () {
     navigator.clipboard.writeText(location.href).then(function () { $("copy").textContent = "Copied"; setTimeout(function () { $("copy").textContent = "Copy my link"; }, 2000); }, function () { notice("Copy the address from your browser's address bar."); });
   });
@@ -1410,13 +1413,13 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     $("sector").replaceChildren.apply($("sector"), [el("option", "Pick a sector", { value: "" })].concat(state.sectors.map(function (s) {
       return el("option", s.number + " " + s.name + " (" + s.surveillance + " / " + s.survival + ")", { value: s.number });
     })));
-    $("views").hidden = $("download").hidden = $("share").hidden = $("menu").hidden = false;
+    $("views").hidden = $("download").hidden = $("share").hidden = $("rename").hidden = $("menu").hidden = false;
     view("journal"); show(); showTyped(); saveNotes();
     if (state.events.length && writer.getBoundingClientRect().bottom > innerHeight) writer.scrollIntoView({ block: "center" });
   }
   function start() {
     var part = /^#(adventure|id|view)=(.+)$/.exec(location.hash);
-    ["sign-in", "create", "play", "view", "copy", "share", "views", "download", "menu", "phone", "preview"].forEach(function (id) { $(id).hidden = true; });
+    ["sign-in", "create", "play", "view", "copy", "rename", "share", "views", "download", "menu", "phone", "preview"].forEach(function (id) { $(id).hidden = true; });
     notice("");
     if (!part) {
       accountCall("GET", "session").then(function (s) {

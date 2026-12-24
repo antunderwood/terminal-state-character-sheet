@@ -22,11 +22,14 @@ export const crewMember = (env: Env, campaignId: string, id: string) =>
 
 export const crewName = (member: CrewMember) => member.name?.trim() || "(unnamed)";
 
+export const CREW_FULL = `A crew holds ${MAX_CREW} characters`;
+export const crewIsFull = async (env: Env, campaignId: string) => (await listCrew(env, campaignId)).length >= MAX_CREW;
+
 // Body: empty for a blank sheet, or {sheet} from a saved file, or {from} to copy one of the player's other characters.
 export async function addToCrew(request: Request, env: Env, campaignId: string): Promise<Response> {
   const sheet = await readImport(request, env);
   if (sheet instanceof Response) return sheet;
-  if ((await listCrew(env, campaignId)).length >= MAX_CREW) return error(409, `A crew holds ${MAX_CREW} characters`);
+  if (await crewIsFull(env, campaignId)) return error(409, CREW_FULL);
   const id = crypto.randomUUID();
   // The adventure opens the sheet, so nobody is given this character's own link.
   await insertCharacter(env, id, campaignId, await hashToken(newToken()), sheet).run();

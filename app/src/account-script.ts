@@ -67,22 +67,60 @@ export const ACCOUNT_SCRIPT = `
     accountCall("GET", "saved", getHeaders()).then(show, function () { box.replaceChildren(); });
     return box;
   }
-  function aboutCharacter(c) {
-    var what = [c.concept, c.profession].filter(Boolean).join(" / ");
-    if (c.kind === "shelf") return (what ? what + ", not" : "Not") + " in a campaign";
-    return (what ? what + ", in " : "In ") + c.campaign + (c.kind === "solo" ? " (solo)" : "");
+  // place (optional) stands for the Campaign's name, such as a link to it.
+  function aboutCharacter(c, place) {
+    var what = [c.concept, c.profession].filter(Boolean).join(" / "), about = el("small");
+    if (c.kind === "shelf") about.append((what ? what + ", not" : "Not") + " in a campaign");
+    else about.append(what ? what + ", in " : "In ", place || c.campaign, c.kind === "solo" ? " (solo)" : "");
+    return about;
   }
-  // Lists the signed-in person's characters outside this Campaign or adventure (its id is here). onPick gets the chosen one.
-  function pickCharacter(here, onPick) {
-    var d = el("dialog", null, { id: "ts-pick", "aria-labelledby": "ts-pick-title" }), box = el("div"), list = el("ul"), said = el("p", "Loading...", { role: "status" });
+  // A dialog with a title, a line that says what happens, and a Cancel button. Add to box, before close.
+  function accountDialog(title) {
+    var d = el("dialog", null, { id: "ts-pick", "aria-labelledby": "ts-pick-title" }), box = el("div"), said = el("p", "", { role: "status" });
     var close = el("button", "Cancel", { type: "button" });
     close.addEventListener("click", function () { d.close(); });
     d.addEventListener("close", function () { d.remove(); });
-    box.append(el("style", "#ts-pick ul{list-style:none;margin:0 0 12px;padding:0}#ts-pick li{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #ccc}#ts-pick li div{flex:1;min-width:0;overflow-wrap:anywhere}#ts-pick li b{display:block}#ts-pick li small{font-size:12px;color:#444}#ts-pick li button{margin:0}"),
-      el("h2", "Import from my characters", { id: "ts-pick-title" }), said, list, close);
+    box.append(el("style", "#ts-pick ul{list-style:none;margin:0 0 12px;padding:0}#ts-pick li{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #ccc}#ts-pick li div{flex:1;min-width:0;overflow-wrap:anywhere}#ts-pick li b{display:block}#ts-pick li small{font-size:12px;color:#444}#ts-pick li button{margin:0}" +
+      "#ts-pick label{display:block;margin:0 0 12px;overflow-wrap:anywhere}#ts-pick label input[type=text],#ts-pick select{display:block;box-sizing:border-box;width:100%;min-height:44px;margin-top:4px;padding:8px;border:1px solid #111;border-radius:0;background:#fff;color:#111;font:400 14px Orbitron,sans-serif}#ts-pick label input[type=checkbox],#ts-pick label input[type=radio]{width:20px;height:20px;min-height:0;margin:0 8px 0 0;vertical-align:middle;accent-color:#111}#ts-pick form button{margin:0 8px 8px 0}#ts-pick [hidden]{display:none}"),
+      el("h2", title, { id: "ts-pick-title" }), said, close);
     d.append(box);
     document.body.appendChild(d);
     d.showModal();
+    return { d: d, box: box, said: said, close: close };
+  }
+  // Changes a Campaign's or adventure's name and, where c.partyView is given, whether players see the party.
+  // c is { name, kind, partyView }. onDone gets the same with what is now stored.
+  function editCampaign(c, headers, onDone) {
+    var solo = c.kind === "solo", ui = accountDialog(solo ? "Edit adventure" : "Edit Campaign");
+    var form = el("form"), name = el("input", null, { type: "text", maxlength: "100", required: "" }), label = el("label", "Name"), save = el("button", "Save");
+    var party = el("input", null, { type: "checkbox" }), partyLabel = el("label");
+    name.value = c.name;
+    label.append(name);
+    party.checked = c.partyView === true;
+    partyLabel.append(party, "Players can see each other's name, Concept, Profession and Humanity type");
+    form.append(label);
+    if (c.partyView !== undefined) form.append(partyLabel);
+    form.append(save, ui.close);
+    ui.box.append(form);
+    if (!solo) ui.said.textContent = "Your players see the new name the next time they open their link. Links do not change.";
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      save.disabled = true;
+      var now = { name: c.name, kind: c.kind, partyView: c.partyView };
+      accountCall("PUT", solo ? "solo/name" : "campaign/name", headers, { name: name.value }).then(function (r) {
+        now.name = r.name;
+        if (c.partyView === undefined || party.checked === c.partyView) return;
+        return accountCall("PUT", "campaign/party-view", headers, { on: party.checked }).then(function (p) { now.partyView = p.partyView; });
+      }).then(function () { ui.d.close(); onDone(now); }, function (err) { save.disabled = false; ui.said.textContent = err.message + "."; });
+    });
+    name.focus();
+    name.select();
+  }
+  // Lists the signed-in person's characters outside this Campaign or adventure (its id is here). onPick gets the chosen one.
+  function pickCharacter(here, onPick) {
+    var ui = accountDialog("Import from my characters"), d = ui.d, said = ui.said, list = el("ul");
+    said.textContent = "Loading...";
+    ui.close.before(list);
     accountCall("GET", "characters").then(function (s) {
       var others = s.characters.filter(function (c) { return c.campaignId !== here; });
       said.textContent = !s.email ? "Sign in on the start page first. Your characters are then listed here."
@@ -90,7 +128,7 @@ export const ACCOUNT_SCRIPT = `
         : "Nothing to import yet. This lists your characters from everywhere else. You can make one on the start page. For a character in someone else's Campaign, use Save to file on its sheet and import the file.";
       list.append.apply(list, others.map(function (c) {
         var li = el("li"), text = el("div"), go = el("button", "Import", { type: "button", "aria-label": "Import " + (c.name || "unnamed character") + (c.kind === "shelf" ? "" : " from " + c.campaign) });
-        text.append(el("b", c.name || "(unnamed)"), el("small", aboutCharacter(c)));
+        text.append(el("b", c.name || "(unnamed)"), aboutCharacter(c));
         go.addEventListener("click", function () { d.close(); onPick(c); });
         li.append(text, go);
         return li;
@@ -135,9 +173,9 @@ export const START_SCRIPT = `
       "#ts-start :focus-visible{outline:3px solid #00aeef;outline-offset:1px}" +
       "#ts-start .ts-signin{display:flex;flex-wrap:wrap;gap:8px}#ts-start .ts-signin p{flex-basis:100%;margin:0;min-height:21px;font-weight:600}" +
       "#ts-start ul{list-style:none;margin:0;padding:0}#ts-start li{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 0;border-bottom:1px solid #ccc}" +
-      "#ts-start li>div{flex:1 1 14rem;min-width:0;overflow-wrap:anywhere}#ts-start li b{display:block;font-weight:800}#ts-start li small{font-size:12px;color:#444}" +
+      "#ts-start li>div{flex:1 1 14rem;min-width:0;overflow-wrap:anywhere}#ts-start li b{display:block;font-weight:800}#ts-start li small{font-size:12px;color:#444}#ts-start li small a{color:#005f86;display:inline-block;padding:6px 0}" +
       "#ts-start li .go,#ts-start li button{min-width:9rem}#ts-start li button.small{min-width:0}#ts-start li button.small:not(:last-child){margin-right:-8px}" +
-      "@media(max-width:480px){#ts-start li>div{flex-basis:100%}#ts-start li a.go{min-width:0;flex:1}}" + // so a row's buttons fit on one line
+      "@media(max-width:480px){#ts-start li>div{flex-basis:100%}#ts-start li a.go{min-width:0;flex:1}#ts-start li a.go,#ts-start li button.small{padding:8px}}" + // so a row's buttons fit on one line
       "#ts-start summary{cursor:pointer;font-weight:600;padding:12px 0}" +
       "@media print{#ts-start{display:none!important}}", { id: "ts-start-style" }));
     var page = el("div", null, { id: "ts-start" });
@@ -153,7 +191,7 @@ export const START_SCRIPT = `
 
     function item(name, about, action) {
       var li = el("li"), text = el("div");
-      text.append(el("b", name), el("small", about));
+      text.append(el("b", name), typeof about === "string" ? el("small", about) : about);
       li.append(text, action);
       return li;
     }
@@ -189,9 +227,10 @@ export const START_SCRIPT = `
     // Asks the server, then shows the page afresh with a line saying what happened.
     function setState(c, state, done) {
       page.querySelectorAll("#ts-campaigns button").forEach(function (b) { b.disabled = true; });
-      accountCall("PUT", "saved/" + c.id, {}, { state: state }).then(function () { return done; }, function (e) { return e.message + "."; }).then(function (text) {
-        return accountCall("GET", "session").then(show).then(function () { say(text); });
-      }).catch(function () { say("No connection. Reload the page to see your campaigns."); });
+      accountCall("PUT", "saved/" + c.id, {}, { state: state }).then(function () { return done; }, function (e) { return e.message + "."; }).then(refresh);
+    }
+    function refresh(text) {
+      return accountCall("GET", "session").then(show).then(function () { say(text); }).catch(function () { say("No connection. Reload the page to see your campaigns."); });
     }
     function say(text) { said.hidden = false; said.textContent = text; page.scrollTop = 0; }
     function deleteCampaign(c) {
@@ -201,6 +240,53 @@ export const START_SCRIPT = `
         : "Delete " + c.name + ", with " + who + "? Every link to it stops working at once, so your players can no longer open their characters. Warn them first: they can keep a copy with Save to file.";
       if (!window.confirm(question + "\\n\\nYou can put it back from Deleted for 30 days. After that it is gone for good. To only tidy your list, use Archive instead.")) return;
       setState(c, "deleted", c.name + " is deleted. You can put it back from Deleted, below your campaigns.");
+    }
+    function campaignHref(kind, id) { return kind === "solo" ? "/solo#id=" + id : "/#campaign=" + id; }
+    // Puts a character in another of the person's campaigns, a new one, or outside any (ADR 0012).
+    function placeCharacter(c, s) {
+      var who = c.name || "this character", ui = accountDialog("Copy or move " + who);
+      var form = el("form"), to = el("select"), toLabel = el("label", "To"), name = el("input", null, { type: "text", maxlength: "100" }), nameLabel = el("label", "Its name");
+      var copy = el("input", null, { type: "radio", name: "how", checked: "" }), move = el("input", null, { type: "radio", name: "how" }), copyLabel = el("label"), moveLabel = el("label");
+      var about = el("p"), go = el("button", "Copy"), made = {};
+      s.saved.forEach(function (t) {
+        if (!t.archivedAt && !t.deletedAt && t.id !== c.campaignId) to.append(el("option", t.name + (t.kind === "solo" ? " (solo)" : ""), { value: t.id, "data-kind": t.kind }));
+      });
+      to.append(el("option", "A new Campaign", { value: "new", "data-kind": "campaign" }));
+      if (s.solo) to.append(el("option", "A new solo adventure", { value: "new", "data-kind": "solo" }));
+      if (c.kind !== "shelf") to.append(el("option", "My characters, not in a campaign", { value: "shelf", "data-kind": "shelf" }));
+      toLabel.append(to);
+      nameLabel.append(name);
+      copyLabel.append(copy, "Copy: the original stays where it is");
+      moveLabel.append(move, c.kind === "shelf" ? "Move: it is no longer kept on its own" : "Move: it leaves " + c.campaign);
+      function explain() {
+        var kind = to.selectedOptions[0].dataset.kind;
+        nameLabel.hidden = to.value !== "new";
+        name.required = to.value === "new";
+        go.textContent = move.checked ? "Move" : "Copy";
+        var words = "The sheet goes as it is now: damage, Conditions, Style and notes included.";
+        if (!move.checked) words += " Later changes to one do not reach the other.";
+        else if (c.kind === "solo") words += " The adventure's story keeps what it did there.";
+        else if (c.kind === "campaign") words += " Its rolls and Scenario records stay in " + c.campaign + ", whose Trash keeps the original for 30 days. " +
+          (kind === "campaign" ? "If a player has its Edit link, that link opens it in the new Campaign." : "If a player has its Edit link, that link stops working, so ask them first.");
+        about.textContent = words;
+      }
+      [to, copy, move].forEach(function (i) { i.addEventListener("change", explain); });
+      form.append(toLabel, nameLabel, copyLabel, moveLabel, about, go, ui.close);
+      ui.box.append(form);
+      explain();
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var kind = to.selectedOptions[0].dataset.kind, moving = move.checked, key = kind + " " + name.value.trim(), target = to.value === "new" ? name.value.trim() : to.selectedOptions[0].textContent;
+        go.disabled = true;
+        // Tried again after a failure, it uses the campaign already made.
+        var ready = to.value !== "new" ? Promise.resolve(to.value)
+          : made[key] ? Promise.resolve(made[key])
+          : accountCall("POST", kind === "solo" ? "solo" : "campaigns", {}, { name: name.value }).then(function (r) { made[key] = r.id; return r.id; });
+        ready.then(function (id) { return accountCall("POST", "characters/" + c.id + "/place", {}, { to: id, move: moving }); }).then(function () {
+          ui.d.close();
+          refresh((c.name || "The character") + (moving ? " is moved to " : " is copied to ") + target + ".");
+        }, function (err) { go.disabled = false; ui.said.textContent = err.message + "."; });
+      });
     }
     function savedList(s) {
       if (!s.email) return [];
@@ -215,8 +301,10 @@ export const START_SCRIPT = `
           var days = Math.max(0, Math.ceil((c.deletedAt + 30 * 86400000 - Date.now()) / 86400000));
           return item(c.name, kind + ", " + days + (days === 1 ? " day" : " days") + " left to put it back", small("Put back", c, function () { setState(c, c.archivedAt ? "archived" : "active", c.name + " is back" + (c.archivedAt ? ", under Archived." : " in your campaigns.")); }));
         }
-        var li = item(c.name, kind + ", created " + new Date(c.createdAt).toLocaleDateString(), openLink(c.name, c.kind === "solo" ? "/solo#id=" + c.id : "/#campaign=" + c.id));
-        li.append(c.archivedAt ? small("Unarchive", c, function () { setState(c, "active", c.name + " is back in your campaigns."); })
+        var li = item(c.name, kind + ", created " + new Date(c.createdAt).toLocaleDateString(), openLink(c.name, campaignHref(c.kind, c.id)));
+        li.append(small("Edit", c, function () {
+          editCampaign(c, { "x-campaign": c.id }, function (now) { refresh(now.name === c.name ? now.name + " is saved." : c.name + " is now called " + now.name + "."); });
+        }), c.archivedAt ? small("Unarchive", c, function () { setState(c, "active", c.name + " is back in your campaigns."); })
           : small("Archive", c, function () { setState(c, "archived", c.name + " is archived. It still works, and is under Archived, below your campaigns."); }),
           small("Delete", c, function () { deleteCampaign(c); }));
         return li;
@@ -248,9 +336,12 @@ export const START_SCRIPT = `
       });
       function row(c) {
         var name = c.name || "(unnamed)", shelf = c.kind === "shelf";
-        var li = item(name, aboutCharacter(c), openLink((c.name || "unnamed character") + (shelf ? "" : " in " + c.campaign), shelf ? "/#mine=" + c.id : (c.kind === "solo" ? "/#id=" : "/#campaign=") + c.campaignId + "&character=" + c.id));
+        var li = item(name, aboutCharacter(c, shelf ? null : el("a", c.campaign, { href: campaignHref(c.kind, c.campaignId) })), openLink((c.name || "unnamed character") + (shelf ? "" : " in " + c.campaign), shelf ? "/#mine=" + c.id : (c.kind === "solo" ? "/#id=" : "/#campaign=") + c.campaignId + "&character=" + c.id));
+        var put = el("button", "Copy or move", { type: "button", "class": "small", "aria-label": "Copy or move " + name + (shelf ? "" : " from " + c.campaign) });
+        put.addEventListener("click", function () { placeCharacter(c, s); });
+        li.append(put);
         if (!shelf) return li; // the others are deleted where they are played
-        var del = el("button", "Delete", { type: "button", "aria-label": "Delete " + name });
+        var del = el("button", "Delete", { type: "button", "class": "small", "aria-label": "Delete " + name });
         del.addEventListener("click", function () {
           del.disabled = true; problem.textContent = "";
           accountCall("DELETE", "characters/" + c.id).then(function () {
@@ -269,7 +360,7 @@ export const START_SCRIPT = `
       // The rest of the page does not wait for the characters.
       accountCall("GET", "characters").then(function (own) {
         rows.append.apply(rows, own.characters.filter(function (c) { return !c.archived; }).map(row));
-        if (own.characters.length) box.append(el("p", "To use one in a campaign or adventure, open that and choose Import from my characters. It makes a copy.", { "class": "hint" }));
+        if (own.characters.length) box.append(el("p", "Copy or move puts a character in another campaign or adventure, or a new one.", { "class": "hint" }));
       }, function () { problem.textContent = "Could not load your characters. Reload the page to try again."; });
       return box;
     }

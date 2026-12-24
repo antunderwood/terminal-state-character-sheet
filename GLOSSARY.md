@@ -46,7 +46,7 @@ _Avoid_: Closed, inactive
 Said of a Campaign or Adventure that nobody can open, and that its owner can put back for 30 days, after which it is removed with everything in it.
 
 **My characters**:
-The characters in all of My campaigns, and those on the Shelf. Importing one copies its sheet as it is into another Campaign or adventure; the two are separate from then on. Characters a Player holds by an Edit link in someone else's Campaign are not among them.
+The characters in all of My campaigns, and those on the Shelf. Importing one copies its sheet as it is into another Campaign or adventure; the two are separate from then on. Moving one does the same and puts the original in the trash. Characters a Player holds by an Edit link in someone else's Campaign are not among them.
 _Avoid_: Library, transfer, move
 
 **Shelf**:

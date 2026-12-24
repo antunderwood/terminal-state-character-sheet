@@ -222,3 +222,84 @@ describe("Characters outside any Campaign", () => {
     expect(await own(ada)).toEqual([]);
   });
 });
+
+describe("Copying or moving one from the start page", () => {
+  const place = (cookie: string | undefined, id: string, to: unknown, move: unknown) => api("POST", `/api/characters/${id}/place`, { cookie }, { to, move });
+  const stored = (id: string) => env.DB.prepare("SELECT campaign_id AS campaignId, sheet, name, health, rev, deleted_at IS NOT NULL AS gone FROM character WHERE id = ?").bind(id).first<any>();
+  async function setUp() {
+    const ada = await signIn("ada@example.com");
+    const group = await newCampaign(ada, "Group");
+    const solo = await newAdventure(ada, "Solo");
+    const other = { group: await newCampaign(ada, "Group 2"), solo: await newAdventure(ada, "Solo 2") };
+    const joined = await json(api("POST", "/api/join", { token: group.join }, { sheet: VEX }));
+    const ids = {
+      group: joined.id as string,
+      solo: (await json(api("POST", "/api/solo/crew", { token: solo.token }, { sheet: VEX }))).id as string,
+      shelf: (await json(api("POST", "/api/characters", { cookie: ada }, { sheet: VEX }))).id as string,
+    };
+    return { ada, group, solo, other, ids, edit: tokenOf(joined.editLink) };
+  }
+
+  for (const from of ["group", "solo", "shelf"] as const)
+    for (const to of ["group", "solo", "shelf"] as const) {
+      if (from === "shelf" && to === "shelf") continue;
+      for (const move of [false, true])
+        it(`${move ? "moves" : "copies"} the whole sheet from ${from} to ${to}`, async () => {
+          const { ada, other, ids } = await setUp();
+          const target = to === "shelf" ? "shelf" : other[to].id;
+          const res = await place(ada, ids[from], target, move);
+          expect(res.status).toBe(201);
+          const { id } = (await res.json()) as { id: string };
+          const row = await stored(id);
+          expect(JSON.parse(row.sheet)).toEqual(VEX);
+          expect(row).toMatchObject({ name: "Vex", health: 3, rev: 1, gone: 0 });
+          expect((await own(ada)).find((c) => c.id === id)).toMatchObject(to === "shelf" ? { kind: "shelf" } : { campaignId: target });
+          expect(await stored(ids[from])).toMatchObject({ gone: move ? 1 : 0 });
+        });
+    }
+
+  it("lets a player's Edit link follow a move between Campaigns, but not a copy", async () => {
+    const { ada, group, other, ids, edit } = await setUp();
+    const opens = async () => (await json(api("GET", "/api/character", { token: edit }))).campaign?.name;
+    await place(ada, ids.group, other.group.id, false);
+    expect(await opens()).toBe("Group");
+    await place(ada, ids.group, other.group.id, true);
+    expect(await opens()).toBe("Group 2");
+    // Put back from the trash, the original does not take the link again.
+    expect((await api("POST", `/api/trash/characters/${ids.group}/restore`, { token: group.gm })).status).toBe(204);
+    expect(await opens()).toBe("Group 2");
+  });
+
+  it("shuts a player's Edit link when the character leaves for solo play or the shelf", async () => {
+    for (const to of ["solo", "shelf"] as const) {
+      const { ada, other, ids, edit } = await setUp();
+      await place(ada, ids.group, to === "shelf" ? to : other.solo.id, true);
+      expect((await api("GET", "/api/character", { token: edit })).status).toBe(401);
+    }
+  });
+
+  it("refuses what is not the person's own, at either end, and changes nothing", async () => {
+    const { ada, group, other, ids } = await setUp();
+    const eve = await signIn("eve@example.com");
+    const eves = await newCampaign(eve, "Eve's");
+    const count = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM character WHERE deleted_at IS NULL").first<{ n: number }>())!.n;
+    const before = await count();
+    const status = async (res: Promise<Response>) => (await res).status;
+    expect(await status(place(undefined, ids.group, other.group.id, true))).toBe(401);
+    expect(await status(place(eve, ids.group, eves.id, true))).toBe(404); // someone else's character
+    expect(await status(place(ada, ids.group, eves.id, true))).toBe(404); // someone else's Campaign
+    expect(await status(place(ada, ids.group, group.id, true))).toBe(400); // already there
+    expect(await status(place(ada, ids.shelf, "shelf", true))).toBe(400);
+    expect(await status(place(ada, ids.group, other.group.id, "yes"))).toBe(400);
+    await api("PUT", `/api/saved/${other.group.id}`, { cookie: ada }, { state: "deleted" });
+    expect(await status(place(ada, ids.group, other.group.id, true))).toBe(404);
+    expect(await count()).toBe(before);
+  });
+
+  it("keeps to the size of a crew", async () => {
+    const { ada, other, ids } = await setUp();
+    for (let i = 0; i < 20; i++) expect((await place(ada, ids.shelf, other.solo.id, false)).status).toBe(201);
+    expect((await place(ada, ids.shelf, other.solo.id, true)).status).toBe(409);
+    expect(await stored(ids.shelf)).toMatchObject({ gone: 0 });
+  });
+});

@@ -1,5 +1,7 @@
 # Characters are imported between Campaigns as copies
 
+Added to by ADR 0012: from the start page a character can also be moved.
+
 A signed-in person can see the characters in everything saved to their email, and import one into another Campaign or solo adventure, in any direction between group and solo.
 
 - **An import is a copy of the whole sheet**, with damage, Conditions, Style and notes as they are. The sheet cannot tell which of those the player wants to keep, and unticking is easier than remembering. What belongs to the place rather than the person stays behind: rolls, Snapshots, Game Meters, System Edge and the story.
