@@ -126,6 +126,11 @@ window.confirm=()=>false;await press('Delete E2E saved');o.kept=main();`);
   check("deleting warns about the players, and can be undone", /its 3 characters/.test(tidy.asked) && /players can no longer open/.test(tidy.asked) && !/E2E saved/.test(tidy.deleted[1]) && /30 days left/.test(tidy.deleted[2][0]) && /E2E saved/.test(tidy.back[0]) && tidy.back[1] === 0 && tidy.titles === 1, tidy);
   check("saying no deletes nothing", /E2E saved/.test(tidy.kept), tidy);
 
+  const narrow = await dump("", PRE + `
+if(top!==window)return;const f=document.createElement('iframe');f.style.cssText='position:fixed;top:0;left:0;z-index:99;border:0;width:320px;height:600px';f.src='/?phone';document.body.appendChild(f);await w(2500);
+const d=f.contentDocument;o.rows=[...d.querySelectorAll('#ts-campaigns li')].map(l=>new Set([...l.children].slice(1).map(b=>Math.round(b.getBoundingClientRect().top))).size);o.width=d.getElementById('ts-start').scrollWidth;`);
+  check("on a phone a campaign's buttons are on one line", narrow.rows?.length === 2 && narrow.rows.every((n) => n === 1) && narrow.width <= 320, narrow);
+
   // 7. Signed out: nothing is listed, and a saved address does not open.
   const out = await dump("", PRE + `await w(300);btn('Sign out','#ts-start').click();await w(800);o.text=$1('#ts-start').textContent;o.listed=listed();o.people=$1('#ts-characters').textContent;`);
   check("signing out clears the list", /signed out/.test(out.text) && !/E2E saved/.test(out.text) && out.listed.length === 1 && out.people === "", out);

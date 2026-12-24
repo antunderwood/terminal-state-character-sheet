@@ -137,6 +137,7 @@ export const START_SCRIPT = `
       "#ts-start ul{list-style:none;margin:0;padding:0}#ts-start li{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 0;border-bottom:1px solid #ccc}" +
       "#ts-start li>div{flex:1 1 14rem;min-width:0;overflow-wrap:anywhere}#ts-start li b{display:block;font-weight:800}#ts-start li small{font-size:12px;color:#444}" +
       "#ts-start li .go,#ts-start li button{min-width:9rem}#ts-start li button.small{min-width:0}#ts-start li button.small:not(:last-child){margin-right:-8px}" +
+      "@media(max-width:480px){#ts-start li a.go{min-width:0;flex:1}}" + // so a row's buttons fit on one line
       "#ts-start summary{cursor:pointer;font-weight:600;padding:12px 0}" +
       "@media print{#ts-start{display:none!important}}", { id: "ts-start-style" }));
     var page = el("div", null, { id: "ts-start" });
