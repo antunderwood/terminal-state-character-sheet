@@ -771,7 +771,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     if (modeBox) { modeBox.style.display = ""; return; }
     modeBox = el("div", null, { id: "ts-mode", role: "group", "aria-label": "Sheet mode" });
     ["edit", "play"].forEach(function (m) {
-      var b = el("button", m === "edit" ? "Edit" : "Play", { type: "button", id: "ts-mode-" + m, "data-mode": m });
+      var b = el("button", m === "edit" ? "Edit" : "Play", { type: "button", id: "ts-mode-" + m, "data-mode": m, title: m === "edit" ? "Unlocks the sheet so you can change it." : "Locks the sheet so that pressing a skill or attribute rolls it." });
       b.addEventListener("click", function () { setMode(m); });
       modeBox.appendChild(b);
     });
@@ -1017,6 +1017,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       "#ts-dice #ts-dice-hide{position:absolute;right:1px;top:1px;z-index:1;border:0;font-size:18px;background:none}#ts-dice-box[hidden]+#ts-dice-out{padding-right:44px}#ts-dice-out{display:flex;gap:10px;align-items:center;padding:8px 0;min-height:52px}#ts-dice-out>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}#ts-dice-head{display:block;font:800 16px Orbitron,sans-serif;text-transform:uppercase}" +
       "#ts-dice #ts-roll-push-slot button{background:#111;color:#fff;min-height:44px;padding:0 14px}.ts-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}.ts-line>:first-child{width:64px}.ts-line select,.ts-line input{flex:1;min-width:0}.ts-line b{min-width:24px;text-align:center}" +
       "#ts-dice summary{cursor:pointer;min-height:32px;padding-top:8px;font-weight:600}#ts-dice-set{float:right;font-weight:400;max-width:190px;text-align:right}" +
+      "#ts-dice p{margin:0;font-size:12px}#ts-dice #ts-dice-tray:not([hidden])+#ts-dice-how,#ts-push-cost{display:none}#ts-dice-out:has(.ts-roll-push)+#ts-push-cost{display:block;padding-bottom:8px}" + // each line only while it helps
       "@media screen{body.ts-dice-on{padding-bottom:380px}}@media screen and (min-width:1280px){body.ts-dice-on{padding-right:346px}body.ts-dice-on .bar{margin-right:-346px}}@media print{#ts-dice{display:none!important}}"));
     var p = el("aside", null, { id: "ts-dice", "aria-label": "Dice" });
     var tray = el("div", null, { id: "ts-dice-tray" });
@@ -1030,8 +1031,9 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var push = el("div", null, { id: "ts-roll-push-slot" });
     words.append(head, detail);
     out.append(words, push);
-    tray.append(hide, box, out);
+    tray.append(hide, box, out, el("p", "Roll again, except accuracy and datalink dice. The new result stands. If it fails, you suffer a Condition and gain 1 Style. Any 1 is a fumble: you lose your next fast action, or your gear jams.", { id: "ts-push-cost" }));
     tray.hidden = true;
+    var how = el("p", "Press a skill or an attribute on the sheet to roll it.", { id: "ts-dice-how" });
 
     var label = el("input", null, { id: "ts-roll-label", type: "text", maxlength: "100" });
     var freeA = dieSelect("ts-roll-free-a", "none"), freeB = dieSelect("ts-roll-free-b", "none");
@@ -1067,9 +1069,11 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var weapons = el("div");
     weapons.append(line("Shoot", "ts-dice-shoot", shoot), line("Melee", "ts-dice-melee", melee), line("Hacking", "ts-dice-datalink", datalink), el("div", "Hacking adds to Datamine and Persuade, but not for a bought app."));
     options.append(summary, stepper("Steps", "steps", -MAX_STEPS, MAX_STEPS), weapons, helpers, stepper("Style", "style", 0, MAX_STYLE_SPEND), el("div", "Each Style is 1 success, and the roll cannot be pushed."), line("Passive", "ts-dice-passive", passive, el("span", "Reacting, not acting: cannot be pushed.")));
-    p.append(tray, free, options);
+    options.insertBefore(el("div", "Each Step up raises your higher die first. Each Step down lowers your lower die first."), weapons);
+    p.append(tray, how, free, options);
     document.body.appendChild(p);
     dice = { panel: p, tray: tray, box: box, head: head, detail: detail, push: push, free: free, label: label, freeA: freeA, freeB: freeB, options: options, set: set, shoot: shoot, melee: melee, datalink: datalink, passive: passive, helperButtons: helperButtons, clear: clear, weapons: weapons };
+    dice.how = how;
     next = newOptions();
     showOptions();
   }
@@ -1098,6 +1102,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     if (!dice) return;
     dice.panel.hidden = !on;
     dice.free.hidden = !freeRoll;
+    dice.how.hidden = freeRoll;
     dice.weapons.hidden = freeRoll;
     document.body.classList.toggle("ts-dice-on", on);
   }
@@ -1191,7 +1196,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
           else parts.push((q.attribute ? "take a " + (physical ? "physical" : "mental") + " Condition" : "take a Condition") + (q.gear ? " or drop the item's reliability 1 Step" : ""), "a mishap cannot be pushed");
         } else if (q.fabricantLowSkill && !q.styleSpent) parts.push("a Fabricant can only push a skill of D8 or better");
       }
-      say(n ? n + (n === 1 ? " success" : " successes") + (mishap ? ", mishap" : "") : mishap ? "Mishap" : "Failed", sentence(parts.concat(note)), mishap);
+      say(n ? n + (n === 1 ? " success" : " successes") + (mishap ? ", mishap" : "") : mishap ? "Mishap" : "Failed", sentence((n || mishap || r.zeroDice ? [] : ["No success. You need 6 or higher on at least one die"]).concat(parts, note)), mishap);
     }
     dice.push.textContent = "";
     if (!canPush(entry)) return;
@@ -1400,7 +1405,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var invite = el("section", null, { id: "ts-gm-invite" });
     var tools = el("div", null, { id: "ts-gm-tools", "class": "ts-gm-row" });
     var add = el("button", "Add character", { type: "button" });
-    var importBtn = el("button", "Import character", { type: "button", id: "ts-gm-import" });
+    var importBtn = el("button", "Import from a file", { type: "button", id: "ts-gm-import" });
     var importFile = fileInput("ts-gm-import-file");
     var ownBtn = el("button", "Import from my characters", { type: "button", id: "ts-gm-own" });
     tools.append(add, importBtn, ownBtn);
@@ -1561,7 +1566,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       scenariosHost.textContent = "";
       scenarioMessage.textContent = "";
       scenariosHost.appendChild(el("h2", "Scenarios"));
-      if (!scenarios.length) scenariosHost.appendChild(el("p", "No Scenarios yet.", { class: "empty" }));
+      if (!scenarios.length) scenariosHost.appendChild(el("p", "No Scenarios yet. A Scenario saves each character as they are at the start and at the end.", { class: "empty" }));
       var ul = el("ul");
       scenarios.forEach(function (sc) {
         var li = el("li");
@@ -1797,8 +1802,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         return res.json();
       }).then(function (body) {
         trashHost.textContent = "";
+        trashHost.hidden = !body.items.length;
         trashHost.appendChild(el("h2", "Trash"));
-        if (!body.items.length) trashHost.appendChild(el("p", "The trash is empty.", { class: "empty" }));
         var ul = el("ul");
         body.items.forEach(function (item) {
           var isCharacter = item.kind === "character";

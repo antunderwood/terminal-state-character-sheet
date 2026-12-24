@@ -6,6 +6,7 @@ import { insertCharacter } from "./characters";
 import { addToCrew, crewMember, crewName, gained, listCrew, setRemoved, setStyle, type CrewMember } from "./crew";
 import { isJournalDoc, rollStory, storyMarkdown, type DocNode, type Item } from "./journal";
 import page from "./solo-page.html";
+import sheet from "../../terminal-state-character-sheet.html";
 import { TABLE_DICE, mergeNotes, readRange, tableTotal, type Aid, type Secret, type Track } from "./scenario";
 import { SECTORS } from "./sectors";
 import { MAX_BACKUP_CHARS, backupOf, readBackup, viewerStory } from "./share";
@@ -38,8 +39,11 @@ const error = (status: number, message: string) => Response.json({ error: messag
 
 export const isSoloPath = (pathname: string) => pathname === "/api/solo" || pathname.startsWith("/api/solo/");
 
+// The setting words live in the sheet, which has to work as one file. The solo page explains the same ones: [name, pattern, meaning].
+export const SETTING_WORDS = (/const TERMS=lines\(`([^`]+)`\)/.exec(sheet)?.[1] ?? "").split("\n").filter(Boolean).map((line) => line.split("|"));
+
 export function serveSoloPage(): Response {
-  return new Response(page.replace("/* account script */", () => ACCOUNT_SCRIPT), {
+  return new Response(page.replace("/* account script */", () => ACCOUNT_SCRIPT).replace("/* setting words */[]", () => JSON.stringify(SETTING_WORDS)), {
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
   });
 }

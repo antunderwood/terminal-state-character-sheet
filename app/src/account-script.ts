@@ -220,7 +220,7 @@ export const START_SCRIPT = `
       sheet.addEventListener("click", closeStart);
       return list(s.saved.length ? "Start something new" : "Start here", [
         item("Run a Campaign", "Be the GM for a group. You get a link to invite your players.", create),
-        item("Play solo", "A PROXIE adventure for one. New ones are for invited players.", el("a", "Start", { "class": "go", href: "/solo", "aria-label": "Play solo" })),
+        item("Play solo", "A PROXIE adventure for one. PROXIE answers your yes or no questions when there is no one else to ask. New ones are for invited players.", el("a", "Start", { "class": "go", href: "/solo", "aria-label": "Play solo" })),
         item("Use the sheet on its own", "Fill in, save to a file or print. Nothing is stored online.", sheet)
       ]);
     }
@@ -319,7 +319,7 @@ export const START_SCRIPT = `
       var live = s.saved.filter(function (c) { return !c.archivedAt && !c.deletedAt; });
       var box = el("section", null, { id: "ts-campaigns" });
       box.append.apply(box, (live.length ? list("Your campaigns", live.map(row))
-        : [el("h2", "Your campaigns"), el("p", (s.saved.length ? "None in use." : "None yet.") + " What you start while signed in is listed here. To add one you already have, open its secret link and choose Add to my campaigns.")])
+        : [el("h2", "Your campaigns"), el("p", s.saved.length ? "None in use." : "Nothing here yet. Start one below, or open the link your GM sent you.")])
         .concat(folded("Archived", s.saved.filter(function (c) { return c.archivedAt && !c.deletedAt; }), "Out of the way, but everything in them still works, players' links included. Their characters are not listed below, and can still be imported."),
           folded("Deleted", s.saved.filter(function (c) { return c.deletedAt; }), "Nobody can open these. Each is removed for good when its days run out.")));
       return [box];
@@ -376,7 +376,7 @@ export const START_SCRIPT = `
       }
       var signIn = s.email || !s.available ? [] : [el("h2", "Sign in"), el("p", "For GMs and solo players: open what you have saved, on any device. There is no password. New here? The same link sets you up."), signInForm()];
       var player = el("p", "Joining someone's Campaign? Open the link your GM sent you. You do not need to sign in.");
-      main.replaceChildren.apply(main, [said].concat(s.saved.length ? [] : player, recent(), savedList(s), characters(s), signIn, starters(s)));
+      main.replaceChildren.apply(main, [said].concat(s.email ? [] : player, recent(), savedList(s), characters(s), signIn, starters(s)));
     }
     accountCall("GET", "session").then(show, function () {
       said.hidden = false;

@@ -24,5 +24,5 @@ set('co','Hacker');set('ab','Mandatory Upgrade');set('ss','Punk');tgl('st0');tgl
 ok('style +2',[...Array(10).keys()].filter(i=>q('st'+i).classList.contains('on')).length==3);ok('cc cleared',!q('cc0').classList.contains('on'));
 set('co','Errant');set('ab','Thick Skinned');ok('armour D6',gv('arr')=='D6',gv('arr'));
 set('ls','Moderate D8 (2)');tgl('nor');ok('nor in cost',document.getElementById('lsc').textContent.startsWith('Lifestyle cost 10'),document.getElementById('lsc').textContent);
-document.getElementById('ra').click();ok('rerun clears ov',!JSON.parse(localStorage.getItem('terminal-state-sheet'))._ov.length);
+confirm=()=>false;document.getElementById('ra').click();ok('Recalculate asks first',JSON.parse(localStorage.getItem('terminal-state-sheet'))._ov.length>0);confirm=()=>true;document.getElementById('ra').click();ok('rerun clears ov',!JSON.parse(localStorage.getItem('terminal-state-sheet'))._ov.length);
 const sv=JSON.parse(localStorage.getItem('terminal-state-sheet'));ok('persist ov key',Array.isArray(sv._ov));

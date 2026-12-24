@@ -147,7 +147,7 @@ document.querySelector('.member .row button').click();await w(600);o.spendOne=ne
   check("saved sheets join the crew, with their names as text", crew.none && crew.links.length === 2 && /<b>Vesper<\/b>/.test(crew.first) && !/<b><b>/.test(crew.html), crew);
   check("a styled question steps up, needs a Style, and arms the system", crew.noStyle && /D10 = 9/.test(crew.styled) && /1 Style spent/.test(crew.styled) && crew.edge === "3" && /Armed/.test(crew.edgeIs) && /System Edge 0 to 2/.test(crew.edgeLog), crew);
   check("the page says when the system gains Edge and when that arms it, and shows more than 3", /\+1, now 3\. The system is armed/.test(crew.toast) && /\+1, now 1\.$/.test(crew.toastOne) && /now 3: armed/.test(crew.styled) && crew.above === "5 5", crew);
-  check("after the Check the armed system spends before anything else is asked", crew.step === "3 Spend" && crew.locked && crew.box && /ENVIRONMENTAL HAZARD/.test(crew.spent) && crew.left === "0" && crew.after, crew);
+  check("after the Check the armed system spends before anything else is asked", crew.step === "3 System spends" && crew.locked && crew.box && /ENVIRONMENTAL HAZARD/.test(crew.spent) && crew.left === "0" && crew.after, crew);
   check("Style spent elsewhere leaves the sheet and becomes Edge", /spends 1 Style. System Edge 1/.test(crew.spendOne), crew);
 
   const SHEET = "const w=ms=>new Promise(r=>setTimeout(r,ms));const id=x=>document.getElementById(x);";

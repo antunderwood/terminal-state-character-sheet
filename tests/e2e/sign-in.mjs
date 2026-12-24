@@ -23,7 +23,7 @@ o.said=$1('#ts-start .ts-signin [role=status]').textContent;`);
   check("asking for a link sends one email", /Check your inbox/.test(asked.said) && mails.length === 1, { asked, mails });
   const opened = await dump(lastLink(), PRE + `
 await w(300);o.before=!$1('#ts-start');btn('Sign in','#ts-host-dialog').click();await w(1000);
-o.header=$1('#ts-start header').textContent;o.hash=location.hash;o.empty=/Your campaignsNone yet/.test($1('#ts-start').textContent)&&/Your charactersNew character/.test($1('#ts-start').textContent);
+o.header=$1('#ts-start header').textContent;o.hash=location.hash;o.empty=/Your campaignsNothing here yet/.test($1('#ts-start').textContent)&&/Your charactersNew character/.test($1('#ts-start').textContent);
 o.kept=JSON.parse(localStorage.getItem('terminal-state-sheet')||'{}').name;`, KEEP);
   check("the emailed link signs in once its button is pressed", opened.before && /ada@example\.com/.test(opened.header) && opened.hash === "" && opened.empty, opened);
   check("the sheet saved in this browser is left alone", opened.kept === "Kept", opened);

@@ -4,7 +4,8 @@ const seek=f=>{for(let i=0;i<14;i++){const r=f();if(r)return r;ACT.go(i);render(
 const btn=(a,p)=>[...PL.querySelectorAll('button')].find(b=>b.dataset.a===a&&(p===undefined||b.dataset.p===String(p)));
 const click=(a,p)=>{const b=btn(a,p)||seek(()=>btn(a,p));if(!b)throw new Error('no button '+a+' '+p);b.click()};
 const fld=f=>PL.querySelector('[data-f="'+f+'"]');
-const chg=(f,val)=>{const e=fld(f)||seek(()=>fld(f));if(!e)throw new Error('no field '+f);e.value=val;e.dispatchEvent(new Event('change',{bubbles:true}))};
+// Humanity, caste, concept, profession and ability are cards; the rest are fields.
+const chg=(f,val)=>{if(['ht','rc','co','pr','ab'].includes(f)){click('set',f+'|'+val);return}const e=fld(f)||seek(()=>fld(f));if(!e)throw new Error('no field '+f);e.value=val;e.dispatchEvent(new Event('change',{bubbles:true}))};
 const go=i=>click('go',i),has=(a,p)=>!!btn(a,p)||!!seek(()=>btn(a,p));
 localStorage.clear();confirm=()=>true;apply({});
 document.getElementById('bb').click();ok('opens and starts',PL.classList.contains('open')&&B.a===1);
@@ -112,7 +113,7 @@ ok('and ticks the step',PL.querySelector('.bc button.on').classList.contains('ok
 chg('co','Hacker');chg('pr','Decoder');ok('concept and profession still move on',B.s===6,B.s);
 chg('pd','x');chg('pb','x');same('the last box of Pride does not move on',()=>chg('pu','x'));
 go(7);chg('rp0','Vex');{const s=PL.querySelector('[data-rel="0"]');s.value='1';s.dispatchEvent(new Event('change',{bubbles:true}))}
-ok('one PC completes Links but stays, with room for the others',OK[7]()&&B.s===7&&!!fld('rp4'),B.s);same('a second PC can be added',()=>chg('rp1','Rook'));ok('and is saved',gv('rp1')==='Rook');
+ok('one PC completes Relationships but stays, with room for the others',OK[7]()&&B.s===7&&!!fld('rp4'),B.s);same('a second PC can be added',()=>chg('rp1','Rook'));ok('and is saved',gv('rp1')==='Rook');
 go(8);click('at+','tech');click('at+','tech');ok('Attributes waits, so a voluntary drop can be made',OK[8]()&&B.s===8&&!btn('at-','body').disabled,B.s);
 go(9);chg('ls','Moderate D8 (2)');chg('ld','Designer (2)');chg('la','Squat (0)');ok('Lifestyle waits, so NOR can be ticked',OK[9]()&&B.s===9&&!!PL.querySelector('[data-t="nor"]'),B.s);
 go(0);chg('ht','Human');go(10);chg('ab','Mandatory Upgrade');click('s+','fix');click('s+','observe');ok('Skills waits, so steps can be moved',OK[10]()&&B.s===10,B.s);
@@ -134,3 +135,20 @@ go(3);chg('ct','EMT First Responders');go(10);ok('a Citizen step left without ro
 click('cs','datamine');ok('and can go elsewhere',gv('datamine')==='D10',gv('datamine'));
 go(0);chg('ht','Ringer');chg('rc','Labor');go(1);chg('ss','Punk');go(10);ok('a Ringer may take the required skill further',!off('rs','fix'));
 click('rs','fix');ok('to D12',gv('fix')==='D12'&&why('fix')==='Required for Kitbash, +1 Ringer, at the D12 limit',why('fix'));
+
+// Explanations: what a choice means is shown before it is made, and help opens on a press
+document.getElementById('clr').click();document.getElementById('bb').click();
+const said=()=>PL.querySelector('.bb').textContent,cardOf=p=>btn('set',p).textContent;
+go(0);ok('each humanity type says what it is',['Fabricant','Human','Neo','Ringer'].every(x=>HD[x]&&cardOf('ht|'+x).includes(HD[x])));
+go(1);ok('Status says it is rolled',/always rolled, never chosen/.test(said()));ok('every status has its line',SSO.every(x=>SD[x]));
+go(0);chg('ht','Human');go(5);ok('every concept and profession has its line',opts('co').every(x=>CD[x]&&cardOf('co|'+x).includes(CD[x]))&&Object.keys(PR).every(x=>PD[x])&&Object.keys(PD).length===27);
+chg('co','Hacker');ok('choosing a concept stays, and shows its three professions',B.s===5&&['Decoder','Hijacker','Puppeteer'].every(x=>cardOf('pr|'+x).includes(PD[x])));
+ok('a profession says what its talent does',cardOf('pr|Decoder').includes('Code Slinger: Launch apps as a fast action'),cardOf('pr|Decoder'));chg('pr','Decoder');
+go(6);ok('suggestions are shown in full',BD.CONC.Hacker.problem.every((t,i)=>btn('sug','pb|'+i).textContent===t));
+go(7);ok('Relationships explains Ally and Rival, and playing alone',/Ally: .*Rival: .*Playing alone\? Press Next/.test(said()));
+go(8);ok('Attributes counts the Steps',/You have 2 Steps to spend/.test(said())&&/Muscle, vigor and physique/.test(said()));
+go(10);ok('abilities show their effect',cardOf('ab|Denial of Service').includes('+2 Firewall'));
+{const h=PL.querySelector('.q[aria-label="What is STREET?"]'),s=B.s;h.click();const t=h.closest('p').querySelector('.tt');ok('a skill explains itself on a press',!!t&&/arcoplexes and terminals/.test(t.textContent)&&h.getAttribute('aria-expanded')==='true'&&B.s===s);
+h.click();ok('and closes on the next',!h.closest('p').querySelector('.tt')&&h.getAttribute('aria-expanded')==='false')}
+ok('every skill has its line',SKL.every(x=>KD[x]));
+go(9);{const w=[...PL.querySelectorAll('.tws .tw')],s=w.find(b=>b.textContent==='Squat');ok('Lifestyle lists the setting words it uses, and no others',!!s&&!w.some(b=>b.textContent==='Grell'),w.map(b=>b.textContent));s.click();ok('a setting word opens its line',/low-rent or no-rent/.test(PL.querySelector('.tws .tt').textContent))}

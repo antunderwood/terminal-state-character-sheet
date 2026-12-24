@@ -206,7 +206,7 @@ await w(500);
 const PL=document.getElementById('bld');
 btn('#ts-gm','Open Alpha').click();await w(1200);
 document.getElementById('bb').click();await w(500);
-const ht=PL.querySelector('[data-f="ht"]');ht.value='Human';ht.dispatchEvent(new Event('change',{bubbles:true}));await w(800);
+PL.querySelector('[data-a="set"][data-p="ht|Human"]').click();await w(800);
 o.alpha={open:PL.classList.contains('open'),ticks:PL.querySelectorAll('.bc .ok').length};
 document.getElementById('ts-gm-back').click();await w(1500);
 o.afterBack=PL.classList.contains('open');
