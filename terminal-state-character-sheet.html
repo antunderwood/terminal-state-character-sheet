@@ -203,18 +203,19 @@ HAHA (Gateway to the Stars)|TTE Productions
 Zealandia Arcoplex|Tactical Acquisitions Group
 Antarctic Research Facilities|None (RAZ research)`).map(r=>[r[0],r[1].split(';')]));
 // name|skill|bonus|what the crew is, A to Z. Sheets are saved with the name, so keep names as they are.
-const CRW=lines(`Bosozoku or Rover Gang|mv|compact vehicle|vehicle gang that rules its turf
+const CRW=lines(`Bosozoku or Rover Gang|mv|compact vehicle (or the crew shares one mid-size or heavy-duty vehicle instead of separate ones)|vehicle gang that rules its turf
 Con Artists|persuade|D6 FACE identichips|swindlers who live off fools
-Convert Cultists||+1 Cybernetic of your choice|believers in metal over flesh
-Corporate Extraction Team|stealth|Silenced upgrade on all weapons|grab high-profile targets, willing or not
+Convert Cultists||+1 Cybernetic of your choice (no biomorphic augments or Neo allowed)|believers in metal over flesh
+Corporate Extraction Team|stealth|add the Silenced upgrade to all weapons|grab high-profile targets, willing or not
 Doomsday Preppers|endure|can push lifestyle credit checks|ready for the end times
-EMT First Responders|heal|drug of choice (D6 doses)|trained emergency medics
+EMT First Responders|heal|drug of your choice (D6 doses)|trained emergency medics
 Hacktivist Enclave|datamine|Modulation Mask|hackers fighting for anonymity
-K3 Cadre|agility|Drug Injectors (addicted to your drug of choice)|arena combat sport rivals, now on the streets
+K3 Cadre|agility|Drug Injectors (with drug of choice, you are addicted)|arena combat sport rivals, now on the streets
 Repo-squad|observe|Proximity Sensor|hunters of rogue Fabricants
-Rockstar or Influencer & Entourage||+1 Rep and a capsule dwell in another terminal|a star and their followers
-RPR Unit|melee|consumer spec melee weapon|Ring Protection Regiment soldiers, no guns
+Rockstar or Influencer & Entourage||+1 Rep and a capsule dwell in another terminal or arcoplex|a star and their followers
+RPR Unit|melee|consumer spec melee weapon (or upgrade one melee weapon to military spec)|Ring Protection Regiment soldiers, no guns
 Smugglers|street|Satcomm Device|deliver anything for the right price`);
+const crewFx=(c,up)=>(c[1]?up+(c[1]==='mv'?'DRIVE':c[1].replace('datamine','DATA').toUpperCase())+', ':'')+c[2];
 const HREP={Fabricant:-1,Human:0,Neo:1,Ringer:0},SREP={Exile:3,Cop:4,Punk:4,Citizen:5,Corp:6,Elite:7};
 const DMZ={Exile:3,Cop:-1,Punk:1,Citizen:0,Corp:-3,Elite:-5},RC={Security:['BODY','Empathy Switch (Off)'],Labor:['TECH','Backup Organs'],Command:['COOL','Beautification'],Operations:['FLEX','Quickened Reflexes']};
 const RATE=n=>n<=0?'0':n<=4?'D6':n<=9?'D8':n<=14?'D10':'D12',CPB=n=>n===0?-1:n<=4?0:n<=9?1:n<=14?2:3;
@@ -295,7 +296,7 @@ const c=k=>+((v(k).match(/\((\d+)\)$/)||[])[1]||0);let t=c('ls')+c('ld')+c('la')
 document.getElementById('lsc').textContent=(v('ls')||v('ld')||v('la')||nor)?'Lifestyle cost '+t+(r!==''?' / Rep '+num(r):'')+(r!==''&&t>num(r)?' (over by '+(t-num(r))+': Cred ↓'+(t-num(r))+' Step)':''):'';
 const C=CONC[v('co')],ct=CRW.find(x=>x[0]===v('ct')),n=[];
 if(v('ht'))n.push('Humanity: '+HN[v('ht')]);if(v('ss'))n.push('Status: '+SN[v('ss')]);
-if(ct)n.push('Crew: '+(ct[1]?'↑1 '+(ct[1]==='mv'?'DRIVE':ct[1].replace('datamine','DATA').toUpperCase())+', ':'')+ct[2]);
+if(ct)n.push('Crew: '+crewFx(ct,'↑1 '));
 if(C)n.push('Concept: key attribute '+C.key.toUpperCase()+' (only attribute that can reach D12), Rep '+(C.rep>0?'+':'')+C.rep);
 if(AN[ab])n.push('Ability: '+AN[ab]);
 const P=PR[v('pr')],ht=v('ht'),td=[];
@@ -394,7 +395,7 @@ const R=[
 ()=>fsel('ht','Humanity type')+bt('rollht','Roll D8')+(v('ht')==='Neo'?`<p>Conversion type: <b>${esc(B.neo||'none')}</b></p>${bt('rollneo','Roll D6')}${BD.NEO.map(x=>bt('neo',x.type,x.type,B.neo===x.type)).join('')}`:'')+(v('ht')==='Ringer'?fsel('rc','Ringer caste')+bt('rollrc','Roll D10')+`<p class="n">${esc(RC[v('rc')]?'Skill step in a '+RC[v('rc')][0]+' skill, bonus biomorphic '+RC[v('rc')][1]:'')}</p>`:'')+`<p class="n">${esc(HN[v('ht')]||'')}</p>`,
 ()=>`<p>Status: <b>${esc(v('ss')||'not rolled')}</b> ${esc(B.rl||'')}</p>`+bt('rollss','Roll D10 + humanity')+bt('down','Downgrade one level')+(v('ss')==='Elite'&&v('ht')!=='Fabricant'?bt('fab','Switch to Fabricant'):'')+fsel('ss','Social status')+`<p class="n">${esc(SN[v('ss')]||'')}</p><p class="n">Status is rolled, not chosen. After rolling you may downgrade one level.</p>`,
 ()=>fsel('or','Origin')+bt('rollor','Roll D66')+(B.ob&&B.ob.length>1?'<p>Pick one:</p>'+B.ob.map(o=>bt('setor',o,o,v('or')===o)).join(''):'')+fsel('ca','Corp authority'),
-()=>{const c=CRW.find(x=>x[0]===v('ct'));return fsel('ct','Crew theme (optional)',Object.fromEntries(CRW.map(x=>[x[0],x[3]])))+bt('rollct','Roll D12')+bt('nocrew','No crew','',B.nc)+(c?`<p class="n">${esc(c[0]+': '+c[3])}</p><p class="n">${esc((c[1]?'Up 1 Step '+c[1]+', ':'')+c[2])}</p>`:'')+'<p class="n">If a crew bonus item is also one of your Concept starting kit options, take the other option.</p>'},
+()=>{const c=CRW.find(x=>x[0]===v('ct'));return fsel('ct','Crew theme (optional)',Object.fromEntries(CRW.map(x=>[x[0],x[3]])))+bt('rollct','Roll D12')+bt('nocrew','No crew','',B.nc)+(c?`<p class="n">${esc(c[0]+': '+c[3])}</p><p class="n">${esc(crewFx(c,'Up 1 Step '))}</p>`:'')+'<p class="n">If a crew bonus item is also one of your Concept starting kit options, take the other option.</p>'},
 ()=>ftxt('name','Name/Handle')+bt('rollname','Roll name (2D10)')+bt('rollgen','General name')+ftxt('pron','Pronouns')+ftxt('ag','Age')+bt('rollage','Roll age')+ftxt('hr','Hair')+ftxt('fc','Face')+ftxt('cl','Clothes')+ftxt('af','Affectation')+bt('rollapp','Roll appearance')+(v('ht')==='Fabricant'?bt('rollchas','Roll Fabricant look (D12)'):'')+`<p class="n">${esc(B.look||'')}</p>`,
 ()=>{const C=CONC[v('co')],P=PR[v('pr')];return fsel('co','Concept')+bt('rollco','Roll 2D10')+fsel('pr','Profession')+(C?`<p class="n">Key attribute ${C.key.toUpperCase()}, Rep ${C.rep>0?'+':''}${C.rep}, talent ${esc(C.tal)}</p>`:'')+(P?`<p class="n">Skills ${P.s.join(', ')} (first is required), talent ${esc(P.t)}</p>`:'')},
 ()=>{const c=BD.CONC[v('co')];return c?[['pd','Pride','pride'],['pb','Problem','problem'],['pu','Purpose','purpose']].map(([k,l,f])=>ftxt(k,l)+c[f].map((t,i)=>bt('sug',t.length>46?t.slice(0,46)+'...':t,k+'|'+i)).join('')).join(''):need},
