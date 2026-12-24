@@ -1,8 +1,8 @@
 // The browser side of sign-in and the start page (ADR 0004). String concatenation only: these live in
 // template literals. Both use the el(tag, text, attrs) of the script they are placed in.
 
-// Shared by the host script and the solo page: calls to the Worker, and the box that saves a Campaign or
-// adventure to an email address.
+// Shared by the host script and the solo page: calls to the Worker, the box that saves a Campaign or
+// adventure to an email address, and the dialog that picks one of the person's characters to copy.
 export const ACCOUNT_SCRIPT = `
   // Resolves with the JSON body (null for 204); rejects with the server's message.
   function accountCall(method, path, headers, body) {
@@ -66,6 +66,35 @@ export const ACCOUNT_SCRIPT = `
     }
     accountCall("GET", "saved", getHeaders()).then(show, function () { box.replaceChildren(); });
     return box;
+  }
+  function aboutCharacter(c) {
+    var what = [c.concept, c.profession].filter(Boolean).join(" / ");
+    return (what ? what + ", in " : "In ") + c.campaign + (c.kind === "solo" ? " (solo)" : "");
+  }
+  // Lists the signed-in person's characters outside this Campaign or adventure (its id is here). onPick gets the chosen one.
+  function pickCharacter(here, onPick) {
+    var d = el("dialog", null, { id: "ts-pick", "aria-labelledby": "ts-pick-title" }), box = el("div"), list = el("ul"), said = el("p", "Loading...", { role: "status" });
+    var close = el("button", "Cancel", { type: "button" });
+    close.addEventListener("click", function () { d.close(); });
+    d.addEventListener("close", function () { d.remove(); });
+    box.append(el("style", "#ts-pick ul{list-style:none;margin:0 0 12px;padding:0}#ts-pick li{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #ccc}#ts-pick li div{flex:1;min-width:0;overflow-wrap:anywhere}#ts-pick li b{display:block}#ts-pick li small{font-size:12px;color:#444}#ts-pick li button{margin:0}"),
+      el("h2", "Import from my characters", { id: "ts-pick-title" }), said, list, close);
+    d.append(box);
+    document.body.appendChild(d);
+    d.showModal();
+    accountCall("GET", "characters").then(function (s) {
+      var others = s.characters.filter(function (c) { return c.campaignId !== here; });
+      said.textContent = !s.email ? "Sign in on the start page first. Your characters are then listed here."
+        : others.length ? "This makes a copy, exactly as the character is now: damage, Conditions, Style and notes included. The original stays where it is, and later changes to one do not reach the other."
+        : "Nothing to import yet. This lists the characters in your other Campaigns and adventures, if they are saved to " + s.email + ". For a character in someone else's Campaign, use Save to file on its sheet and import the file.";
+      list.append.apply(list, others.map(function (c) {
+        var li = el("li"), text = el("div"), go = el("button", "Import", { type: "button", "aria-label": "Import " + (c.name || "unnamed character") + " from " + c.campaign });
+        text.append(el("b", c.name || "(unnamed)"), el("small", aboutCharacter(c)));
+        go.addEventListener("click", function () { d.close(); onPick(c); });
+        li.append(text, go);
+        return li;
+      }));
+    }, function (e) { said.textContent = e.message + "."; });
   }
 `;
 
@@ -162,6 +191,18 @@ export const START_SCRIPT = `
           openLink(c.name, c.kind === "solo" ? "/solo#id=" + c.id : "/#campaign=" + c.id));
       }));
     }
+    // Filled in when it arrives; the rest of the page does not wait for it.
+    function characters(s) {
+      var box = el("section", null, { id: "ts-characters" });
+      if (s.email) accountCall("GET", "characters").then(function (own) {
+        if (!own.characters.length) return;
+        box.append.apply(box, list("Your characters", own.characters.map(function (c) {
+          return item(c.name || "(unnamed)", aboutCharacter(c), openLink((c.name || "unnamed character") + " in " + c.campaign, (c.kind === "solo" ? "/#id=" : "/#campaign=") + c.campaignId + "&character=" + c.id));
+        })));
+        box.append(el("p", "To use one somewhere else, open that Campaign or adventure and choose Import from my characters. It makes a copy.", { "class": "hint" }));
+      }, function () { box.append(el("h2", "Your characters"), el("p", "Could not load your characters. Reload the page to try again.")); });
+      return box;
+    }
     function show(s) {
       if (s.email) {
         var out = el("button", "Sign out", { type: "button" });
@@ -173,7 +214,7 @@ export const START_SCRIPT = `
       }
       var signIn = s.email || !s.available ? [] : [el("h2", "Sign in"), el("p", "For GMs and solo players: open what you have saved, on any device. There is no password. New here? The same link sets you up."), signInForm()];
       var player = el("p", "Joining someone's Campaign? Open the link your GM sent you. You do not need to sign in.");
-      main.replaceChildren.apply(main, [said].concat(s.saved.length ? [] : player, recent(), savedList(s), signIn, starters(s)));
+      main.replaceChildren.apply(main, [said].concat(s.saved.length ? [] : player, recent(), savedList(s), characters(s), signIn, starters(s)));
     }
     accountCall("GET", "session").then(show, function () {
       said.hidden = false;

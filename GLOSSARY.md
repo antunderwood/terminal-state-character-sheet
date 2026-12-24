@@ -38,8 +38,12 @@ The secret link that lets its holder run a Campaign and edit all its characters.
 Said of a Campaign or solo adventure that opens, without its secret link, for whoever signs in with that address. At most one address each.
 _Avoid_: Account, owned
 
+**My characters**:
+The characters in every Campaign and adventure saved to the signed-in email. Importing one copies its sheet as it is into another Campaign or adventure; the two are separate from then on. Characters a Player holds by an Edit link in someone else's Campaign are not among them.
+_Avoid_: Library, transfer, move
+
 **Start page**:
-What the bare address shows: sign-in, what is saved to the signed-in email, and ways to start something new.
+What the bare address shows: sign-in, what is saved to the signed-in email and the characters in it, and ways to start something new.
 _Avoid_: Home, dashboard (that is the GM's)
 
 **Join link**:

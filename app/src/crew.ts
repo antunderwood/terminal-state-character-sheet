@@ -22,9 +22,9 @@ export const crewMember = (env: Env, campaignId: string, id: string) =>
 
 export const crewName = (member: CrewMember) => member.name?.trim() || "(unnamed)";
 
-// Body: empty for a blank sheet, or {sheet} from a saved file.
+// Body: empty for a blank sheet, or {sheet} from a saved file, or {from} to copy one of the player's other characters.
 export async function addToCrew(request: Request, env: Env, campaignId: string): Promise<Response> {
-  const sheet = await readImport(request);
+  const sheet = await readImport(request, env);
   if (sheet instanceof Response) return sheet;
   if ((await listCrew(env, campaignId)).length >= MAX_CREW) return error(409, `A crew holds ${MAX_CREW} characters`);
   const id = crypto.randomUUID();
