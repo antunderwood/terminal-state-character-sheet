@@ -8,7 +8,7 @@ const chg=(f,val)=>{const e=fld(f)||seek(()=>fld(f));if(!e)throw new Error('no f
 const go=i=>click('go',i),has=(a,p)=>!!btn(a,p)||!!seek(()=>btn(a,p));
 localStorage.clear();confirm=()=>true;apply({});
 document.getElementById('bb').click();ok('opens and starts',PL.classList.contains('open')&&B.a===1);
-ok('auto-advance: human completes step 1',(chg('ht','Human'),B.s===1),B.s);Math.random=()=>0.99;click('rollss');ok('status roll completes step 2',B.s===2,B.s);go(0);chg('ht','Fabricant');ok('editing a complete step stays',B.s===0,B.s);chg('ht','Human');go(4);click('rollname');ok('name alone does not advance',B.s===4,B.s);
+ok('auto-advance: human completes step 1',(chg('ht','Human'),B.s===1),B.s);Math.random=()=>0.99;click('rollss');ok('status roll waits, so a downgrade can be chosen',OK[1]()&&B.s===1&&has('down'),B.s);go(0);chg('ht','Fabricant');ok('editing a complete step stays',B.s===0,B.s);chg('ht','Human');go(4);click('rollname');ok('name alone does not advance',B.s===4,B.s);
 for(let i=0;i<14;i++){go(i);ok('step '+i+' renders',PL.querySelector('.bb').innerHTML.length>10)}
 go(0);Math.random=()=>0.99;click('rollht');ok('D8 roll 8 is Ringer',gv('ht')==='Ringer');
 Math.random=()=>0;click('rollrc');ok('caste Security',gv('rc')==='Security');
@@ -103,3 +103,16 @@ ok('a suggestion with a note matches by base name and keeps the note',ids().some
 go(5);chg('co','Hacker');chg('pr','Decoder');go(11);
 ok('a biomorphic suggestion is named as biomorphic while a cybernetic package is chosen',/Intelligence Boost \(biomorphic\)/.test(PL.querySelector('.bb').textContent));
 click('pk','bm');ok('and is starred first under the biomorphic package',ids()[0].dataset.p==='Intelligence Boost'&&ids()[0].classList.contains('sug'),ids()[0]&&ids()[0].dataset.p);
+
+// steps with more to fill in or change wait for Next; a text box leaves the rest of the step in place, so the click that left it still lands
+document.getElementById('clr').click();document.getElementById('bb').click();
+const same=(n,f)=>{const s=B.s,x=PL.querySelector('.bb').firstElementChild;f();ok(n,B.s===s&&x.isConnected&&OK[s](),B.s)};
+go(4);['name','ag','hr','fc','cl'].forEach(f=>chg(f,'x'));same('the last box of Name does not move on',()=>chg('af','x'));
+ok('and ticks the step',PL.querySelector('.bc button.on').classList.contains('ok'));btn('next').click();ok('Next then goes to step 6, not 7',B.s===5,B.s);
+chg('co','Hacker');chg('pr','Decoder');ok('concept and profession still move on',B.s===6,B.s);
+chg('pd','x');chg('pb','x');same('the last box of Pride does not move on',()=>chg('pu','x'));
+go(7);chg('rp0','Vex');{const s=PL.querySelector('[data-rel="0"]');s.value='1';s.dispatchEvent(new Event('change',{bubbles:true}))}
+ok('one PC completes Links but stays, with room for the others',OK[7]()&&B.s===7&&!!fld('rp4'),B.s);same('a second PC can be added',()=>chg('rp1','Rook'));ok('and is saved',gv('rp1')==='Rook');
+go(8);click('at+','tech');click('at+','tech');ok('Attributes waits, so a voluntary drop can be made',OK[8]()&&B.s===8&&!btn('at-','body').disabled,B.s);
+go(9);chg('ls','Moderate D8 (2)');chg('ld','Designer (2)');chg('la','Squat (0)');ok('Lifestyle waits, so NOR can be ticked',OK[9]()&&B.s===9&&!!PL.querySelector('[data-t="nor"]'),B.s);
+go(0);chg('ht','Human');go(10);chg('ab','Mandatory Upgrade');click('s+','fix');click('s+','observe');ok('Skills waits, so steps can be moved',OK[10]()&&B.s===10,B.s);
