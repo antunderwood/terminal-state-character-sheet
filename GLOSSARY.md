@@ -246,6 +246,10 @@ A yes or no question put to PROXIE at a stated confidence, worded so that YES is
 An Adventure's story in order: its scenes, answers, sheet rolls and meter changes, with the player's notes between them. Downloads as Markdown.
 _Avoid_: Log (for the whole story)
 
+**Removed**:
+Taken out of the Journal by the player: an entry, a piece of writing or a whole scene. It is gone from the Markdown and the View-only link, stays in a Backup, and can be put back. Meters and System Edge change only if the player asks; sheets, Jobs, tracks and secrets never do.
+_Avoid_: Undo (which would reverse everything an entry did), Delete
+
 **Check**:
 The one Query every scene starts with: does it begin the way the player expects?
 

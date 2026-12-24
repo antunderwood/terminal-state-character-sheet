@@ -148,7 +148,7 @@ function eventMarkdown(event: StoryEvent, events: StoryEvent[]): string {
   if (event.kind === "secret") return quote([`**A secret surfaces.** ${plainMarkdown(d.text)}`]);
   if (event.kind === "track") return quote([`**${plainMarkdown(d.name)}, ${d.from} to ${d.to}.**${d.note ? " " + plainMarkdown(d.note) : ""}`]);
   if (event.kind === "table") return quote([`**${plainMarkdown(d.name)}: ${d.total}.** (${diceText(d.dice)})`]);
-  if (event.kind === "take") return quote([`**The job is taken.**${d.meters ? ` Meters set for ${plainMarkdown(events.find((e) => e.id === d.jobId)!.data.location.name)}${d.meters.surveillance || d.meters.survival ? ":" : ". This sector starts at"} Surveillance ${d.meters.surveillance}, Survival ${d.meters.survival}.` : ""}`]); // never the Lie: it is told when it surfaces
+  if (event.kind === "take") return quote([`**The job is taken.**${d.meters ? ` Meters set for ${plainMarkdown(events.find((e) => e.id === d.jobId)?.data.location?.name ?? "the job")}${d.meters.surveillance || d.meters.survival ? ":" : ". This sector starts at"} Surveillance ${d.meters.surveillance}, Survival ${d.meters.survival}.` : ""}`]); // never the Lie: it is told when it surfaces
   if (event.kind === "surface") return quote([`**The lie surfaces.** ${plainMarkdown(d.lie.text)}`]);
   if (event.kind === "decline" || event.kind === "finish") return quote([`Job ${event.kind === "finish" ? "finished" : "turned down"}: ${d.ask}, ${plainMarkdown(d.place)}.`]);
   if (event.kind === "roll") {

@@ -71,7 +71,7 @@ cards().at(-1).querySelector('button').click();await w(50);await settled();o.sec
 scrollTo(0,document.body.scrollHeight);await ask('Is the door open?','likely',9);
 const box=id('roll').getBoundingClientRect();o.open=id('roll').open;o.inView=box.top>=0&&box.bottom<=innerHeight;o.said=id('said').textContent;
 id('continue').click();await w(100);o.closed=!id('roll').open;o.focus=document.activeElement.className;o.last=newest();
-const at=id('writer').getBoundingClientRect();o.writer=id('writer').previousElementSibling===cards().at(-1)&&at.top>=0&&at.bottom<=innerHeight;`, page);
+const at=id('writer').getBoundingClientRect();o.writer=id('writer').previousElementSibling.contains(cards().at(-1))&&at.top>=0&&at.bottom<=innerHeight;`, page);
   check("a roll shows over the page, then leaves you writing under its result", over.open && over.inView && over.said === "YES" && over.closed && /ProseMirror/.test(over.focus) && /Is the door open/.test(over.last) && over.writer, over);
 
   const wrote = await dump(made.hash, PRE + `
@@ -95,6 +95,20 @@ document.querySelector('[data-view="markdown"]').click();await w(800);o.md=id('m
   check("the Check says what to do with its answer", /^YES/.test(scene.verdict) ? /opens as you framed it/.test(scene.advice) : /^Something is different/.test(scene.advice), scene);
   check("a new scene asks for its frame, and after the Check for what happens (PROXIE p.17)", /Where are you, who is present, and what do you want/.test(scene.frameHint) && /what happens next/.test(scene.laterHint), scene);
   check("the story and its Markdown have the scene, the list and the Check", /Alarm/.test(scene.log) && /## Scene 1: The dock\n\n1\. Alarm\n\n> \*\*/.test(scene.md) && /\(Check, Likely/.test(scene.md), scene);
+
+  // Out of the story and back: a roll with the number it moved, then a whole scene.
+  const taken = await dump(made.hash, PRE + `
+const press=(root,label)=>[...root.querySelectorAll('button')].find(b=>b.textContent===label).click();const told=()=>[...id('removing-says').children].map(l=>l.textContent).join(' ');
+await meter('survival',1,2);const had=cards().length,last=cards().at(-1).textContent;o.last=last;
+cards().at(-1).parentNode.querySelector('.take-out').click();await w(600);o.open=id('removing').open;o.what=id('removing-what').textContent;o.offer=!id('removing-numbers').hidden&&id('removing-numbers').textContent;o.unticked=!id('removing-back').checked;
+id('removing-cancel').click();o.kept=!id('removing').open&&cards().length===had;
+cards().at(-1).parentNode.querySelector('.take-out').click();await w(600);id('removing-back').click();id('removing-go').click();await w(1000);
+o.gone=cards().length===had-1&&cards().at(-1).textContent!==last;o.level=id('survival').textContent;o.toast=id('gone').textContent;press(id('gone'),'Put back');await w(1000);o.back=cards().at(-1).textContent===last;o.levelBack=id('survival').textContent;
+id('remove-scene').click();await w(600);o.scene=id('removing-what').textContent;o.says=told();id('removing-go').click();await w(1000);
+o.title=id('title').textContent;o.log=id('log').textContent;o.list=id('removed').textContent;o.md=(await server('GET','/markdown')).markdown;press(id('removed'),'Put back');await w(1000);o.titleBack=id('title').textContent;o.empty=id('removed').hidden;`, page);
+  check("an entry asks before it goes, says what it moved, and offers to undo that", taken.open && /Survival 0 to 2/.test(taken.what) && /Survival goes from 2 back to 0/.test(taken.offer) && taken.unticked && taken.kept, taken);
+  check("it goes with its number, and comes back with it", taken.gone && taken.level === "0" && /Removed from the story/.test(taken.toast) && taken.back && taken.levelBack === "2", taken);
+  check("a whole scene goes from the story and the Markdown, and comes back from the list", taken.scene === "Scene: The dock" && /The whole scene goes, with \d+ entries and 1 piece of writing/.test(taken.says) && taken.title === "<b>Hollows</b>" && !/Alarm/.test(taken.log + taken.md) && /Removed \(1\)Scene: The dock/.test(taken.list) && taken.titleBack === "Scene 1: The dock" && taken.empty, taken);
 
   const lists = await dump(made.hash, PRE + `
 id('sector').value='16';document.querySelector('#sector-form button').click();await w(600);o.levels=id('surveillance').textContent+id('survival').textContent;o.entry=newest();

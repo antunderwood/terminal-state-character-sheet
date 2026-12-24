@@ -72,8 +72,8 @@ button.tw{display:inline;font:inherit;letter-spacing:inherit;color:inherit;backg
 .note>*,.ProseMirror>*{margin:0 0 .8em}.note>:last-child,.ProseMirror>:last-child{margin-bottom:0}
 .note h3,.ProseMirror h3{font:800 17px/1.3 Orbitron,sans-serif}.note li p,.ProseMirror li p{margin:0}.note ul,.note ol,.ProseMirror ul,.ProseMirror ol{padding-left:1.6em}
 .note blockquote,.ProseMirror blockquote{border-left:4px solid var(--ink);padding-left:14px;margin-left:0;margin-right:0;font-style:italic}
-.written{position:relative}.written .note{cursor:text}.written>button,.gap button{min-height:32px;font-size:11px;padding:0 10px}
-.written>button{position:absolute;right:0;top:0;opacity:0}.written:hover>button,.written>button:focus-visible{opacity:1}
+.written{position:relative}.written .note{cursor:text}.written>div>button:first-child,.gap button{min-height:32px;font-size:11px;padding:0 10px}
+.written>div:last-child{position:absolute;right:0;top:0;display:flex;opacity:0}.written:hover>div:last-child,.written>div:last-child:focus-within{opacity:1}.written .take-out{min-height:32px;background:#fff}
 .gap{height:14px;margin:-14px 0;position:relative;z-index:1;display:flex;justify-content:center;align-items:center}.gap button{opacity:0}.gap:hover button,.gap button:focus-visible{opacity:1}
 #writer{border:1px solid var(--ink);display:flex;flex-direction:column;cursor:text}#writer>div:first-child{padding:14px 16px 6px}#writer:focus-within{outline:3px solid var(--cyan)}
 .ProseMirror{outline:0;min-height:80px;white-space:pre-wrap}.ProseMirror .is-empty:first-child::before{content:attr(data-placeholder);color:#666;float:left;height:0;pointer-events:none}
@@ -85,6 +85,12 @@ button.tw{display:inline;font:inherit;letter-spacing:inherit;color:inherit;backg
 #next{border:1px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:12px}#spend-now{background:var(--ink);color:#fff;padding:16px;display:flex;flex-direction:column;gap:12px}#spend-now .pick>div{display:flex;gap:3px}#spend-now .pick label{flex:1 1 0;justify-content:center;background:#fff;color:var(--ink);margin:0;min-height:44px}#spend-now .pick label:has(:checked){background:var(--cyan)}#spend-now legend{color:#fff}#spend-now select{width:auto}
 #check-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}#check-now p{flex:1 1 260px}
 #next ul,#closing ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0}
+/* Taking things out of the story: the button beside each entry, the question, and the list of what is out */
+.entry{position:relative}.entry>.card,.entry>.move{padding-right:44px}.entry>.take-out{position:absolute;top:0;right:0}.entry>.move+.take-out{top:-9px}.take-out{min-height:40px;min-width:40px;padding:0;border:0;background:none;color:#555;font-size:16px}.take-out:hover{color:var(--red)}
+.scene.wide{display:flex;align-items:baseline}.scene.wide>button:first-child{flex:1;width:auto}.scene .scene-out{flex:none;width:auto;margin-left:16px;font:400 13px/1.45 var(--mono);letter-spacing:0;text-transform:none}
+#removing ul{margin:0;padding-left:20px;font:400 14px/1.5 var(--mono);letter-spacing:0}#removing li+li{margin-top:6px}#removing-what{overflow-wrap:anywhere}#removing .tick{align-items:flex-start;font:600 14px/1.45 var(--mono);letter-spacing:0}
+#gone{position:fixed;inset:auto 12px 90px;margin:0 auto;width:fit-content;max-width:calc(100vw - 24px);padding:8px 8px 8px 18px;border:0;border-left:6px solid var(--cyan);background:var(--ink);color:#fff;font-weight:600;font-size:14px}#gone:popover-open{display:flex;gap:16px;align-items:center}#gone button{flex:none}
+#removed ul{list-style:none;margin:0;padding:0}#removed li{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #ddd}#removed li>span{flex:1;min-width:0;overflow-wrap:anywhere;font:400 14px/1.4 var(--mono);letter-spacing:0}#removed li button{flex:none}
 /* Ask */
 fieldset{border:0;padding:0;margin:0;min-width:0}legend,.label{padding:0;font-size:12px;font-weight:600;margin-bottom:6px}
 .pick label{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid var(--ink);margin-bottom:3px;font-weight:600;font-size:12px;cursor:pointer}
@@ -107,7 +113,7 @@ label.tick{display:flex;gap:10px;align-items:center;min-height:32px;font-size:12
 dialog{border:0;border-top:6px solid var(--cyan);padding:20px 24px 24px;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:#fff;color:var(--ink)}dialog::backdrop{background:rgba(17,17,17,.55)}
 dialog>div{display:flex;flex-direction:column;gap:12px}#box{height:190px;overflow:hidden;position:relative;border:1px solid #ccc}#box canvas{display:block}#said{font-size:24px;line-height:1.25;font-weight:800;min-height:30px}
 #preview pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:400 14px/1.6 var(--mono);letter-spacing:0;background:var(--grey);padding:18px}#preview{max-width:900px;margin:0 auto}
-@media(hover:none){.written>button,.gap button{opacity:1}.written{padding-right:64px}.gap{height:32px;margin:-10px 0}.gap button{border:0;color:#555;background:none}}
+@media(hover:none){.written>div:last-child,.gap button{opacity:1}.written{padding-right:100px}.gap{height:32px;margin:-10px 0}.gap button{border:0;color:#555;background:none}}
 /* Without room for three columns, the left side opens over the story */
 @media(max-width:1180px){#play{grid-template-columns:minmax(0,1fr) minmax(300px,340px)}main{padding-bottom:84px}
 #phone{display:flex;gap:4px 24px;justify-content:center;align-items:center;position:fixed;inset:auto 0 0 0;z-index:6;background:#fff;border-top:2px solid var(--ink);padding:6px 8px 8px}#phone button{min-height:48px;padding:0 6px}#phone-ask{display:none}#phone-table{flex:0 1 400px}
@@ -124,7 +130,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
 #view{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;max-width:1180px;margin:0 auto;align-items:start}#view aside{display:flex;flex-direction:column;gap:14px;position:sticky;top:calc(var(--bar) + 16px);max-height:calc(100vh - var(--bar) - 32px);overflow-y:auto}
 #view #view-story{gap:14px;padding:20px 28px 28px}#view aside ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0;overflow-wrap:anywhere}#view .finished{color:#555;text-decoration:line-through}
 @media(max-width:800px){#view{display:flex;flex-direction:column;align-items:stretch;gap:8px}#view #view-story{padding:16px}#view aside{position:static;max-height:none}}
-@media print{#view{display:block}.next,.q-tip,.tt{display:none!important}.tw{border-bottom:0!important}header,.side,#left,#tools,#steps,#next,#check-now,#closing,#lie-now,#spend-now,#phone,.gap,#notice,.written>button{display:none!important}#play{display:block}}
+@media print{#view{display:block}.next,.q-tip,.tt{display:none!important}.tw{border-bottom:0!important}header,.side,#left,#tools,#steps,#next,#check-now,#closing,#lie-now,#spend-now,#phone,.gap,#notice,.take-out,.scene-out,.written>div:last-child{display:none!important}.entry>.card,.entry>.move{padding-right:16px}#play{display:block}}
 </style>
 </head>
 <body>
@@ -133,6 +139,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
 <button id="copy" type="button" hidden title="For you only: whoever has it can play and change the adventure">Copy my link</button><button id="rename" type="button" hidden>Rename</button><button id="share" type="button" hidden>Share</button><button id="download" type="button" class="main" hidden>Download .md</button></header>
 <main>
 <div id="edge-up" popover="manual" role="status"></div>
+<div id="gone" popover="manual" role="status"></div>
 <p id="notice" class="plain" role="status" hidden></p>
 <button id="retry" type="button" hidden>Try again</button>
 <div id="sign-in" class="panel" hidden></div>
@@ -169,7 +176,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       <h3 class="label">Roll on a table</h3>
       <form class="add wrap" id="table-roll"><input type="text" id="table-name" maxlength="100" required aria-label="Name of the table" placeholder="Scavenger table"><select id="table-die" aria-label="Dice"><option value="d6">D6</option><option value="d8">D8</option><option value="d10">D10</option><option value="d12">D12</option><option value="2d6">2D6</option><option value="2d10">2D10</option><option value="d66">D66</option></select><span id="table-typed" class="row"></span><button>Roll</button></form>
     </section>
-    <section class="panel fold" id="so-far" aria-label="Story so far"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Story so far</span><span class="key" id="so-far-key"></span></button></h2><ol id="scenes"></ol></section>
+    <section class="panel fold" id="so-far" aria-label="Story so far"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Story so far</span><span class="key" id="so-far-key"></span></button></h2><ol id="scenes"></ol><details id="removed" class="ticks" hidden><summary></summary><ul></ul></details></section>
     <section class="panel fold" id="settings" aria-label="Dice and saving"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Dice and saving</span><span class="key" id="settings-key"></span></button></h2><label class="tick"><input type="checkbox" id="own">I roll my own dice, and type in what they show</label><div id="keep"></div><button type="button" id="backup">Download a backup file</button><p class="hint">Everything in this adventure, with what you still hold back. You can start a copy from it.</p></section>
     <button type="button" id="table-close">Back to the story</button>
   </div>
@@ -186,7 +193,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       <div class="row" id="sentience-line" hidden><label for="sentience">AI sentience now</label><select id="sentience"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
       <div class="row"><button class="main" id="spend">Roll what it spends</button><span id="spend-typed"></span></div>
     </form>
-    <button type="button" id="close-scene">Close this scene</button>
+    <div class="row"><button type="button" id="close-scene">Close this scene</button><button type="button" id="remove-scene">Remove this scene</button></div>
     <form id="closing" class="stack" style="gap:12px" hidden>
       <h2>Close the scene</h2>
       <p class="plain" id="closing-how"></p>
@@ -248,6 +255,15 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   <button type="button" class="main" id="view-on">Make a view-only link</button>
   <p class="plain" id="sharing-said" role="status"></p>
   <button type="button" id="sharing-close">Close</button>
+</div></dialog>
+<dialog id="removing" aria-labelledby="removing-title"><div>
+  <h2 id="removing-title">Remove from the story</h2>
+  <p class="q" id="removing-what"></p>
+  <ul id="removing-says"></ul>
+  <label class="tick" id="removing-numbers"><input type="checkbox" id="removing-back"><span></span></label>
+  <p class="hint">It leaves the journal, the Markdown and the view-only link. You can put it back from Story so far.</p>
+  <p class="warn" id="removing-failed" role="alert" hidden></p>
+  <div class="row"><button type="button" class="main" id="removing-go">Remove</button><button type="button" id="removing-cancel">Keep it</button></div>
 </div></dialog>
 <script src="/journal-editor.js"></script>
 <script>
@@ -365,6 +381,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   function framing(seq) {
     for (var i = state.events.findIndex(function (e) { return e.seq === seq; }); i >= 0; i--) {
       var e = state.events[i];
+      if (e.kind === "removed" && isBlank(contentOf(e.seq))) continue;
       if (e.seq !== seq && !isBlank(contentOf(e.seq))) return false;
       if (e.kind === "scene") return true;
       if (["meters", "edge", "style"].indexOf(e.kind) < 0) return false;
@@ -404,7 +421,9 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     else if (!isBlank(contentOf(seq))) {
       var d = el("div", null, { "class": "written", "data-note": seq }), note = noteView(contentOf(seq));
       note.addEventListener("click", function () { if (!String(getSelection())) goWrite(seq); });
-      d.append(note, button("Edit", function () { goWrite(seq); }, { "aria-label": "Edit this note" }));
+      var does = el("div");
+      does.append(button("Edit", function () { goWrite(seq); }, { "aria-label": "Edit this note" }), takeOut({ note: seq }, "this note"));
+      d.append(note, does);
       parts.push(d);
     }
     if (seq in clashes) parts.push(clashBox(seq));
@@ -823,6 +842,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     return li;
   }
   function canSearchAgain(event) { return !viewing && !event.data.rerollOf && !state.events.some(function (e) { return e.kind === "keywords" && e.data.rerollOf === event.id; }); }
+  // A job's offer may have been removed from the story, or left out of what a viewer gets.
+  function jobPlace(id) { var offer = eventOf(id); return offer && offer.data.location ? offer.data.location.name : "the job"; }
   // The title above names the scene being played. It is named again only below an earlier one that is open.
   function entry(event, apart) {
     var d = event.data;
@@ -832,7 +853,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (event.kind === "roll") return rollCard(event);
     if (event.kind === "close") return el("p", "The scene closes. " + (METERS.filter(function (m) { return d.from[m] !== d.to[m]; }).map(function (m) { return METER[m] + " " + d.from[m] + " to " + d.to[m]; }).concat(d.emptied ? "System Edge " + d.emptied + " to 0, the job is behind you" : []).join(", ") || "The meters stay as they are") + "." + (d.triggers.length ? " " + d.triggers.map(function (t) { return t.text + " (" + signed(t.change) + ")"; }).join(". ") + "." : ""), { "class": "move" });
     if (event.kind === "debrief") return el("p", "Debrief. " + d.members.map(function (m) { return m.name + ": AP " + signed(m.ap) + ", Rep " + signed(m.rep); }).join(". ") + ". Mark it on the sheet.", { "class": "move" });
-    if (event.kind === "take") return el("p", "The job is taken, and its lie is held." + (d.meters ? " Meters set for " + state.events.filter(function (e) { return e.id === d.jobId; })[0].data.location.name + (d.meters.surveillance || d.meters.survival ? ": " : ". This sector starts at ") + "Surveillance " + d.meters.surveillance + ", Survival " + d.meters.survival + "." : ""), { "class": "move" });
+    if (event.kind === "take") return el("p", "The job is taken, and its lie is held." + (d.meters ? " Meters set for " + jobPlace(d.jobId) + (d.meters.surveillance || d.meters.survival ? ": " : ". This sector starts at ") + "Surveillance " + d.meters.surveillance + ", Survival " + d.meters.survival + "." : ""), { "class": "move" });
     if (event.kind === "decline" || event.kind === "finish") return el("p", "Job " + (event.kind === "finish" ? "finished" : "turned down") + ": " + d.ask + ", " + d.place + ".", { "class": "move" });
     if (event.kind === "style") return el("p", d.by.name + " spends 1 Style. System Edge " + d.edge + ".", { "class": "move" });
     if (event.kind === "track") return el("p", d.name + " " + d.from + " to " + d.to + "." + (d.note ? " " + d.note : ""), { "class": "move" });
@@ -849,21 +870,25 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     function key(at) { var s = scenes().filter(function (x) { return x.seq <= at; }).pop(); return s ? s.seq : 0; }
     by.append(el("span", name), el("span", open ? "Fold" : "Read"));
     head.append(by);
+    if (open && seq) { head.className = "scene wide"; head.append(button("Remove", function () { askRemoval({ id: state.events.filter(function (e) { return e.seq === seq; })[0].id }); }, { "class": "scene-out", "aria-label": "Remove " + name })); }
     return head;
   }
   function showLog() {
     var focused = editor.hasFocus(), out = [], events = state.events;
     // A push or an accepted NO is told in its question's card, so nothing goes between them.
     function folded(e) { return e && (e.kind === "push" || e.kind === "accept"); }
+    // A removed entry is only a place: it shows what is written there, and offers no place of its own beside the one before it.
+    function empty(e) { return e && e.kind === "removed" && e.seq !== active && isBlank(contentOf(e.seq)) && !(e.seq in clashes); }
     function after(seq, next) {
       var parts = written(seq);
-      if (!parts.length && !folded(next)) {
+      if (!parts.length && !folded(next) && !(next && next.kind === "removed")) {
         var here = button(next ? "+ Write here" : "Go on writing", function () { goWrite(seq); });
         parts = [next ? el("div", null, { "class": "gap" }) : here];
         if (next) parts[0].append(here);
       }
       out.push.apply(out, parts);
     }
+    function nextOf(i) { return events.slice(i + 1).filter(function (e) { return !empty(e); })[0]; }
     // Only the scene being played is written out. An earlier one is its name, until opened.
     var starts = scenes(), last = starts.length ? starts[starts.length - 1].seq : 0;
     function sceneOf(seq) { return starts.filter(function (s) { return s.seq <= seq; }).pop(); }
@@ -873,17 +898,92 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (events.length && events[0].seq > 1) out.push(el("p", "The start of this long story is in the Markdown.", { "class": "plain" }));
     else {
       if (last) out.push(sceneHead("Before the first scene", 0, shown(0)));
-      if (shown(0)) after(0, events[0]);
+      if (shown(0)) after(0, nextOf(-1));
     }
     events.forEach(function (e, i) {
+      if (e.kind === "removed") { if (!empty(e) && shown(e.seq)) after(e.seq, nextOf(i)); return; }
       if (e.kind === "scene" && e.seq !== last) out.push(sceneHead(sceneName(e), e.seq, shown(e.seq)));
       else if (!shown(e.seq)) return;
-      else if (!folded(e)) out.push(entry(e, e.kind === "scene" && (printing || shown(0) || starts.some(function (s) { return s.seq !== last && shown(s.seq); }))));
-      if (shown(e.seq)) after(e.seq, events[i + 1]);
+      else if (!folded(e)) out.push(removable(e, entry(e, e.kind === "scene" && (printing || shown(0) || starts.some(function (s) { return s.seq !== last && shown(s.seq); })))));
+      if (shown(e.seq)) after(e.seq, nextOf(i));
     });
     $("log").replaceChildren.apply($("log"), out);
     if (focused) editor.refocus();
     showScenes();
+  }
+  // ---- Taking things out of the story, and putting them back ----
+  function takeOut(what, name) { return button("\u00d7", function () { askRemoval(what); }, { "class": "take-out", title: "Remove from the story", "aria-label": "Remove " + name }); }
+  function removable(event, shown) {
+    if (event.kind === "scene") return shown; // its title and its heading have their own
+    var box = el("div", null, { "class": "entry" });
+    box.append(shown, takeOut({ id: event.id }, nameOf(event)));
+    return box;
+  }
+  function shorter(text) { return text.length > 90 ? text.slice(0, 90).trim() + "..." : text; }
+  // An entry in one line.
+  function nameOf(event) {
+    var d = event.data;
+    if (event.kind === "scene") return "Scene: " + d.title;
+    if (event.kind === "roll") return d.by.name + ", " + d.label + ": " + (d.pushed || d).outcome;
+    if (event.kind === "table") return d.name + ": " + d.total;
+    if (event.kind === "job") return "Job offer: " + headline(event);
+    if (event.kind === "query") return "Question: " + shorter(d.question);
+    if (event.kind === "keywords") return "Keywords: " + shorter(d.question) + " " + headline(event);
+    if (["spend", "surface", "secret", "doctrine"].indexOf(event.kind) >= 0) return headline(event);
+    return shorter(entry(event).textContent);
+  }
+  function nameOfNote(doc) { return "Writing: " + shorter(noteView(doc).innerText.trim().replace(/\s+/g, " ")); }
+  var removing = null;
+  function askRemoval(what) {
+    if (busy) return;
+    busy = true; lock();
+    everythingSaved().then(function () { return api("POST", "/api/solo/removing", what); }).then(function (plan) {
+      var event = what.id && eventOf(what.id), back = Object.keys(plan.back);
+      removing = what;
+      $("removing-what").textContent = event ? nameOf(event) : nameOfNote(contentOf(what.note));
+      $("removing-says").replaceChildren.apply($("removing-says"), plan.says.map(function (t) { return el("li", t); }));
+      $("removing-numbers").hidden = !back.length; $("removing-back").checked = false;
+      $("removing-numbers").querySelector("span").textContent = "Also undo what it did to the numbers: " + back.map(function (l) { return (METER[l] || "System Edge") + " goes from " + plan.back[l].to + " back to " + plan.back[l].from; }).join(", ") + ". Left unticked, " + (back.length > 1 ? "they stay" : "it stays") + " as now.";
+      $("removing-failed").hidden = true;
+      $("removing").showModal();
+      $("removing-cancel").focus();
+    }).catch(function (e) { notice(e.message); scrollTo(0, 0); if (e.status === 404) return load(); }).then(function () { busy = false; show(); });
+  }
+  function doRemoval() {
+    if (busy) return;
+    busy = true; $("removing-go").disabled = true;
+    api("POST", "/api/solo/removals", Object.assign({ putBack: $("removing-back").checked }, removing)).then(function (out) {
+      return load().then(function () {
+        $("removing").close();
+        say("Removed from the story.", button("Put back", function () { putBack(out.id); }));
+      });
+    }).catch(function (e) { $("removing-failed").textContent = e.message; $("removing-failed").hidden = false; }).then(function () { busy = false; $("removing-go").disabled = false; show(); });
+  }
+  function putBack(id) {
+    if (busy) return;
+    busy = true; lock();
+    everythingSaved().then(function () { return api("POST", "/api/solo/removals/" + id + "/restore"); }).then(function (out) {
+      return load().then(function () { say("Back in the story." + (out.kept.length ? " " + out.kept.join(", ") + ": it changed in the meantime." : "")); });
+    }).catch(function (e) { say(e.message); if (e.status === 404) return load(); }).then(function () { busy = false; show(); });
+  }
+  var sayTimer = 0;
+  function say(text, more) {
+    var box = $("gone");
+    clearTimeout(sayTimer);
+    if (box.matches(":popover-open")) box.hidePopover();
+    box.showPopover();
+    box.replaceChildren(el("span", text), more || "");
+    sayTimer = setTimeout(function () { box.hidePopover(); }, 10000);
+  }
+  function showRemoved() {
+    var gone = state.removed;
+    $("removed").hidden = !gone.length;
+    $("removed").querySelector("summary").textContent = "Removed (" + gone.length + ")";
+    $("removed").querySelector("ul").replaceChildren.apply($("removed").querySelector("ul"), gone.map(function (r) {
+      var li = el("li"), name = r.event ? nameOf(r.event) : nameOfNote(r.note);
+      li.append(el("span", name), button("Put back", function () { putBack(r.id); }, { "aria-label": "Put back " + name }));
+      return li;
+    }));
   }
   function showScenes() {
     var all = scenes(), now = all[all.length - 1];
@@ -897,9 +997,10 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     }));
     $("check-now").hidden = at !== 1;
     $("spend-now").hidden = !state.spendDue || !!state.openEventId;
-    $("close-scene").hidden = !now || closing || shut;
+    $("close-scene").hidden = !now || closing || shut; $("remove-scene").hidden = !now || closing;
     $("next").hidden = !!now && !shut;
     $("closing").hidden = !closing;
+    showRemoved();
     showFolds();
     $("downtime-line").hidden = !now || !!(state.job && state.job.taken && !state.job.finished);
     if ($("downtime-line").hidden) $("downtime").checked = false;
@@ -1416,6 +1517,9 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     }, function (e) { $("sharing-said").textContent = e.message; });
   }
   $("share").addEventListener("click", function () { saveNotes(); $("sharing-said").textContent = ""; showSharing(); $("sharing").showModal(); });
+  $("remove-scene").addEventListener("click", function () { askRemoval({ id: scenes().pop().id }); });
+  $("removing-go").addEventListener("click", doRemoval);
+  $("removing-cancel").addEventListener("click", function () { $("removing").close(); });
   $("sharing-close").addEventListener("click", function () { $("sharing").close(); });
   $("view-on").addEventListener("click", function () { setSharing(true); });
   $("view-off").addEventListener("click", function () { setSharing(false); });
