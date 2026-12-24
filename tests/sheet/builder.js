@@ -189,3 +189,39 @@ go(11);if(!B.pk)PL.querySelector('[data-a="pk"]').click();{const h=PL.querySelec
 {const h=document.getElementById('nsh'),b=document.getElementById('nsq'),was=h.hidden;b.click();ok('New session and New scenario explain themselves on a press',was&&!h.hidden&&b.getAttribute('aria-expanded')==='true');b.click();ok('and close on the next',h.hidden)}
 document.getElementById('ns').click();ok('New session says what it did',/^New session: Style is back to \d+\./.test(document.getElementById('colr').textContent),document.getElementById('colr').textContent);
 document.getElementById('nsq').click();document.getElementById('p0').click();ok('both lines go with a press on the sheet',!document.getElementById('colr').textContent&&document.getElementById('nsh').hidden&&document.getElementById('nsq').getAttribute('aria-expanded')==='false');
+
+// Starting gear is picked from the core book's lists, and its numbers go on the sheet (kits p.32 to 49, lists p.88 to 117)
+document.getElementById('clr').click();document.getElementById('bb').click();
+{const gr=()=>upTo(10).map(i=>gv('gi'+i)).filter(Boolean),gi=n=>upTo(10).find(i=>gv('gi'+i)===n),opt=n=>krows().flatMap((r,i)=>r.map((o,j)=>[o.item,i+'|'+j])).find(x=>x[0]===n)[1],
+names=()=>[...PL.querySelectorAll('[data-a="kp"]')].map(b=>b.dataset.p.split('|').pop()),take=(o,n,s=0)=>{go(12);if(B.kit[opt(o)[0]]!==+opt(o)[2])click('kit',opt(o));go(12);if(n)click('kp',opt(o)+'|'+s+'|'+n)};
+const loose=[...new Set(Object.values(BD.CONC).flatMap(c=>c.kit.rows.flat()).filter(o=>!appRow([o])&&!ONE[o.item]&&!kitPicks(o).length).map(o=>o.item))];
+ok('every kit option is an item or a list, save the six with nothing to look up',loose.length===6&&loose.every(n=>/Datalink|Identichips|Designer Clothing|Well-known|Permanent res|Assorted Drugs/i.test(n)),loose);
+ok('no list is empty',Object.values(BD.CONC).every(c=>c.kit.rows.flat().every(o=>kitPicks(o).every(([l,x])=>l&&x.length>1))));
+go(0);chg('ht','Human');go(5);chg('co','Active');chg('pr','Assassin');
+go(12);click('kit',opt('Light Weapon (x2)'));ok('two light weapons are two picks, and the row waits for both',PL.querySelectorAll('.kp').length===2&&!rowDone(0)&&gr().join()==='Light Weapon (x2)',gr());
+{const l=[...new Set(names())];ok('light weapons are the light and tiny ones',l.length===14&&l.includes('Revolver')&&l.includes('Knux')&&l.includes('Garrote')&&!l.includes('Rifle')&&!l.includes('Sword'),l)}
+take('Light Weapon (x2)','Revolver');ok('a ranged pick fills the Ranged block',gv('rwt')==='Revolver'&&gv('rwd')==='3'&&gv('rwc')==='3'&&gv('rwa')==='D10'&&gv('rwam')==='D6'&&gv('rwrg')==='Medium'&&gv('rww')==='½'&&gv('rwgr')==='1H'&&gv('rwf')==='Standard',gv('rwt')+gv('rwa'));
+take('Light Weapon (x2)','Knux',1);ok('a melee pick fills the Melee block',gv('mwt')==='Knux'&&gv('mwa')==='D10'&&gv('mwf')==='Blunt'&&gv('mwrg')==='Engaged'&&rowDone(0),gv('mwt'));
+ok('both are Gear rows with their weight',gr().join()==='Revolver,Knux'&&gv('gs0')==='½'&&gv('gs1')==='½'&&/Used 1 /.test(document.getElementById('gcu').textContent),document.getElementById('gcu').textContent);
+take('Heavy Armor');ok('armor fills its block',gv('ar')==='Heavy Armor'&&gv('arr')==='D12'&&/ENDURE/.test(gv('ot')),gv('arr'));
+take('Sniper Rifle');ok('changing the row takes the armor off',gv('ar')===''&&gv('arr')===''&&gv('ot')===''&&gi('Heavy Armor')===undefined);
+ok('a second ranged weapon keeps its numbers in its Gear row',gv('rwt')==='Revolver'&&/damage 3, CT 2, acc\/rel D12, ammo 1, range Extreme/.test(gv('ge'+gi('Sniper Rifle'))),gv('ge'+gi('Sniper Rifle')));
+take('Light Weapon (x2)','Revolver');ok('dropping the first weapon hands the block to the next',gv('rwt')==='Sniper Rifle'&&gv('rwam')==='1'&&!/damage/.test(gv('ge'+gi('Sniper Rifle'))),gv('rwt'));ok('and reopens its list',!rowDone(0)&&names().includes('Pistol/Handgun'));
+take('Light Weapon (x2)','Pistol/Handgun');take('D6 Grenades (single type of choice)','Smoke Grenades');take('Standard or Heavy Weapon','Launcher');
+ok('a launcher is heavy, and leaves its projectile open',gv('gs'+gi('Launcher'))==='2'&&/grip 2H\. Fires/.test(gv('ge'+gi('Launcher'))));
+take('Orbital Travel Case');ok('every row done',krows().every((r,i)=>rowDone(i))&&!OK[12]());click('app','ty|WIZARD');ok('gear and apps complete the step',OK[12]());
+{const i=gi('Launcher');q('gi'+i).value='Big Bertha';take('NanoDoc Bronze');ok('a row the player renamed is left alone',gr().includes('Big Bertha')&&gr().includes('NanoDoc Bronze'),gr())}
+{const sv=JSON.parse(JSON.stringify(collect()));apply(sv,1);go(12);ok('picks survive a save',rowDone(0)&&gv('mwt')==='Knux'&&kitAt(0,0,1).n==='Knux',B.kp)}
+go(5);chg('co','Hacker');ok('a new concept clears the old kit, and only that',gr().join()==='Big Bertha'&&gv('rwt')===''&&gv('mwt')==='',gr());chg('pr','Hijacker');
+take('Personal or Compact Vehicle');ok('vehicles are the personal and compact ones',names().length===5&&!names().includes('Supercar'),names());
+take('Personal or Compact Vehicle','Motorcycle/Motocyke®');ok('a vehicle fills its block',gv('vt')==='Motorcycle/Motocyke®'&&gv('vMnvr')==='D10'&&gv('vSpeed')==='12/6'&&gv('vHull')==='3'&&gv('vSSP')==='3'&&gv('vo')==='2'&&gv('vc')==='2',gv('vt'));
+take('Consumer Spec Drone');ok('drones are the nine consumer ones',names().length===9&&!names().includes('Spy Drone')&&gv('vt')==='',names());
+q('ds').value='A scar';take('Consumer Spec Drone','Security Drone');ok('a drone fills its block, and leaves the Description alone',gv('dt')==='Security'&&/OBSERVE/.test(gv('dsk'))&&gv('dRng')==='Lg'&&gv('ds')==='A scar',gv('dsk'));
+{const o=collect();apply(o,1);ok('Description and drone Skill are saved apart',gv('ds')==='A scar'&&/OBSERVE/.test(gv('dsk')));apply({ds:'Up 1 Step FIX'},1);ok('an older drone Skill goes to its own box',gv('dsk')==='Up 1 Step FIX'&&gv('ds')==='')}
+// a character from before the lists: its rows hold the option's words, and the player's own weapon is not replaced
+apply({ht:'Human',co:'Savant',pr:'Thinker',gi0:'Standard Weapon',gi1:'Light Armor',gi2:'Lucky coin',rwn:'Old Faithful',_b:{a:1,s:12,kc:'Savant',kit:{0:0,1:1},ap:{}}},1);render();
+take('Standard Weapon','Shotgun, sawed-off');ok('an older character can choose, in the same rows',!gr().includes('Standard Weapon')&&gr().includes('Shotgun, sawed-off')&&gr().includes('Lucky coin')&&gr().filter(x=>x==='Light Armor').length===1,gr());
+ok('without touching the weapon already there',gv('rwn')==='Old Faithful'&&gv('rwt')===''&&/damage 3/.test(gv('ge'+gi('Shotgun, sawed-off'))));
+apply({},1);B.a=1;go(0);chg('ht','Human');go(5);chg('co','Patch');chg('pr','Druggist');take('Standard Weapon with Syringe Rounds');ok('syringe rounds go with modern standard firearms',names().join()==='Carbine/PDW,Rifle,Shotgun,Shotgun, sawed-off',names());
+take('Standard Weapon with Syringe Rounds','Rifle');ok('and are loaded',gv('rwf')==='Syringe');
+go(11);click('pk','cc');click('aug','Subdermal Armor');take('Standard Armor');ok('worn armor counts over Subdermal Armor',gv('arr')==='D10',gv('arr'));take('NanoDoc Bronze');ok('and D8 is back without it',gv('arr')==='D8',gv('arr'))}

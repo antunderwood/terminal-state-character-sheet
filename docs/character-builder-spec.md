@@ -27,7 +27,7 @@ Add a guided option that builds a character using the rulebook's 13 steps of cha
 | 9b Lifestyle | Existing three dropdowns, with points left against Rep. |
 | 10 Skills and talents | Skills start at D6, key attribute skills D8, required profession skill D10, then 2 free steps. Start cap D10 (Ringer required skill may reach D12). Fabricant steps one skill down, Ringer one skill up by caste, Citizen one TECH skill up. Talents: one free Concept ability, the fixed professional talent, plus one general talent for Neos. |
 | 11 Augments | Shows the starting augment allowance (2 consumer cybernetics, or 1 military cybernetic, or 1 biomorphic, adjusted by Humanity type and crew 12), Augmentation Limit slots left, and the profession's suggested augments as reminders. Names are typed on the sheet. |
-| 12 Gear and apps | The Concept's pick-one starting kit table (5 gear rows plus apps) writes item names into the Gear and Apps rows. Names only. The kit is free (assumption: no credit checks at creation). |
+| 12 Gear and apps | The Concept's pick-one starting kit table (5 gear rows plus apps) fills the Gear rows with effect and weight. An option that names a kind of gear (a light weapon, a compact vehicle, a drug of choice) is picked from the core book's list, and the first weapon, armor, drone or vehicle also fills its own block. Rolled quantities stay with the player. Apps fill the Apps rows. The kit is free (assumption: no credit checks at creation). |
 | 13 Contacts | Shows Contact Pool, rank budget (rank 1 to 3, 1 point per rank) and the contact categories. Names typed on the sheet. |
 
 ## Rules for enforcement

@@ -72,6 +72,7 @@ input:focus{background:#eee;outline:0}
 #bld button.card span{display:block;margin-top:2px}#bld button.card small{display:block;opacity:.75;margin-top:2px;font-size:11px}
 #bld button.card.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 #bld button.card u{position:absolute;top:8px;right:10px;text-decoration:none;font:700 11px Orbitron,sans-serif;background:#fff;color:var(--ink);padding:1px 8px;border-radius:8px}
+#bld .kp{border-left:5px solid var(--ink);padding-left:10px;margin:4px 0 14px}#bld .kp h5{margin:8px 0 4px;font:700 12px/1.4 Orbitron,sans-serif}#bld .kg{font-weight:600;margin:10px 0 0}
 #bld button.card.sug{border-color:var(--ink);box-shadow:inset 8px 0 0 var(--ink);padding-left:18px}
 #bld .chips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}#bld .chip{border:1px solid var(--ink);border-radius:10px;padding:2px 8px;font-size:11px}#bld .ag{margin:6px 0}#bld .ag .n{display:block;margin:0 4px}
 #bld .ah2,#bld .ah4{margin:14px 0 2px;border-bottom:1px solid #999}
@@ -309,7 +310,7 @@ g('1fr 1fr',`<div>${h2('Augments','// AUGMENTATION LIMIT = BODY MAX + COOL MAX /
 document.getElementById('p2').innerHTML=
 g('1fr 190px',`<div>${h2('Appearance')}${g('1fr 1fr 1.3fr',`<div>${ln('Hair','hr')+ln('Face','fc')+ln('Clothes','cl')}</div><div>${ln('Age','ag')+ln('Height','ht2')+ln('Weight','wt')}</div><div>${ln('Description','ds')+ln('','ds2')+ln('','ds3')}</div>`)}${ln('Affectation','af')}${h2('Relationships')}<div class="tbl" style="grid-template-columns:1fr 1.4fr auto auto"><span></span><span></span><small class="tl">Ally</small><small class="tl">Rival</small>${[0,1,2,3,4].map(i=>ln('PC','rp'+i)+ln('Relationship','rr'+i)+tg('ra'+i,'md')+tg('rv'+i,'md')).join('')}</div></div>`+`<div class="sketch" id="sk">CHARACTER SKETCH<br>(click to add an image)</div>`)+
 g('1fr 1fr',`<div>${h2('Gear','// CARRYING CAPACITY = BODY MAX + TECH MAX / 2')}<div class="row" style="justify-content:flex-end"><span class="note" id="gcu" style="margin:0"></span>${lh('CC',hx('gcc','md'))}</div>${rows(10,'1fr 1fr 40px',['Item','Effects','Wt'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="gi${i}"></label><label class="ln"><input data-k="ge${i}"></label><label class="ln"><input data-k="gs${i}"></label>`)}</div>`+
-`<div>${h2('Drone &amp; Vehicle')}${['Drone','Vehicle'].map((t,j)=>{const k=j?'v':'d';return `<div class="tl">${t}</div>${g('1fr 1fr',ln('Name',k+'n')+ln('Type',k+'t')+(j?'':ln('Skill',k+'s')))}<div class="row" style="margin:4px 0">${['Mnvr','Hull','AR','SSP','Speed'].concat(j?['Fuel','Size']:['Rng']).map(x=>lh(x,hx(k+x,'sm'))).join('')}${lh('Wrecked?',tg(k+'w','sm'))}</div>${ln('Upgrades',k+'u')}`}).join('')}<div class="row" style="margin-top:6px">${lh('Occ',hx('vo','sm'))}${lh('CC',hx('vc','sm'))}<div style="flex:1">${ln('Cargo','vcg')}</div></div></div>`,'gap:0 26px')+
+`<div>${h2('Drone &amp; Vehicle')}${['Drone','Vehicle'].map((t,j)=>{const k=j?'v':'d';return `<div class="tl">${t}</div>${g('1fr 1fr',ln('Name',k+'n')+ln('Type',k+'t')+(j?'':ln('Skill','dsk')))}<div class="row" style="margin:4px 0">${['Mnvr','Hull','AR','SSP','Speed'].concat(j?['Fuel','Size']:['Rng']).map(x=>lh(x,hx(k+x,'sm'))).join('')}${lh('Wrecked?',tg(k+'w','sm'))}</div>${ln('Upgrades',k+'u')}`}).join('')}<div class="row" style="margin-top:6px">${lh('Occ',hx('vo','sm'))}${lh('CC',hx('vc','sm'))}<div style="flex:1">${ln('Cargo','vcg')}</div></div></div>`,'gap:0 26px')+
 g('1fr 1fr',`<div>${h2('Apps')}${rows(12,'1.6fr 34px 1fr 1fr 1fr 1fr',['App','BPL','Type','Rng','RT','LT'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="pa${i}"></label>${hx('pb'+i,'sm')}`+['pt','pr','pl','pm'].map(c=>`<label class="ln"><input data-k="${c}${i}"></label>`).join(''))}</div>`+
 `<div>${h2('Contacts','// CONTACT POOL = 2 (4 IF A CORP) + CONTACT BONUS')}<div class="row" style="justify-content:flex-end">${lh('CP',hx('cp','md'))}</div>${rows(6,'1fr auto auto auto',['','Rank','Favor','Debt'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="cn${i}"></label>${tg('cr'+i,'md')}${tg('cf'+i,'md')}${tg('cd'+i,'md')}`)}</div>`,'gap:0 26px')+
 g('1fr 1fr',`<div>${h2('Hazards')}<div class="row">${lh('Radiation',tr(10,'rad'))}${['Sick','Hungry','Thirsty','Cold','Blinded','Exhausted'].map(x=>lh(x,tg('hz'+x,'md'))).join('')}</div></div><div>${h2('Addiction')}<div class="row">${ln('Drug','dr').replace('<label','<label style="flex:1"')}${lh('Dependency / tolerance',tr(8,'dep'))}${lh('Overdose?',tg('od','sm'))}</div></div>`,'gap:0 26px');
@@ -318,7 +319,7 @@ g('1fr 1fr',`<div>${h2('Hazards')}<div class="row">${lh('Radiation',tr(10,'rad')
 let sketch='';const KEY='terminal-state-sheet',SCHEMA=1,subs=new Set(); // SCHEMA: version of the saved JSON; subs: host change listeners
 const ov=new Set(),AUTO=new Set([...SKL,'hp','rs','fw','al','gcc','rep','cp','dmz','cred','ta']); // hand-edited auto fields; clearing a field hands it back to auto-fill
 const setA=(k,x)=>{if(!ov.has(k))$k(k).value=x};
-const B0=()=>({s:0,at:{},dr:[],sk:{},kit:{},au:[],ap:{}}),B=B0(),rd=n=>1+Math.floor(Math.random()*n); // B = character builder state, saved with the sheet
+const B0=()=>({s:0,at:{},dr:[],sk:{},kit:{},kp:{},au:[],ap:{}}),B=B0(),rd=n=>1+Math.floor(Math.random()*n); // B = character builder state, saved with the sheet
 let brief=()=>{}; // redraws the condensed view, set at the end of the script
 let onLoaded=()=>{}; // the builder panel sets this: a load or clear from outside closes it, so it never shows another character's progress
 const tl=()=>v('ld').startsWith('Tailor')?1:0; // Tailor-made: +1 Rep, not Cred
@@ -399,7 +400,8 @@ A.forEach(k=>{if(kc&&kc!==k&&(v(k)==='D12'||v(k+'m')==='D12'))w.push(k.toUpperCa
 document.getElementById('warn').textContent=w.length?'Check: '+w.join('; ')+'. Ignore if advancing.':'';
 document.getElementById('bgn').textContent=n.join('   //   ');
 [['alu','as','al','extra augments cost permanent stress or damage'],['gcu','gs','gcc','FORCE check to move far']].forEach(([id,p,lim,msg])=>{const u=Array.from({length:10},(_,i)=>fr(v(p+i))).reduce((a,b)=>a+b,0),l=num(v(lim));document.getElementById(id).textContent=u||v(lim)?'Used '+u+' / '+l+(u>l?' OVER: '+msg:''):''});brief()}
-function apply(o,keep){o=o&&typeof o=='object'?o:{};const T=x=>typeof x=='string'||typeof x=='number'?String(x):'',plain=x=>x&&typeof x=='object'&&!Array.isArray(x); // loading never throws on odd values: anything unknown is blank
+function apply(o,keep){o=o&&typeof o=='object'?o:{};if(o.dsk===undefined&&o.ds)o={...o,dsk:o.ds,ds:''}; // before dsk, the drone's Skill was saved as ds, over the Description
+const T=x=>typeof x=='string'||typeof x=='number'?String(x):'',plain=x=>x&&typeof x=='object'&&!Array.isArray(x); // loading never throws on odd values: anything unknown is blank
 Object.keys(B).forEach(k=>delete B[k]);Object.assign(B,B0(),plain(o._b)?o._b:{});ov.clear();(Array.isArray(o._ov)?o._ov:[]).forEach(k=>ov.add(k));fillDeps(k=>T(o[k]));els().forEach(e=>{const v=o[e.dataset.k];if(e.classList.contains('tg'))e.classList.toggle('on',v===true);else if(e.tagName=='SELECT'){e.value=[...e.options].some(x=>x.value===T(v))?T(v):(e.dataset.d||'')}else e.value=T(v)});freshStats();setSketch(typeof o._sketch=='string'?o._sketch:'');recalc();if(!keep)onLoaded()}
 function setSketch(s){sketch=s;const b=document.getElementById('sk');b.querySelector('img')?.remove();if(s){const i=new Image();i.src=s;b.append(i)}brief()}
 let local=true; // host switch (TSSheet.localSave): false stops save() writing to this browser
@@ -472,6 +474,145 @@ function writeApps(){if(!v('co'))return;const row=a=>[a.name,a.bpl,a.type,a.rng,
 if(hack()&&apGrp())APD.filter(a=>a.group===apGrp()&&a.bpl===1).forEach(a=>L.push(row(a)));
 apSlots().forEach(([k])=>{const a=APD.find(x=>x.name===B.ap[k]);if(a)L.push(row(a))});
 for(let i=0;i<12;i++){const r=L[i]||(i<(B.apn||0)?['','','','','','']:null);if(r){['pa','pb','pt','pr','pl','pm'].forEach((c,j)=>setv(c+i,r[j]))}}B.apn=L.length} // builder owns the App rows it has written
+// Starting gear, from the core book's own lists (chapter 7). A kit option names either one item or a group to pick from; every item
+// becomes a Gear row, and the first of its kind also fills its own block: ranged, melee, armor, drone or vehicle.
+const SZA={Tiny:'Ty',Light:'Lt',Standard:'Sd',Heavy:'Hy',Personal:'Pr',Compact:'Cm',Midsize:'Md'},SPA={S:'street',C:'consumer',M:'military',R:'rare'},RGA={Short:'St',Medium:'Md',Long:'Lg',Extreme:'Ex'};
+const said=a=>a.filter(([,x])=>x).map(([l,x])=>(l?l+' ':'')+x).join(', ');
+// T.7.1.2, p.88 to 90: type, damage, CT, acc/rel, ammo, range, size, weight, grip, spec, projectile, note, upgrades
+const gun=g=>([n,d,c,a,am,rg,sz,w,gr,sp,pj,fx,u])=>({n,g,sz,sp,w,fx,b:'rw',st:said([['damage',d],['CT',c],['acc/rel',a],['ammo',am],['range',rg],['grip',gr],['loads',pj],['',u]]),f:{rwt:n,rwd:d,rwc:c,rwa:a,rwam:am,rwrg:rg,rwsz:sz,rww:w,rwgr:gr,rwf:pj,rwu:u||''}});
+const RWL=lines(`Carbine/PDW|3|3|D10|D10|Medium|Standard|1|1H|C|Standard|Fires bursts without the ammo roll
+Disposable Pistol|2|4|0|D6|Medium|Tiny|¼|Palm|S|Standard|Cannot be repaired. On a mishap, pass AGILITY to throw it before it explodes
+Hand Cannon|3|2|D10|D8|Medium|Light|½|1H|C|Standard|↑1 Step to PERSUADE when wielded as a threat
+Launcher|6|2|D8|1|Extreme|Heavy|2|2H|M||Fires grenades. Cannot load Standard, Flechette or Force projectiles, so choose another type
+Pistol/Handgun|3|3|D8|D8|Medium|Light|½|1H|C|Standard|Only ↓1 Step at engaged range
+Revolver|3|3|D10|D6|Medium|Light|½|1H|C|Standard|Keeps its accuracy die on a quick shot in the round it is drawn
+Rifle|3|3|D10|D8|Long|Standard|1|1-2H|C|Standard|No penalty at medium range, ↓1 Step at long
+Shotgun|3|2|D10|D8|Medium|Standard|1|1-2H|C|Standard|
+Shotgun, sawed-off|3|2|D10|D8|Medium|Standard|1|1-2H|C|Standard|Extra success damage hits multiple targets, unless the first is at engaged range|Sawed-off`).map(gun('Ranged weapons'))
+.concat(lines(`Blowpipe|1|4|D8|1|Medium|Light|½|1H|S|Darts|
+Combat Bow|3|2|D10|1|Long|Standard|1|2H|M|Arrows|Can use Versatile projectiles, bought separately. Can be hacked|Versatile
+Crossbow|3|3|D8|1|Medium|Standard|1|2H|C|Bolts|
+Heavy Xbow|4|3|D10|1|Long|Heavy|2|2H|M|Bolts|
+Harpoon Gun|2|3|D8|1|Medium|Standard|1|1-2H|C|Harpoons|
+Short Bow|2|3|D8|1|Medium|Light|1|2H|C|Arrows|
+Spear|2|2|D8||Medium|Standard|1|1-2H|C||
+Throwing Axe|2|2|D8||Medium|Light|½|1H|C||
+Throwing Knife/Star|2|3|D10||Medium|Tiny|¼|Palm|C||`).map(gun('Archaic ranged weapons')));
+// T.7.1.5, p.94: type, damage, CT, acc/rel, range, size, weight, grip, features, spec, note, upgrades
+const blade=([n,d,c,a,rg,sz,w,gr,ft,sp,fx,u])=>({n,g:'Melee weapons',sz,sp,w,fx,b:'mw',st:said([['damage',d],['CT',c],['acc/rel',a],['range',rg],['grip',gr],['',ft],['',u]]),f:{mwt:n,mwd:d,mwc:c,mwa:a,mwrg:rg,mwsz:sz,mww:w,mwgr:gr,mwf:ft,mwu:u||''}});
+const MWL=lines(`Axe|2|3|D8|Short|Standard|1|1-2H|Slashing|C|
+Baton/Club|2|3|D8|Engaged|Light|½|1H|Blunt|C|
+Garrote|1|2|D6|Engaged|Tiny|¼|Palm/2H|Slashing, Called Shot|S|Needs a Called Shot, usually to the neck or head
+Improvised|2|4|0|Engaged|Tiny|¼|1-2H|Blunt|S|
+Knife|2|3|D10|Engaged|Tiny|¼|Palm|Piercing or Slashing, Thrown|C|
+Knux|2|3|D10|Engaged|Light|½|1H|Blunt|C|
+Mace|2|3|D8|Engaged|Standard|1|1H|Blunt|C|
+Polearm|3|3|D8|Short|Heavy|2|2H|Slashing, Long|C|Too long to use at engaged range
+Sledge|3|2|D8|Short|Heavy|2|2H|Blunt|C|
+Staff|2|3|D8|Short|Standard|1|1-2H|Blunt|S|
+Sword|3|3|D10|Short|Standard|1|1-2H|Piercing or Slashing|C|
+Whip/Chain|2|3|D8|Short|Light|1|1-2H|Blunt, Flexible|C|Can be used to grapple`).map(blade);
+// T.7.2.1, p.99: type, armor rating, effect
+const ARL=lines(`Partial Armor|D6|
+Light Armor|D8|
+Standard Armor|D10|↓1 Step to AGILITY
+Heavy Armor|D12|↓1 Step to ENDURE and all FLEX based actions`).map(([n,r,ot])=>({n,b:'ar',st:said([['armor rating',r],['',ot]]),f:{ar:n,arr:r,ot}}));
+// T.7.3.1, p.100: type, bonus, maneuver, hull, armor rating, SSP, range, speed (the consumer spec drones)
+const DRL=lines(`Camera|↑1 Step PERSUADE|D8|2|D6|3|Medium|12
+Companion/Pet|Armor D8 vs. stress|D8|2|D6|2|Short|8
+Concierge|↑1 Step DATA|D8|2|D6|3|Medium|12
+Delivery|↑1 Step AGILITY|D10|3|D8|2|Long|14
+Demolitions|↑1 Step FORCE|D6|4|D10|4|Long|12
+Guide|↑1 Step STREET|D8|2|D6|2|Medium|12
+Maintenance|↑1 Step FIX|D6|3|D8|2|Medium|12
+Medical|↑1 Step HEAL|D6|3|D8|3|Medium|14
+Security|↑1 Step OBSERVE|D10|3|D10|5|Long|12`).map(([t,s,m,h,r,p,rg,sp])=>({n:t+' Drone',g:'Drones',sp:'C',b:'d',st:said([['',s],['maneuver',m],['hull',h],['AR',r],['SSP',p],['range',rg],['speed',sp]]),f:{dt:t,dsk:s,dMnvr:m,dHull:h,dAR:r,dSSP:p,dRng:RGA[rg],dSpeed:sp}}));
+// T.7.4.2, p.104 to 106: type, maneuver, speed on and off road, fuel, hull, armor rating, SSP, size, occupancy, carrying capacity, spec, note
+const VEL=lines(`Bicycle/Byke®|D10|*|*|2|D6|2|Personal|1|1|C|Speed and range come from an ENDURE check
+Board or Blades|D10|*|*|1|0|1|Personal|1|1|C|Speed and range come from an ENDURE check. An AGILITY roll can do stunts or dodge obstacles (+1 Style)
+City Car/Taxi|D8|8/2|D10|4|D6|3|Compact|3|3|C|↑1 Step to STREET
+Motorcycle/Motocyke®|D10|12/6|D10|3|D6|3|Compact|2|2|C|Select two chase maneuvers and use the better
+Scooter/Tuktuk|D8|6/2|D12|3|D6|2|Compact|3|3|C|Takes 4 upgrades
+Sedan/Hatchback|D8|10/5|D8|4|D8|3|Midsize|4|6|C|
+Sport Coupe/Muscle Car|D10|12/4|D8|4|D8|4|Midsize|5|6|C|Ignore the first vehicle crit
+Supercar|D12|15/0|D6|3|D6|5|Midsize|2|4|R|Roll two maneuver dice on Pursue/Flee in a chase`).map(([n,m,sp,fu,h,r,p,sz,o,c,sc,fx])=>({n,g:sz+' vehicles',sz,sp:sc,fx,b:'v',st:said([['maneuver',m],['speed',sp],['fuel',fu],['hull',h],['AR',r],['SSP',p],['occupancy',o],['CC',c]]),f:{vt:n,vMnvr:m,vSpeed:sp,vFuel:fu,vHull:h,vAR:r,vSSP:p,vSize:SZA[sz],vo:o,vc:c}}));
+// T.7.1.7, p.98. A grenade weighs 1 (T.7.1.8), and how many there are is rolled.
+const GRL=lines(`Concussion|D8|1|2|Short|Blunt|C
+Fragmentation|D8|2|1|Short|Piercing|C
+Incendiary|D10|2|1|Medium|Fire damage|C
+EMP|D6|3||Short|Damage to Firewall or SSP|M
+Smoke|D8|0||Medium|Darkness|C
+Stun|D8|1||Short|Stress damage|C
+Flash|D6|0||Short|Blinds for 1 round|C`).map(([t,bl,d,c,r,ft,sp])=>({n:t+' Grenades',g:'Grenades',sp,fx:'D6 grenades, weight 1 each',st:said([['blast',bl],['damage',d],['CT',c],['radius',r],['',ft]])}));
+// Section 7.8, p.117: kind, the book's example, effect, duration
+const DUL=lines(`Roids|Rejuice|+1 Health, ↑1 Step to FORCE and ENDURE|stretch
+Amps|Bullet Time|+1 Firewall, ↑1 Step to DATA and PERSUADE|stretch
+Stims|LuSiD|+1 Initiative, ↑1 Step to AGILITY and OBSERVE|scene
+Bennies|Equaliberty|+1 Resolve, ignore mental trauma|shift
+Combat|X-Zoom|↑1 Step to BODY and FLEX, +1 Dependency, revives or restores Health|scene`).map(([k,n,e,d])=>({n:n+' ('+k+')',g:'Drugs',fx:'D6 doses',st:e+'. Lasts a '+d}));
+// T.7.7.1, p.116: item, step, weight
+const KTL=lines(`Repair Kit, Basic|No bonus to FIX|½
+Repair Kit, Standard|↑1 Step to FIX|1
+Repair Kit, Advanced|↑2 Step to FIX|2
+Medikit, Basic|No bonus to HEAL|½
+Medikit, Standard|↑1 Step to HEAL|1
+Medikit, Advanced|↑2 Step to HEAL|2`).map(([n,fx,w])=>({n,g:/^R/.test(n)?'Repair kits':'Medikits',w,fx}));
+// Options that are one item: the kit's own wording, effect, weight (T.7.5.1 to T.7.7.1, p.110 to 116)
+const ONE=Object.fromEntries(lines(`Credchip (↑2 Cred, 1 use)|↑2 Step to Cred, 1 use|
+NanoDoc Bronze|Medical subscription, no bonus to HEAL|
+NanoDoc Silver|Medical subscription, ↑1 Step to HEAL|
+NanoDoc Gold|Medical subscription, ↑2 Step to HEAL|
+Satcomm Device|+2 Firewall, for communications only|½
+Environment Scanner|↑1 Step to OBSERVE environmental threats|1
+Modulation Mask|Opponents get ↓1 Step to OBSERVE through it|½
+Mechanical Lockpick|Avoids the ↓1 Step to AGILITY for improvised tools|½
+Holovid Unit|Sends and receives holographic messages, short range|¼
+Proximity Sensor|Active: extreme range, ↑1 Step to OBSERVE. Passive: medium range, does not reveal you|1
+Chem Extinguisher|Puts out one small fire or burning chemicals in one round|1
+Musical Instrument|↑1 Step to PERSUADE when entertaining. Weight ½ to 2: fill in yours|
+Skillchips (D6/2, Minimum 1)|D6/2 chips, at least 1, weight ¼ each. Each gives ↑2 Step to one skill for 1 scene: name the skills|
+D6 doses of X-zoom (combat drug)|D6 doses. ↑1 Step to BODY and FLEX, +1 Dependency, revives or restores Health. Lasts a scene|
+All-Nighter Prep Kit|Skip a shift of sleep once per session. Disposable pistol with 1 syringe round, LuSiD, enviro-hoodie, 2 Chock-o-Latte, Ramen-a-Minute|2
+Corporate Swag Bag|↑1 Step to PERSUADE once per session. Klean Water, Quiet in a Can, aerotaxi chip (1 trip), holovid unit, 2 packs Soygarettes|2
+G.O.O.D.ie™ Bug Out Bag|Surveillance level -1 in an arcoplex once per session. Modulation mask, 2 Exo-Bites, duct tape, Yogadapt mat, Instafix|2
+Orbital Travel Case|Surveillance or survival level -1 on the NOR once per session. Transit pass (1 way), 2 Liquorish Gum, telescope, nutrition pills, zero-G suit (D3 uses)|2
+Urban Essentials Pack|↑1 Step to STREET once per session. Smog mask, hygiene gel, bulletproof pack, NanoMaid spray, Knightly Inn code (1 night)|2
+Wasteland Survival Kit|Survival level -1 in a DMZ or wasteland once per session. Pop-up tent, gas mask, radiation tablets, 2 MREs, flare gun (3 shots)|2`).map(([n,fx,w])=>[n,{n:n.replace(/ \(.*/,'').replace(/^D6 doses of (.*)/,'$1'),fx,w}]));
+Object.assign(ONE,Object.fromEntries(ARL.map(x=>[x.n,x])),{
+'Disposable Pistol':RWL.find(x=>x.n==='Disposable Pistol'),'Camera Drone':DRL[0],
+'Partial Armor & Makeshift Shield':{...ARL[0],n:'Partial Armor & Makeshift Shield',st:'armor rating D6, shield D6 only when defending',f:{...ARL[0].f,ot:'Makeshift shield D6, only when defending'}},
+// the two example loadouts the kits name, p.92 and 96
+'Taser Baton':blade(['Taser Baton','2','3','D6','Engaged','Light','½','1H','Blunt, Stress damage','C','Roll Crit on mental trauma','Collapsible, Stun']),
+'Sniper Rifle':gun('')(['Sniper Rifle','3','2','D12','1','Extreme','Standard','1','1-2H','C','Standard','Silenced: can be fired while using STEALTH. No penalty at medium range, ↓1 Step at long','Lengthened, Silenced, Single Shot'])});
+// The lists an option lets you pick from, one entry for each pick. The book's own example takes a tiny weapon as a light one (p.118).
+function kitPicks(o){const n=o.item,wp=a=>a.filter(x=>(n.startsWith('Melee')||n.includes(x.sz)||(x.sz==='Tiny'&&n.includes('Light'))));
+if(ONE[n])return [];
+if(/Syringe Rounds/.test(n))return [['Choose the weapon',wp(RWL).filter(x=>x.g==='Ranged weapons').map(x=>({...x,st:x.st.replace('loads Standard','loads Syringe'),f:{...x.f,rwf:'Syringe'}}))]];
+if(/Weapon/.test(n)){const l=wp(n.startsWith('Melee')?MWL:RWL.concat(MWL));return /x2/.test(n)?[['Choose the first light weapon',l],['Choose the second light weapon',l]]:[['Choose the weapon',l]]}
+if(/Grenades/.test(n))return [['Choose one type of grenade',GRL]];
+if(/Vehicle/.test(n))return [['Choose the vehicle',VEL.filter(x=>n.includes(x.sz))]];
+if(/Drone/.test(n))return [['Choose the drone',/^Consumer/.test(n)?DRL:DRL.filter(x=>n.includes(x.f.dt))]];
+if(/^Drug of/i.test(n))return [['Choose the drug',DUL]];
+if(/^Repair Kit/.test(n))return [['Choose the grade. The book does not say which one the kit means, so agree it with your Referee',KTL.filter(x=>/Medkit/.test(n)||x.g==='Repair kits')]];
+return []}
+const kitAt=(i,j,s)=>{const o=((krows()[i]||[])[j]),l=o&&kitPicks(o)[s];return l&&l[1].find(x=>x.n===B.kp[i+'|'+j+'|'+s])},rowDone=i=>B.kit[i]!==undefined&&!!krows()[i]&&kitPicks(krows()[i][B.kit[i]]).every((_,s)=>kitAt(i,B.kit[i],s));
+// The builder owns what it wrote: B.kw keeps each group of fields, under the pick it came from. A group whose name the player changed is left
+// alone, and nothing is written over an entry the player made.
+const KB={rw:['rwn','rwt','rwd'],mw:['mwn','mwt','mwd'],ar:['ar'],d:['dn','dt'],v:['vn','vt']},thick=()=>v('ab')==='Thick Skinned'?'D6':'';
+const kitFree=b=>KB[b].every(k=>!v(k))&&(b!=='ar'||['',thick()].includes(B.arr===undefined?v('arr'):B.arr));
+function kitClear(w){if(v(w.k)!==w.f[w.k])return;Object.keys(w.f).forEach(k=>{if(k!=='arr')setv(k,'');else if(B.arr!==undefined)B.arr=thick();else setv(k,thick())})}
+function kitPut(id,k,f){Object.keys(f).forEach(x=>setv(x,f[x]));B.kw.push({id,k,f})}
+function writeKit(){if(!B.kw)B.kw=[];const want=[];
+krows().forEach((r,i)=>{const j=B.kit[i],o=r[j];if(!o||appRow(r))return;const at=i+'|'+j,got=kitPicks(o).map((_,s)=>kitAt(i,j,s));
+if(ONE[o.item])want.push([at,ONE[o.item]]);else if(got.some(Boolean))got.forEach((x,s)=>x&&want.push([at+'|'+s+'|'+x.n,x]));else want.push([at,{n:o.item,fx:o.qty||''}])});
+const drop=f=>{B.kw=B.kw.filter(w=>{if(!f(w))return true;kitClear(w);return false})},has=id=>B.kw.some(w=>w.id===id);
+drop(w=>w.id[0]==='b'&&!want.some(([at])=>w.id==='b'+at));
+want.forEach(([at,x])=>{if(!x.b||B.kw.some(w=>w.id[0]==='b'&&w.k===KB[x.b].find(k=>x.f[k]))||!kitFree(x.b))return;if(x.b==='ar')delete B.arr;kitPut('b'+at,KB[x.b].find(k=>x.f[k]),x.f)});
+const rows=want.map(([at,x])=>{const b=has('b'+at);return ['g'+at+(b?'|b':''),x.n,[b?'':x.st,x.fx].filter(Boolean).join('. '),x.w||'']});
+drop(w=>w.id[0]==='g'&&!rows.some(r=>r[0]===w.id));
+rows.forEach(([id,n,fx,w])=>{if(has(id))return;const i=upTo(10).find(i=>!v('gi'+i)&&!v('ge'+i));if(i===undefined){B.msg='No free Gear row for '+n+'. Clear one on the sheet, then pick it again';return}kitPut(id,'gi'+i,{['gi'+i]:n,['ge'+i]:fx,['gs'+i]:w})})}
+// A character made before the lists has the option's own words in the row of the same number.
+function oldKit(co){if(B.kw)return;const c=BD.CONC[co];B.kw=[];if(c)Object.keys(B.kit).forEach(i=>{const o=(c.kit.rows[i]||[])[B.kit[i]];if(o&&v('gi'+i)===o.item)B.kw.push({id:'g'+i+'|'+B.kit[i],k:'gi'+i,f:{['gi'+i]:o.item,['ge'+i]:o.qty||''}})})}
 const SSO=['Exile','Cop','Punk','Citizen','Corp','Elite'],STEPS=['1 Humanity','2 Status','3 Origin','4 Crew','5 Name','6 Concept','7 Pride','8 Relationships','9 Attributes','9b Lifestyle','10 Skills','11 Augments','12 Kit','13 Contacts'];
 const band=(t,n)=>t.find(b=>n>=b.lo&&n<=b.hi),roll=s=>{const m=s.match(/^(\d*)D(\d+)$/);let t=0;for(let i=0;i<(+m[1]||1);i++)t+=rd(+m[2]);return t};
 const setv=(k,x)=>{const e=$k(k);if(e.classList.contains('tg')){if(e.classList.contains('on')!==!!x)e.click();return}e.value=x;e.dispatchEvent(new Event('input',{bubbles:true}))};
@@ -517,7 +658,7 @@ if(ht!=='Fabricant')delete B.fs;if(ht!=='Ringer')delete B.rs;if(v('ss')!=='Citiz
 for(let t=0;sleft()<0&&t<26;t++)B.sk[SKL.find(x=>B.sk[x]>0)]--;
 // a step that no longer has room, say after a change of crew, goes back to the player instead of being lost
 SKL.forEach(x=>{while(sixRaw(x)>capIx(x)&&B.sk[x]>0)B.sk[x]--;if(sixRaw(x)>capIx(x)&&B.cs===x)delete B.cs;if(sixRaw(x)>capIx(x)&&B.rs===x)delete B.rs})}
-function sync(){if(B.kc!==v('co')){B.kc=v('co');B.kit={}}fixB();
+function sync(){if(B.kc!==v('co')){oldKit(B.kc);B.kc=v('co');B.kit={};B.kp={};writeKit()}fixB();
 A.forEach(a=>{const d=DICE[1+(B.at[a]||0)];setv(a+'m',d);setv(a,d)});SKL.forEach(x=>setv(x,DICE[six(x)]));
 const C=CONC[v('co')],P=PR[v('pr')],t=[C&&C.tal,P&&P.t,B.gt].filter(Boolean).join(', ');if(t)setv('ta',t);trimAug();writeAug();trimApps();writeApps();writeDebts()}
 function stepAt(a,d){if(!kc())return;const c=B.at[a]||0,cap=kc()===a?2:1;
@@ -659,7 +800,9 @@ return sec(1,'Choose your starting package','Everyone starts with one of these. 
 +'<p class="n">Free at creation. Cosmetic and medical augments are not part of the starting package.</p>'},
 ()=>{if(!krows().length)return need;
 const g=krows().map((r,i)=>[r,i]).filter(([r])=>!appRow(r)),basic=APD.filter(a=>a.group==='Basic'),own=hack()&&apGrp()?APD.filter(a=>a.group===apGrp()&&a.bpl===1):[],chip=a=>`<span class="chip">${esc(a.name)} (power level ${a.bpl})</span>`,sl=apSlots();
-return sec(1,'Starting gear','Pick one item from each row.',g.map(([r,i],n)=>`<h4>Row ${n+1} of ${g.length}: pick one${r.length===1?' (only choice)':''}${B.kit[i]===undefined?'':' (done)'}</h4>`+r.map((o,j)=>card('kit',i+'|'+j,o.item,'',o.qty||'',B.kit[i]===j,!!B.sl&&/datalink/i.test(o.item),B.sl&&/datalink/i.test(o.item)?'You dropped your datalink to street spec in step 11.':'')).join('')).join(''))
+const stat=x=>[said([['',SPA[x.sp]],['weight',x.w]]),x.st].filter(Boolean).join(', ');
+const picks=(o,i,j)=>kitPicks(o).map(([l,xs],s)=>{const at=i+'|'+j+'|'+s,x=kitAt(i,j,s),one=(x,on)=>card('kp',at+'|'+x.n,x.n,stat(x),x.fx,on);return `<div class="kp"><h5>${esc(l)}</h5>`+(x?one(x,true)+'<p class="n">Press it again to choose another.</p>':[...new Set(xs.map(x=>x.g))].map(g=>`<p class="kg">${esc(g)}</p>`+xs.filter(x=>x.g===g).map(x=>one(x)).join('')).join(''))+'</div>'}).join('');
+return sec(1,'Starting gear','Pick one item from each row. Where the row names a kind of gear, choose which one from the core book\'s list. Its numbers go on your sheet.',g.map(([r,i],n)=>`<h4>Row ${n+1} of ${g.length}: pick one${r.length===1?' (only choice)':''}${rowDone(i)?' (done)':''}</h4>`+r.map((o,j)=>{const x=ONE[o.item],off=!!B.sl&&/datalink/i.test(o.item);return card('kit',i+'|'+j,o.item,x?stat(x):'',x?x.fx:o.qty||'',B.kit[i]===j,off,off?'You dropped your datalink to street spec in step 11.':'')+(B.kit[i]===j?picks(o,i,j):'')}).join('')).join(''))
 +sec(2,'Apps you get free','These go on the sheet automatically, one row each.',`<h4>Basic apps (everyone)</h4><div class="chips">${basic.map(chip).join('')}</div>`+(own.length?`<h4>Your ${esc(apGrp())} power level 1 apps (Hacker)</h4><div class="chips">${own.map(chip).join('')}</div>`:''))
 +(sl.length?sl.map(([k,l,f],n)=>sec(3+n,l,B.ap[k]?'Picked: <b>'+esc(B.ap[k])+'</b>':'Not picked yet. Pick one.',APD.filter(f).map(a=>card('app',k+'|'+a.name,a.name,'Power level (BPL) '+a.bpl+', '+a.group,a.fx,B.ap[k]===a.name,false,'Range '+a.rng+', runtime '+a.rt+', load '+a.lt)).join(''))).join(''):sec(3,'Your picked apps','Hackers need a Decoder, Hijacker or Puppeteer profession (step 6).',''))
 +'<p class="n">The starting kit and apps are free, with no credit checks. Rolled quantities go in the Effects column.</p>'},
@@ -696,10 +839,12 @@ sug(p){const[k,i]=p.split('|');setv(k,BD.CONC[v('co')][{pd:'pride',pb:'problem',
 'at+'(a){stepAt(a,1)},'at-'(a){stepAt(a,-1)},
 's+'(x){if(canUp(x))B.sk[x]=(B.sk[x]||0)+1},'s-'(x){if(canDown(x))B.sk[x]--},
 fs(x){B.fs=B.fs===x?undefined:x},rs(x){B.rs=B.rs===x?undefined:x},cs(x){B.cs=B.cs===x?undefined:x},
-kit(p){const[i,j]=p.split('|').map(Number);B.kit[i]=j;Object.keys(B.kit).forEach(r=>{const o=kit().rows[r][B.kit[r]];setv('gi'+r,o.item);setv('ge'+r,o.qty||'')})}};
+kit(p){const[i,j]=p.split('|').map(Number);oldKit(v('co'));B.kit[i]=j;writeKit()},
+kp(p){const c=p.lastIndexOf('|'),at=p.slice(0,c),n=p.slice(c+1);oldKit(v('co'));if(B.kp[at]===n)delete B.kp[at];else B.kp[at]=n;writeKit()}};
 // These steps have optional entries, or choices people rework once complete, so they wait for Next: Status (downgrade), Name (pronouns),
 // Pride, Relationships (more PCs), Attributes (the voluntary drop), Lifestyle (NOR) and Skills. The rest are done once their picks are made.
 const WAIT=[1,4,6,7,8,9,10];
+const kitted=OK[12];OK[12]=()=>kitted()&&krows().every((r,i)=>appRow(r)||rowDone(i)); // a row that names a kind of gear also needs its pick from the list
 const adv=was=>{if(!was&&!WAIT.includes(B.s)&&OK[B.s]()&&B.s<STEPS.length-1){B.msg='Step '+STEPS[B.s]+' complete';B.s++}}; // move on only when this action completed the step
 PN.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tip!==undefined)return openTip(b);B.msg='';const was=OK[B.s](),r=ACT[b.dataset.a](b.dataset.p);if(r!==1){if(r!==2){sync();recalc();adv(was)}render();if(b.dataset.a==='set'&&b.dataset.p.startsWith('co|')&&B.s===5)Q('.sec:nth-of-type(2)').scrollIntoView();save()}};
 PN.onchange=e=>{const t=e.target,d=t.dataset,was=OK[B.s]();
