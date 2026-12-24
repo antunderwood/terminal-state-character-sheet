@@ -19,7 +19,7 @@ try {
 await w(300);o.text=$1('#ts-start').textContent;
 $1('#ts-start .ts-signin input').value='ada@example.com';btn('Email me a sign-in link','#ts-start').click();await w(1000);
 o.said=$1('#ts-start .ts-signin [role=status]').textContent;`);
-  check("the start page offers sign-in, a Campaign, solo and the sheet, and tells players what to do", ["Sign in", "Run a Campaign", "Play solo", "sheet on its own", "link your GM sent"].every((t) => asked.text?.includes(t)), asked);
+  check("the start page offers sign-in, a Campaign, solo and the sheet, and tells players what to do", ["Sign in", "Run a Campaign", "Play solo", "sheet on its own", "link your Referee sent"].every((t) => asked.text?.includes(t)), asked);
   check("asking for a link sends one email", /Check your inbox/.test(asked.said) && mails.length === 1, { asked, mails });
   const opened = await dump(lastLink(), PRE + `
 await w(300);o.before=!$1('#ts-start');btn('Sign in','#ts-host-dialog').click();await w(1000);
@@ -43,7 +43,7 @@ o.box=$1('#ts-save').textContent;o.gm=[...$1('#ts-host-dialog').querySelectorAll
 await w(500);const add=btn('Add character','#ts-gm');add.click();await w(1000);
 btn('I have copied it','#ts-host-dialog').click();await w(800);btn('Open','#ts-gm').click();await w(1000);o.badge=$1('#ts-host-status').textContent;
 $1('#ts-gm-back').click();await w(800);
-btn('Replace GM link','#ts-gm').click();await w(800);o.link=$1('#ts-host-dialog input').value;btn('I have saved it','#ts-host-dialog').click();
+btn('Replace Referee link','#ts-gm').click();await w(800);o.link=$1('#ts-host-dialog input').value;btn('I have saved it','#ts-host-dialog').click();
 o.hash=location.hash;o.home=$1('#ts-gm-home').getAttribute('href');`);
   check("it opens as the GM dashboard, characters and all", dash.badge === "Saved" && dash.home === "/", dash);
   const now = dash.link && (await api("GET", "/api/campaign", tokenOf(dash.link)));

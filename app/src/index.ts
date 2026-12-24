@@ -305,7 +305,7 @@ async function getParty(request: Request, env: Env): Promise<Response> {
   const caller = await identify(request, env);
   if (caller instanceof Response) return caller;
   if (caller.kind === "gm") return error(403, "This link cannot do that");
-  if (!(await partyViewOn(env, caller.campaignId))) return error(403, "The GM has not shared the party");
+  if (!(await partyViewOn(env, caller.campaignId))) return error(403, "The Referee has not shared the party");
   const { results } = await env.DB.prepare(
     "SELECT id, name, concept, profession, humanity_type AS humanityType FROM character " +
       "WHERE campaign_id = ? AND deleted_at IS NULL ORDER BY created_at, id",

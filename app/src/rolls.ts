@@ -68,7 +68,7 @@ async function createRoll(request: Request, env: Env, caller: RollCaller): Promi
   if (reliabilityDie != null && !DIE_SIZES.includes(reliabilityDie as DieSize)) return error(400, "reliabilityDie must be 6, 8, 10 or 12");
 
   let rollerId: string | null = null;
-  let roller = "GM";
+  let roller = "Referee";
   if (caller.kind === "edit") {
     if (characterId != null && characterId !== caller.characterId) return error(403, "This link can only roll as its own character");
     rollerId = caller.characterId;

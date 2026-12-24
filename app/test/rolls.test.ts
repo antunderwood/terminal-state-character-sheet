@@ -248,11 +248,11 @@ describe("who may roll", () => {
     expect(rolled.roller).toBe("Kade");
   });
 
-  it("a GM link can roll without a character, as GM", async () => {
+  it("a GM link can roll without a character, as Referee", async () => {
     const { gm } = await newCampaign();
     const { status, rolled } = await rollAs(gm, { label: "NPC", dice: [8], modifier: 0 });
     expect(status).toBe(201);
-    expect(rolled.roller).toBe("GM");
+    expect(rolled.roller).toBe("Referee");
   });
 
   it("a GM link cannot roll as a character of another Campaign or an unknown one", async () => {

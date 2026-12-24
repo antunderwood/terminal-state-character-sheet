@@ -497,7 +497,7 @@ Terminal|terminals?|A space elevator that carries people and goods to and from t
 const tip=(l,t,c='tw')=>`<button type="button" class="${c}" aria-expanded="false" data-tip="${esc(t)}"${c==='q'?` aria-label="What is ${esc(l)}?"`:''}>${c==='q'?'?':esc(l)}</button>`;
 function openTip(b){const p=b.closest('p'),was=b.getAttribute('aria-expanded')==='true',old=p.querySelector('.tt');if(old)old.remove();p.querySelectorAll('[data-tip]').forEach(x=>x.setAttribute('aria-expanded','false'));
 if(!was){const t=document.createElement('span');t.className='tt';t.setAttribute('role','status');t.textContent=b.dataset.tip;p.append(t);b.setAttribute('aria-expanded','true')}}
-const terms=()=>{const box=Q('.bb'),text=box.textContent,l=TERMS.filter(t=>t.re.test(text));if(l.length)box.insertAdjacentHTML('beforeend',`<p class="n tws">Setting words: ${l.map(t=>tip(t.n,t.t)).join('')}</p>`)};
+const terms=()=>{const box=Q('.bb'),text=box.innerHTML.replace(/<[^>]*>/g,' '),l=TERMS.filter(t=>t.re.test(text));if(l.length)box.insertAdjacentHTML('beforeend',`<p class="n tws">Setting words: ${l.map(t=>tip(t.n,t.t)).join('')}</p>`)};
 const nl=t=>`<p class="n">${esc(t)}</p>`,setc=(k,x,tag,fx)=>card('set',k+'|'+x,x,tag,fx,v(k)===x),fxOf=n=>TX[n.toLowerCase().replace(/[^a-z]/g,'')]||'';
 const R=[
 ()=>'<p><b>Humanity type</b></p>'+bt('rollht','Roll D8')+opts('ht').map(x=>setc('ht',x,'',HD[x])).join('')+(v('ht')==='Neo'?`<p>Conversion type: <b>${esc(B.neo||'none')}</b></p>${bt('rollneo','Roll D6')}${BD.NEO.map(x=>bt('neo',x.type,x.type,B.neo===x.type)).join('')}`:'')+(v('ht')==='Ringer'?'<p><b>Ringer caste</b></p>'+bt('rollrc','Roll D10')+opts('rc').map(x=>setc('rc',x,'','One '+RC[x][0]+' skill up a Step, and the biomorphic '+RC[x][1]+'.')).join(''):''),
@@ -534,7 +534,8 @@ const PN=document.createElement('aside');PN.id='bld';PN.innerHTML='<div class="b
 const Q=s=>PN.querySelector(s);
 onLoaded=()=>{PN.classList.remove('open');document.body.classList.remove('bo')};
 const showStep=()=>{const c=Q('.bc'),b=Q('.bc .on');c.scrollLeft=b.offsetLeft-c.offsetLeft-(c.clientWidth-b.offsetWidth)/2}; // the current step, where the steps are one row
-function render(){Q('.bc').innerHTML=STEPS.map((s,i)=>`<button data-a="go" data-p="${i}" class="${i===B.s?'on ':''}${OK[i]()?'ok':''}">${s}</button>`).join('');showStep();Q('.bb').innerHTML=(B.msg?`<p class="m">${esc(B.msg)}</p>`:'')+R[B.s]();terms();Q('[data-a="next"]').textContent=B.s===STEPS.length-1?'Finish':'Next'}
+let shown=-1; // the step on screen: a new one starts at its top, where its explanation is
+function render(){Q('.bc').innerHTML=STEPS.map((s,i)=>`<button data-a="go" data-p="${i}" class="${i===B.s?'on ':''}${OK[i]()?'ok':''}">${s}</button>`).join('');showStep();Q('.bb').innerHTML=(B.msg?`<p class="m">${esc(B.msg)}</p>`:'')+R[B.s]();terms();if(B.s!==shown){Q('.bb').scrollTop=0;shown=B.s}Q('[data-a="next"]').textContent=B.s===STEPS.length-1?'Finish':'Next'}
 const one=t=>{const n=rd(10);return (BD.APPEAR.rollTwice[t]||[]).includes(n)?BD.APPEAR[t][rd(9)-1]+' + '+BD.APPEAR[t][rd(9)-1]:BD.APPEAR[t][n-1]};
 const ACT={
 close(){PN.classList.remove('open');document.body.classList.remove('bo');return 1},

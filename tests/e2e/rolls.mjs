@@ -18,21 +18,22 @@ try {
   const page = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
 o.buttons=document.querySelectorAll('.ts-roll-btn').length;o.mode=document.querySelector('#ts-mode [aria-pressed="true"]').textContent;
-o.idle=id('ts-dice').offsetHeight;o.width=id('ts-dice').offsetWidth;o.trayHidden=id('ts-dice-tray').hidden;
-o.result=await roll('melee');
+o.idle=id('ts-dice').offsetHeight;o.width=id('ts-dice').offsetWidth;o.trayHidden=id('ts-dice-tray').hidden;o.how=!!id('ts-dice-how').offsetHeight;
+o.result=await roll('melee');o.howGone=!id('ts-dice-how').offsetHeight;
 for(let i=0;i<20&&!document.querySelector('#ts-roll-push-slot .ts-roll-push');i++)await roll('melee');
-o.pushOffered=!!document.querySelector('#ts-roll-push-slot .ts-roll-push');
+o.pushOffered=!!document.querySelector('#ts-roll-push-slot .ts-roll-push');o.cost=id('ts-push-cost').offsetHeight>0;o.failed=id('ts-dice-head').textContent!=='Failed'||/you need 6 or higher/.test(id('ts-dice-detail').textContent);
 if(o.pushOffered){document.querySelector('#ts-roll-push-slot .ts-roll-push').click();await w(300);await done();}
 o.pushed=id('ts-dice-detail').textContent;
-o.pushGone=!document.querySelector('#ts-roll-push-slot .ts-roll-push');
+o.pushGone=!document.querySelector('#ts-roll-push-slot .ts-roll-push')&&!id('ts-push-cost').offsetHeight;
 id('ts-dice-hide').click();o.hidden=id('ts-dice-tray').hidden;
 id('ts-roll-log-btn').click();await w(1000);
 o.logText=id('ts-roll-log').textContent;o.logHtml=id('ts-roll-log').innerHTML;
 `);
   check("there are no Roll buttons and an Edit link opens in Play", page.buttons === 0 && page.mode === "Play", page);
-  check("before a roll the panel is one narrow line", page.trayHidden && page.idle < 70 && page.width <= 330, page);
+  check("before a roll the panel is a small strip that says how to roll", page.trayHidden && page.how && page.idle < 95 && page.width <= 330, page);
   check("one click rolls the Wounded attribute (D8), the skill (D10) and the weapon die (D8)", /MELEE: D10 = \d+, D8 = \d+, weapon D8 = \d+/.test(page.result), page);
   check("a Push button is offered and the outcome is shown as text", page.pushOffered && /MELEE pushed: /.test(page.pushed), page);
+  check("a push says what it costs, and a failure what was needed", page.cost && page.failed && page.howGone, page);
   check("the Push button goes once the roll is pushed", page.pushGone, page);
   check("the dice can be hidden", page.hidden, page);
   check("the log lists the roll as text", /MELEE/.test(page.logText) && /<b>Vex<\/b>/.test(page.logText) && !/<b>Vex/.test(page.logHtml), page);
@@ -116,7 +117,7 @@ id('ts-roll-go').click();await w(100);await done();
 o.result=id('ts-dice-detail').textContent;
 id('ts-roll-free-close').click();o.closed=id('ts-dice').hidden;
 `);
-  check("a free roll needs a label, then rolls as GM", /needs a label/.test(free.needsLabel) && /^Security door: D8 = \d+/.test(free.result) && free.closed && (await log())[0].roller === "GM", free);
+  check("a free roll needs a label, then rolls as Referee", /needs a label/.test(free.needsLabel) && /^Security door: D8 = \d+/.test(free.result) && free.closed && (await log())[0].roller === "Referee", free);
 
   // Rolls logged before the mishap rule was corrected stored a mishap for any 1.
   const old = await dump("#edit=" + vex.edit, PRE + `

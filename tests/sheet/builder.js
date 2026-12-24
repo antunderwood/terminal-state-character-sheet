@@ -152,3 +152,4 @@ go(10);ok('abilities show their effect',cardOf('ab|Denial of Service').includes(
 h.click();ok('and closes on the next',!h.closest('p').querySelector('.tt')&&h.getAttribute('aria-expanded')==='false')}
 ok('every skill has its line',SKL.every(x=>KD[x]));
 go(9);{const w=[...PL.querySelectorAll('.tws .tw')],s=w.find(b=>b.textContent==='Squat');ok('Lifestyle lists the setting words it uses, and no others',!!s&&!w.some(b=>b.textContent==='Grell'),w.map(b=>b.textContent));s.click();ok('a setting word opens its line',/low-rent or no-rent/.test(PL.querySelector('.tws .tt').textContent))}
+go(10);PL.querySelector('.bb').scrollTop=400;go(8);ok('a new step opens at its top',PL.querySelector('.bb').scrollTop===0,PL.querySelector('.bb').scrollTop);
