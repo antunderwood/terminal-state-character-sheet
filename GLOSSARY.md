@@ -39,8 +39,12 @@ The Campaigns and solo adventures that open, without their secret links, for who
 _Avoid_: Account, owned
 
 **My characters**:
-The characters in all of My campaigns. Importing one copies its sheet as it is into another Campaign or adventure; the two are separate from then on. Characters a Player holds by an Edit link in someone else's Campaign are not among them.
+The characters in all of My campaigns, and those on the Shelf. Importing one copies its sheet as it is into another Campaign or adventure; the two are separate from then on. Characters a Player holds by an Edit link in someone else's Campaign are not among them.
 _Avoid_: Library, transfer, move
+
+**Shelf**:
+Where a signed-in person's characters made on the Start page are kept, outside any Campaign. The app says "not in a campaign".
+_Avoid_: Library, pool, unassigned
 
 **Start page**:
 What the bare address shows: sign-in, My campaigns, My characters, and ways to start something new.

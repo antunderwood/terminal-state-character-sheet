@@ -5,7 +5,7 @@ import { hashToken, newToken } from "../src/tokens";
 const ORIGIN = "https://terminal-state.test";
 const tokenOf = (link: string) => new URL(link).hash.replace(/^#[a-z]+=/, "");
 
-type Who = { token?: string; cookie?: string; campaign?: string };
+type Who = { token?: string; cookie?: string; campaign?: string; character?: string };
 const api = (method: string, path: string, who: Who = {}, body?: unknown) =>
   exports.default.fetch(`${ORIGIN}${path}`, {
     method,
@@ -14,6 +14,7 @@ const api = (method: string, path: string, who: Who = {}, body?: unknown) =>
       ...(who.token ? { "x-link-token": who.token } : {}),
       ...(who.cookie ? { cookie: who.cookie } : {}),
       ...(who.campaign ? { "x-campaign": who.campaign } : {}),
+      ...(who.character ? { "x-character": who.character } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -41,7 +42,7 @@ const VEX = { _v: 1, name: "Vex", co: "Hacker", pr: "Decoder", hp: "4", hpt0: tr
 const OKORO = { _v: 1, name: "Okoro", co: "Ghost" };
 
 beforeEach(async () => {
-  await env.DB.batch(["saved_campaign", "session"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["saved_campaign", "session", "shelf"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });
 
 describe("Listing the characters of an email address", () => {
@@ -151,5 +152,73 @@ describe("Importing one of them somewhere else", () => {
     const { id } = await json(api("POST", group.path, group.who, { sheet: VEX }));
     const eves = await newCampaign(await signIn("eve@example.com"), "Eve's");
     expect((await api("POST", "/api/roster/characters", { cookie: ada, campaign: eves.id }, { from: id })).status).toBe(401);
+  });
+});
+
+describe("Characters outside any Campaign", () => {
+  const make = async (cookie: string, body?: unknown) => (await json(api("POST", "/api/characters", { cookie }, body))).id as string;
+
+  it("are made by signing in alone, and listed first, without a Campaign appearing", async () => {
+    const ada = await signIn("ada@example.com");
+    const { gm } = await newCampaign(ada, "Neon Rain");
+    await api("POST", "/api/roster/characters", { token: gm }, { sheet: OKORO });
+    const [vex, blank] = await Promise.all([make(ada, { sheet: VEX }), make(ada)]); // both at once: still one shelf
+    const list = await own(ada);
+    expect(list.map((c) => c.kind)).toEqual(["shelf", "shelf", "campaign"]);
+    expect(list.slice(0, 2).map((c) => c.id).sort()).toEqual([vex, blank].sort());
+    expect(new Set(list.slice(0, 2).map((c) => c.campaignId)).size).toBe(1);
+    expect((await json(api("GET", "/api/session", { cookie: ada }))).saved.map((c: any) => c.name)).toEqual(["Neon Rain"]);
+    // Nor does its row open as one.
+    expect((await api("GET", "/api/campaign", { cookie: ada, campaign: list[0].campaignId })).status).toBe(401);
+  });
+
+  it("load, save and roll like any character, for their owner only", async () => {
+    const ada = await signIn("ada@example.com");
+    const id = await make(ada);
+    const me = { cookie: ada, character: id };
+    expect(await json(api("GET", "/api/character", me))).toMatchObject({ sheet: {}, rev: 1, id });
+    expect(await json(api("PUT", "/api/character", me, { sheet: VEX, baseRev: 1 }))).toEqual({ rev: 2 });
+    expect(await own(ada)).toMatchObject([{ name: "Vex", concept: "Hacker" }]);
+    expect((await api("GET", "/api/rolls", me)).status).toBe(200);
+    for (const who of [{ character: id }, { cookie: await signIn("eve@example.com"), character: id }]) {
+      expect((await api("GET", "/api/character", who)).status).toBe(401);
+      expect((await api("PUT", "/api/character", who, { sheet: OKORO, overwrite: true })).status).toBe(401);
+    }
+    expect((await json(api("GET", "/api/character", me))).sheet).toEqual(VEX);
+  });
+
+  it("can be imported into a group and a solo adventure", async () => {
+    const ada = await signIn("ada@example.com");
+    const id = await make(ada, { sheet: VEX });
+    const group = await newCampaign(ada, "Group");
+    const solo = await newAdventure(ada, "Solo");
+    const inGroup = await json(api("POST", "/api/roster/characters", { token: group.gm, cookie: ada }, { from: id }));
+    expect((await json(api("GET", `/api/roster/characters/${inGroup.id}`, { token: group.gm }))).sheet).toEqual(VEX);
+    const inSolo = await json(api("POST", "/api/solo/crew", { token: solo.token, cookie: ada }, { from: id }));
+    expect(inSolo.crew).toMatchObject([{ name: "Vex" }]);
+  });
+
+  it("can be deleted and put back by their owner only, and not from a Campaign's list", async () => {
+    const ada = await signIn("ada@example.com");
+    const eve = await signIn("eve@example.com");
+    await make(eve);
+    const id = await make(ada, { sheet: VEX });
+    const { gm } = await newCampaign(ada, "Neon Rain");
+    const played = await json(api("POST", "/api/roster/characters", { token: gm }, { sheet: OKORO }));
+    const remove = async (cookie: string | undefined, c: string) => (await api("DELETE", `/api/characters/${c}`, { cookie })).status;
+    const restore = async (cookie: string | undefined, c: string) => (await api("POST", `/api/characters/${c}/restore`, { cookie })).status;
+    expect([await remove(undefined, id), await remove(eve, id), await remove(ada, played.id)]).toEqual([401, 404, 404]);
+    expect(await remove(ada, id)).toBe(204);
+    expect((await own(ada)).map((c) => c.name)).toEqual(["Okoro"]);
+    expect((await api("GET", "/api/character", { cookie: ada, character: id })).status).toBe(401);
+    expect([await restore(eve, id), await restore(ada, id), await restore(ada, id)]).toEqual([404, 204, 404]);
+    expect(await own(ada)).toHaveLength(2);
+  });
+
+  it("need signing in, and a sheet that passes the usual check", async () => {
+    expect((await api("POST", "/api/characters")).status).toBe(401);
+    const ada = await signIn("ada@example.com");
+    expect((await api("POST", "/api/characters", { cookie: ada }, { sheet: { name: ["no"] } })).status).toBe(400);
+    expect(await own(ada)).toEqual([]);
   });
 });

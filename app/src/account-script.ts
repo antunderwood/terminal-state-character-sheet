@@ -69,6 +69,7 @@ export const ACCOUNT_SCRIPT = `
   }
   function aboutCharacter(c) {
     var what = [c.concept, c.profession].filter(Boolean).join(" / ");
+    if (c.kind === "shelf") return (what ? what + ", not" : "Not") + " in a campaign";
     return (what ? what + ", in " : "In ") + c.campaign + (c.kind === "solo" ? " (solo)" : "");
   }
   // Lists the signed-in person's characters outside this Campaign or adventure (its id is here). onPick gets the chosen one.
@@ -86,9 +87,9 @@ export const ACCOUNT_SCRIPT = `
       var others = s.characters.filter(function (c) { return c.campaignId !== here; });
       said.textContent = !s.email ? "Sign in on the start page first. Your characters are then listed here."
         : others.length ? "This makes a copy, exactly as the character is now: damage, Conditions, Style and notes included. The original stays where it is, and later changes to one do not reach the other."
-        : "Nothing to import yet. This lists the characters in everything else under Your campaigns on the start page. For a character in someone else's Campaign, use Save to file on its sheet and import the file.";
+        : "Nothing to import yet. This lists your characters from everywhere else. You can make one on the start page. For a character in someone else's Campaign, use Save to file on its sheet and import the file.";
       list.append.apply(list, others.map(function (c) {
-        var li = el("li"), text = el("div"), go = el("button", "Import", { type: "button", "aria-label": "Import " + (c.name || "unnamed character") + " from " + c.campaign });
+        var li = el("li"), text = el("div"), go = el("button", "Import", { type: "button", "aria-label": "Import " + (c.name || "unnamed character") + (c.kind === "shelf" ? "" : " from " + c.campaign) });
         text.append(el("b", c.name || "(unnamed)"), el("small", aboutCharacter(c)));
         go.addEventListener("click", function () { d.close(); onPick(c); });
         li.append(text, go);
@@ -191,16 +192,41 @@ export const START_SCRIPT = `
           openLink(c.name, c.kind === "solo" ? "/solo#id=" + c.id : "/#campaign=" + c.id));
       }));
     }
-    // Filled in when it arrives; the rest of the page does not wait for it.
     function characters(s) {
       var box = el("section", null, { id: "ts-characters" });
-      if (s.email) accountCall("GET", "characters").then(function (own) {
-        if (!own.characters.length) { box.append(el("h2", "Your characters"), el("p", "None yet. The characters in your campaigns are listed here.")); return; }
-        box.append.apply(box, list("Your characters", own.characters.map(function (c) {
-          return item(c.name || "(unnamed)", aboutCharacter(c), openLink((c.name || "unnamed character") + " in " + c.campaign, (c.kind === "solo" ? "/#id=" : "/#campaign=") + c.campaignId + "&character=" + c.id));
-        })));
-        box.append(el("p", "To use one somewhere else, open that Campaign or adventure and choose Import from my characters. It makes a copy.", { "class": "hint" }));
-      }, function () { box.append(el("h2", "Your characters"), el("p", "Could not load your characters. Reload the page to try again.")); });
+      if (!s.email) return box;
+      var add = el("button", "Create", { type: "button", "aria-label": "Create a new character" });
+      var parts = list("Your characters", [item("New character", "Build one here, on its own. No campaign needed.", add)]), rows = parts[1];
+      var problem = el("p", null, { role: "alert" });
+      add.addEventListener("click", function () {
+        add.disabled = true;
+        accountCall("POST", "characters").then(function (made) { location.hash = "#mine=" + made.id + "&build"; }, function (e) { add.disabled = false; problem.textContent = e.message + "."; });
+      });
+      function row(c) {
+        var name = c.name || "(unnamed)", shelf = c.kind === "shelf";
+        var li = item(name, aboutCharacter(c), openLink((c.name || "unnamed character") + (shelf ? "" : " in " + c.campaign), shelf ? "/#mine=" + c.id : (c.kind === "solo" ? "/#id=" : "/#campaign=") + c.campaignId + "&character=" + c.id));
+        if (!shelf) return li; // the others are deleted where they are played
+        var del = el("button", "Delete", { type: "button", "aria-label": "Delete " + name });
+        del.addEventListener("click", function () {
+          del.disabled = true; problem.textContent = "";
+          accountCall("DELETE", "characters/" + c.id).then(function () {
+            var back = el("button", "Put back", { type: "button", "aria-label": "Put back " + name }), gone = item(name, "Deleted. You can put it back while this page is open.", back);
+            back.addEventListener("click", function () {
+              back.disabled = true;
+              accountCall("POST", "characters/" + c.id + "/restore").then(function () { gone.replaceWith(row(c)); }, function (e) { back.disabled = false; problem.textContent = e.message + "."; });
+            });
+            li.replaceWith(gone);
+          }, function (e) { del.disabled = false; problem.textContent = e.message + "."; });
+        });
+        li.append(del);
+        return li;
+      }
+      box.append.apply(box, parts.concat(problem));
+      // The rest of the page does not wait for the characters.
+      accountCall("GET", "characters").then(function (own) {
+        rows.append.apply(rows, own.characters.map(row));
+        if (own.characters.length) box.append(el("p", "To use one in a campaign or adventure, open that and choose Import from my characters. It makes a copy.", { "class": "hint" }));
+      }, function () { problem.textContent = "Could not load your characters. Reload the page to try again."; });
       return box;
     }
     function show(s) {
