@@ -177,7 +177,15 @@ const real=Date.now,t0=real(),stepped=tray.box.world.step;let loose=0;o.steps=0;
 tray.box.world.step=dt=>{stepped.call(tray.box.world,dt);if(tray.box.animstate!=='throw')return;o.steps++;for(const {body} of tray.box.diceList){if(body.sleepState<2)break;if(body.type!==4)loose++;}};
 Date.now=()=>t0+(real()-t0)*20;
 for(let i=0;i<4;i++){const want=[1,2,3,4,5,6,7,8];await tray.roll(want.map(value=>({size:8,value,kind:'base'})));if(tray.faces().map(f=>f.value).join()!==want.join())loose++;}
-Date.now=real;tray.box.world.step=stepped;o.loose=loose;
+tray.box.world.step=stepped;o.loose=loose;
+// The replay must end exactly as the throw was worked out. The clock starts just below 2^47, where its rounding
+// changes so much that a die sleeps twice as fast above it; then the step limit cuts throws off while dice still move.
+const box=tray.box,sim=box.simulateThrow,limit=box.iterationLimit,turned=()=>JSON.stringify(box.diceList.map(({body:{position:p,quaternion:q}})=>[p.x,p.y,p.z,q.x,q.y,q.z,q.w]));let worked;
+box.simulateThrow=()=>{sim.call(box);worked=turned();};
+const replay=async before=>{let same=0;for(let i=0;i<4;i++){before();await tray.roll([1,2,3,4,5,6].map(value=>({size:12,value,kind:'base'})));if(turned()===worked)same++;}return same;};
+o.sameClock=await replay(()=>{box.world.time=2**47-2;});
+o.sameCutOff=await replay(()=>{box.iterationLimit=50;});
+box.iterationLimit=limit;box.simulateThrow=sim;Date.now=real;
 // Numerals: the drawn height of a 4 on its texture, times how large the die shows the texture.
 await tray.roll([6,8,10,12].map(size=>({size,value:4,kind:'base'})));
 o.numerals=tray.box.diceList.map(m=>{
@@ -190,6 +198,8 @@ const h=Math.max(...rows)-Math.min(...rows)+1,wd=Math.max(...cols)-Math.min(...c
   check("with WebGL the roll shows in 3D with the same words", three.canvas && /MELEE: /.test(three.text || ""), three);
   check("every face of the D6, D8, D10 and D12 lands on the value it is given", three.faces && [6, 8, 10, 12].every((n) => three.faces[n]), three);
   check("the dice land as worked out even when frames are slow", three.steps > 0 && three.loose === 0, three);
+  check("the dice land as worked out whatever the physics clock says", three.sameClock === 4, three);
+  check("a throw cut off at the step limit ends as worked out", three.sameCutOff === 4, three);
   check("the numerals are the same size on every die type", three.numerals && Math.max(...three.numerals) / Math.min(...three.numerals) < 1.1, three);
 
   const joinPage = await dump("#join=" + join, PRE + `
