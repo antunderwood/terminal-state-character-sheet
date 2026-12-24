@@ -457,9 +457,15 @@ sug(p){const[k,i]=p.split('|');setv(k,BD.CONC[v('co')][{pd:'pride',pb:'problem',
 's+'(x){if(sleft()>0&&sixRaw(x)<2)B.sk[x]=(B.sk[x]||0)+1},'s-'(x){if(B.sk[x]>0)B.sk[x]--},
 fs(x){B.fs=B.fs===x?undefined:x},rs(x){B.rs=B.rs===x?undefined:x},cs(x){B.cs=B.cs===x?undefined:x},
 kit(p){const[i,j]=p.split('|').map(Number);B.kit[i]=j;Object.keys(B.kit).forEach(r=>{const o=kit().rows[r][B.kit[r]];setv('gi'+r,o.item);setv('ge'+r,o.qty||'')})}};
-const adv=was=>{if(!was&&OK[B.s]()&&B.s<STEPS.length-1){B.msg='Step '+STEPS[B.s]+' complete';B.s++}}; // move on only when this action completed the step
+// These steps have optional entries, or choices people rework once complete, so they wait for Next: Status (downgrade), Name (pronouns),
+// Pride, Links (more PCs), Attributes (the voluntary drop), Lifestyle (NOR) and Skills. The rest are done once their picks are made.
+const WAIT=[1,4,6,7,8,9,10];
+const adv=was=>{if(!was&&!WAIT.includes(B.s)&&OK[B.s]()&&B.s<STEPS.length-1){B.msg='Step '+STEPS[B.s]+' complete';B.s++}}; // move on only when this action completed the step
 PN.onclick=e=>{const b=e.target.closest('button');if(!b)return;B.msg='';const was=OK[B.s](),r=ACT[b.dataset.a](b.dataset.p);if(r!==1){if(r!==2){sync();recalc();adv(was)}render();save()}};
-PN.onchange=e=>{const t=e.target,d=t.dataset,was=OK[B.s]();B.msg='';if(d.f)setv(d.f,t.value);else if(d.rel!==undefined){const i=+d.rel;if(t.value!=='')setv('rr'+i,BD.CONC[v('co')].relationships[+t.value].replace('___',v('rp'+i)||'___'))}else if(d.t)setv(d.t,t.checked);else if(d.gt!==undefined)B.gt=t.value;sync();recalc();adv(was);render();save()};
+PN.onchange=e=>{const t=e.target,d=t.dataset,was=OK[B.s]();
+// A text box changes as the focus leaves it. Redrawing the step then would remove the box or button being clicked, so only the ticks change.
+if(d.f&&t.tagName==='INPUT'){setv(d.f,t.value);sync();recalc();PN.querySelectorAll('.bc button').forEach((b,i)=>b.classList.toggle('ok',OK[i]()));save();return}
+B.msg='';if(d.f)setv(d.f,t.value);else if(d.rel!==undefined){const i=+d.rel;if(t.value!=='')setv('rr'+i,BD.CONC[v('co')].relationships[+t.value].replace('___',v('rp'+i)||'___'))}else if(d.t)setv(d.t,t.checked);else if(d.gt!==undefined)B.gt=t.value;sync();recalc();adv(was);render();save()};
 document.getElementById('bb').onclick=()=>{if(!B.a){if(!confirm('Start a new character? This clears the sheet.'))return;apply({},1);B.a=1;sync();save()}
 showView('full');const i=OK.findIndex(f=>!f());B.s=i<0?STEPS.length-1:i;PN.classList.add('open');document.body.classList.add('bo');render()};
 // Condensed view: the fields a player needs in play, on one page (docs/adr/0007). It holds no data: text comes from the full sheet's
