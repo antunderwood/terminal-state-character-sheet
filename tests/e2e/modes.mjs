@@ -47,6 +47,18 @@ o.rollButtons=document.querySelectorAll('.ts-roll-btn').length;
   check("the toggle is hidden in print", play.printHidden, play);
   check("there are no Roll buttons", play.rollButtons === 0, play);
 
+  // Gear found in play is added without leaving Play, and saved to the character.
+  const gear = await dump("#edit=" + vex.edit, PRE + `
+await w(1500);
+document.querySelector('#p2 [data-gear]').click();o.open=document.getElementById('gad').open;
+[...document.querySelectorAll('#gad .card')].find(b=>b.dataset.p==='Rifle').click();
+document.querySelector('#gad [data-g="close"]').click();await w(2000);
+o.pressed=pressed();o.locks=locks();o.badge=document.getElementById('ts-host-status').textContent;
+`);
+  check("gear can be added in Play, which stays locked", gear.open && gear.pressed === "Play" && gear.locks.inputs && gear.badge === "Saved", gear);
+  const armed = await api("GET", "/api/character", vex.edit);
+  check("the added gear was saved to the character", armed.body.sheet.gi0 === "Rifle" && armed.body.sheet.rwam === "D8", armed.body.sheet);
+
   // Switching to Edit unlocks, and edits autosave; the choice is saved in local storage only.
   const edit = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
