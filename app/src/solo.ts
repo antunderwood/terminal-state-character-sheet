@@ -6,6 +6,7 @@ import { insertCharacter } from "./characters";
 import { addToCrew, crewMember, crewName, gained, listCrew, setRemoved, setStyle, type CrewMember } from "./crew";
 import { isJournalDoc, rollStory, storyMarkdown, type DocNode, type Item } from "./journal";
 import { joinNotes, levelsAgain, levelsWithout, planRemoval, type LoggedEvent, type Note, type Removal } from "./removal";
+import { canRepeat, findReroll, levelsOf, newestRolls, takeBack, type Ask, type Levels, type Reroll, type Undo } from "./reroll";
 import page from "./solo-page.html";
 import sheet from "../../terminal-state-character-sheet.html";
 import { TABLE_DICE, mergeNotes, readRange, tableTotal, type Aid, type Secret, type Track } from "./scenario";
@@ -15,7 +16,7 @@ import { DEBRIEF, PAY_QUESTION, TRIGGERS, payHint } from "./triggers";
 import { ARMED_AT, CONFIDENCES, JOB_DICE, MAX_METER, MAX_SENTIENCE, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, jobName, jobTarget, ownJob, pushDie, readJob, readPush, readQuery, relevantMeter, rollDie, searchKeywords, shortName, stepDown, stepUp, systemSpend, type Confidence, type JobOffer, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
 import { DOCTRINES, EDGE_SPENDS, JOB_LIES, PROFILES, type DoctrineTable, type SpendContext } from "./proxie-tables";
 import type { DieSize, RollRequest, RollResult } from "./roll";
-import { random } from "./rolls";
+import { random, rollAgain, type RollCaller } from "./rolls";
 import { maySolo, savedCampaignId, saveStatement, sessionEmail } from "./account";
 import { hashToken, newToken } from "./tokens";
 
@@ -30,7 +31,7 @@ const MAX_AIDS = 50;
 const MAX_EDGE = 99;
 const LOG_LIMIT = 2000; // the page shows this many events; Markdown has them all
 
-type Adventure = Meters & { id: string; name: string; openEventId: string | null; seq: number; edge: number; spendDue: number; viewToken: string | null };
+type Adventure = Meters & { id: string; name: string; openEventId: string | null; seq: number; edge: number; spendDue: number; viewToken: string | null; ask?: Ask }; // ask: the request being answered, if its roll can be made again
 const EVENT_KINDS = ["query", "push", "accept", "meters", "keywords", "scene", "edge", "spend", "style", "roll", "job", "decline", "take", "surface", "finish", "doctrine", "close", "debrief", "secret", "track", "table"] as const;
 type EventKind = (typeof EVENT_KINDS)[number];
 type Who = { id: string; name: string };
@@ -188,6 +189,38 @@ export async function tellRoll(env: Env, caller: { campaignId: string; character
   return response;
 }
 
+// The newest story entry, if it is this sheet roll and nothing has changed since, is rolled again in place: the roll, its
+// entry and the Edge it gave. The sheet's own Style and Conditions are the sheet page's to put back, as it set them.
+export async function rerollOnSheet(request: Request, env: Env, caller: Extract<RollCaller, { kind: "edit" }>, id: string): Promise<Response> {
+  if (request.method !== "POST") return error(405, "Method not allowed");
+  const body = await readBody(request);
+  if (body instanceof Response) return body;
+  if (body.style !== undefined && typeof body.style !== "boolean") return error(400, "style must be true or false");
+  const adventure = (await env.DB.prepare(ADVENTURE + "campaign.id = ?").bind(caller.campaignId).first<Adventure>())!;
+  const [last] = await newestRolls(env, adventure);
+  if (last?.kind !== "roll" || last.data.rollId !== id) return error(409, "Something came after this roll, so it stands");
+  const again = await rollAgain(env, caller, id, body.style === true);
+  if (again instanceof Response) return again;
+  const { entry, save } = again;
+  const { was } = last.undo;
+  const spent = entry.request.styleSpent ?? 0;
+  const edge = Math.min(was.edge + spent, MAX_EDGE);
+  const now: Levels = { ...was, edge, spendDue: edge >= ARMED_AT && was.spendDue };
+  const data = { rollId: id, by: last.data.by, label: entry.label, ...rollStory(entry.request, entry.result), ...(spent && { edge }) };
+  try {
+    await env.DB.batch([
+      // seq may not be NULL, so if the journal moved on in between, nothing changes.
+      env.DB.prepare("UPDATE solo_adventure SET edge = ?1, spend_due = ?2, seq = IIF(seq = ?3, seq, NULL) WHERE campaign_id = ?4").bind(edge, Number(now.spendDue), adventure.seq, adventure.id),
+      env.DB.prepare("UPDATE solo_event SET data = ?, undo = ? WHERE id = ?").bind(JSON.stringify(data), JSON.stringify({ was, now }), last.id),
+      save,
+    ]);
+  } catch (e) {
+    if (/NOT NULL constraint failed: solo_adventure.seq/.test(String(e))) return error(409, "Something came after this roll, so it stands");
+    throw e;
+  }
+  return Response.json({ ...entry, ...(spent && { systemEdge: edge }) });
+}
+
 // A removed event keeps its place and nothing else, so what was written after it stays where it was. whole: a backup has everything.
 async function readStory(env: Env, adventure: { id: string }, limit: number, whole = false) {
   const [events, notes, items] = await env.DB.batch<any>([
@@ -204,16 +237,19 @@ async function readStory(env: Env, adventure: { id: string }, limit: number, who
 
 async function loadAdventure(request: Request, env: Env, { viewToken, ...adventure }: Adventure): Promise<Response> {
   const crew = await listCrew(env, adventure.id);
-  return Response.json({ ...adventure, spendDue: adventure.spendDue === 1, sectors: SECTORS, triggers: TRIGGERS, debrief: DEBRIEF, crew, job: await currentJob(env, adventure.id), aids: await listAids(env, adventure.id), viewLink: viewLink(request, viewToken), removed: await listRemoved(env, adventure.id), ...(await readStory(env, adventure, LOG_LIMIT)) });
+  return Response.json({ ...adventure, spendDue: adventure.spendDue === 1, sectors: SECTORS, triggers: TRIGGERS, debrief: DEBRIEF, crew, job: await currentJob(env, adventure.id), aids: await listAids(env, adventure.id), viewLink: viewLink(request, viewToken), removed: await listRemoved(env, adventure.id), reroll: offered(await findReroll(env, adventure)), ...(await readStory(env, adventure, LOG_LIMIT)) });
 }
 
 async function markdown(env: Env, adventure: Adventure): Promise<Response> {
   return Response.json({ markdown: storyMarkdown({ ...adventure, crew: await listCrew(env, adventure.id), aids: await listAids(env, adventure.id), ...(await readStory(env, adventure, -1)) }) });
 }
 
+// What the page needs to offer it.
+const offered = (found: Reroll | null): Reroll | null => found && { seq: found.seq, says: found.says, style: found.style, sizes: found.sizes, plainSizes: found.plainSizes };
+
 // Writes the event and the state after it together, so the meters always match the log.
 // spends: this is a moment when an armed system spends (p.12); false once it has. style: a sheet's Style afterwards.
-async function record(env: Env, adventure: Adventure, kind: EventKind, data: object, change: { meters?: Meters; open?: boolean; edge?: number; spends?: boolean; style?: { id: string; now: number }; also?: D1PreparedStatement[] } = {}): Promise<Response> {
+async function record(env: Env, adventure: Adventure, kind: EventKind, data: object, change: { meters?: Meters; open?: boolean; edge?: number; spends?: boolean; style?: { id: string; was: number; now: number }; also?: D1PreparedStatement[]; items?: string[] } = {}): Promise<Response> {
   const id = crypto.randomUUID();
   const seq = adventure.seq + 1;
   const createdAt = Date.now();
@@ -221,9 +257,12 @@ async function record(env: Env, adventure: Adventure, kind: EventKind, data: obj
   const openEventId = change.open === undefined ? adventure.openEventId : change.open ? id : null;
   const edge = Math.min(change.edge ?? adventure.edge, MAX_EDGE);
   const spendDue = edge >= ARMED_AT && (change.spends ?? adventure.spendDue === 1);
+  const { ask } = adventure;
+  const now: Levels = { surveillance, survival, edge, spendDue, openEventId };
+  const undo: Undo | null = ask || kind === "roll" ? { was: levelsOf(adventure), now, ...(change.style && { style: { id: change.style.id, by: change.style.now - change.style.was } }), ...(change.items && { items: change.items }), ...(ask && { ask }) } : null;
   try {
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO solo_event (id, campaign_id, seq, kind, data, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(id, adventure.id, seq, kind, JSON.stringify(data), createdAt),
+      env.DB.prepare("INSERT INTO solo_event (id, campaign_id, seq, kind, data, created_at, undo) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(id, adventure.id, seq, kind, JSON.stringify(data), createdAt, undo && JSON.stringify(undo)),
       env.DB.prepare("UPDATE solo_adventure SET surveillance = ?, survival = ?, open_event_id = ?, seq = ?, edge = ?, spend_due = ? WHERE campaign_id = ?").bind(surveillance, survival, openEventId, seq, edge, Number(spendDue), adventure.id),
       ...(change.style ? [setStyle(env, change.style.id, change.style.now)] : []),
       ...(change.also ?? []),
@@ -232,7 +271,7 @@ async function record(env: Env, adventure: Adventure, kind: EventKind, data: obj
     if (/UNIQUE constraint failed: solo_event/.test(String(e))) return error(409, "The adventure changed in another tab");
     throw e;
   }
-  return Response.json({ event: { id, seq, kind, data, createdAt }, surveillance, survival, openEventId, edge, spendDue, ...(change.style && { crew: await listCrew(env, adventure.id) }) }, { status: 201 });
+  return Response.json({ event: { id, seq, kind, data, createdAt }, surveillance, survival, openEventId, edge, spendDue, reroll: ask ? offered(await findReroll(env, { ...adventure, ...now, spendDue: Number(spendDue), seq })) : null, ...(change.style && { crew: await listCrew(env, adventure.id) }) }, { status: 201 });
 }
 
 // Dice rolled here, or typed in from the table.
@@ -317,7 +356,7 @@ async function ask(env: Env, adventure: Adventure, body: Record<string, unknown>
   const query: Query = { question, confidence, judged, meter, typed: body.typed != null, ...read, open, twist, ...(body.check === true && { check: true as const }), ...(member && { by: who(member) }), ...(styled && { styled: true as const, edge }), ...(!open && twistSpends(body.check === true, twist, edge)) };
   const left = member && member.style - Number(styled);
   const now = left !== null && read.style ? gained(left) : left;
-  return record(env, adventure, "query", query, { open, edge, ...(!open && spendsAfter(query, twist)), ...(member && now !== null && now !== member.style && { style: { id: member.id, now } }) });
+  return record(env, adventure, "query", query, { open, edge, ...(!open && spendsAfter(query, twist)), ...(member && now !== null && now !== member.style && { style: { id: member.id, was: member.style, now } }) });
 }
 
 // An armed system spends once at the start of a scene, after its Check, and after any later twist (p.12).
@@ -352,7 +391,7 @@ async function pushQuery(env: Env, adventure: Adventure, id: string, body: Recor
   const raised = read.value === 1 && meters[query.meter] < MAX_METER;
   if (raised) meters[query.meter]++;
   const member = read.style && query.by ? await crewMember(env, adventure.id, query.by.id) : null; // null too if they have left the crew
-  return record(env, adventure, "push", { queryId: id, meter: query.meter, typed: body.typed != null, ...read, twist, raised, ...twistSpends(query.check, twist, adventure.edge) }, { meters, open: false, ...spendsAfter(query, twist), ...(member && { style: { id: member.id, now: gained(member.style) } }) });
+  return record(env, adventure, "push", { queryId: id, meter: query.meter, typed: body.typed != null, ...read, twist, raised, ...twistSpends(query.check, twist, adventure.edge) }, { meters, open: false, ...spendsAfter(query, twist), ...(member && { style: { id: member.id, was: member.style, now: gained(member.style) } }) });
 }
 
 async function setMeters(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
@@ -397,7 +436,7 @@ async function spendStyle(env: Env, adventure: Adventure, id: string): Promise<R
   const member = await crewMember(env, adventure.id, id);
   if (!member) return error(404, "Not found");
   if (member.style < 1) return error(409, `${crewName(member)} has no Style to spend`);
-  return record(env, adventure, "style", { by: who(member), edge: adventure.edge + 1 }, { edge: adventure.edge + 1, style: { id, now: member.style - 1 } });
+  return record(env, adventure, "style", { by: who(member), edge: adventure.edge + 1 }, { edge: adventure.edge + 1, style: { id, was: member.style, now: member.style - 1 } });
 }
 
 async function search(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
@@ -495,12 +534,13 @@ async function takeJob(env: Env, adventure: Adventure, job: Job, body: Record<st
   const sector = SECTORS.find((s) => s.number === location?.sector);
   if (body.meters === true && !sector) return error(400, "This job has no sector to set the meters from");
   const meters = body.meters === true && sector ? { surveillance: sector.surveillance, survival: sector.survival } : undefined;
+  const items = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
   const also = [
-    ...(client.text ? [insertItem(env, adventure, crypto.randomUUID(), "cast", `Client: ${job.offer.own ? shortName(client.text) : client.text}`)] : []),
-    insertItem(env, adventure, crypto.randomUUID(), "thread", `${name}: who is the client, and what do they really want?`),
-    insertItem(env, adventure, crypto.randomUUID(), "thread", `${name}: why you?`),
+    ...(client.text ? [insertItem(env, adventure, items[0], "cast", `Client: ${job.offer.own ? shortName(client.text) : client.text}`)] : []),
+    insertItem(env, adventure, items[1], "thread", `${name}: who is the client, and what do they really want?`),
+    insertItem(env, adventure, items[2], "thread", `${name}: why you?`),
   ];
-  return jobEvent(env, adventure, "take", { jobId: job.id, lie: { roll: values[0], text: JOB_LIES[values[0] - 1] }, typed: body.typed != null, ...(meters && { meters, from: { surveillance: adventure.surveillance, survival: adventure.survival } }) }, { ...(meters && { meters }), also });
+  return jobEvent(env, adventure, "take", { jobId: job.id, lie: { roll: values[0], text: JOB_LIES[values[0] - 1] }, typed: body.typed != null, ...(meters && { meters, from: { surveillance: adventure.surveillance, survival: adventure.survival } }) }, { ...(meters && { meters }), also, items });
 }
 
 async function changeJob(env: Env, adventure: Adventure, id: string, verb: "target" | "take" | "decline" | "surface" | "finish" | "debrief", body: Record<string, unknown>): Promise<Response> {
@@ -817,6 +857,35 @@ export async function handleSolo(request: Request, env: Env, pathname: string): 
   if (pathname === "/api/solo/markdown" && method === "GET") return markdown(env, adventure);
   if (pathname === "/api/solo/crew" && method === "POST") return addToCrew(request, env, adventure.id); // a sheet is larger than other bodies
   const [, part, id = "", verb = ""] = /^\/api\/solo\/([a-z]+)(?:\/([A-Za-z0-9-]+))?(?:\/([a-z]+))?$/.exec(pathname) ?? [];
+  const key = `${method} ${part}${id && "/id"}${verb && "/" + verb}`;
+  const body = await readBody(request, part === "notes" ? MAX_NOTE_CHARS : MAX_BODY_CHARS);
+  if (body instanceof Response) return body;
+  return key === "POST reroll" ? reroll(request, env, adventure, body) : act(request, env, adventure, { key, id, body });
+}
+
+// Takes the newest roll back, with all it changed, and makes the same request again. Body: {style?} to spend the Style again,
+// {typed?} for the player's own dice.
+async function reroll(request: Request, env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
+  if (body.style !== undefined && typeof body.style !== "boolean") return error(400, "style must be true or false");
+  const found = await findReroll(env, adventure);
+  if (!found) return error(409, "Something came after this roll, so it stands");
+  const sizes = body.style === true ? found.sizes : found.plainSizes;
+  if (body.typed != null) {
+    const typed = rollOrTyped(sizes, body.typed);
+    if (typed instanceof Response) return typed;
+  }
+  const { typed: _, styled, ...asked } = found.ask.body;
+  if (!(await takeBack(env, adventure, found))) return error(409, "The adventure changed in another tab");
+  const before = (await env.DB.prepare(ADVENTURE + "campaign.id = ?").bind(adventure.id).first<Adventure>())!;
+  const response = await act(request, env, before, { ...found.ask, body: { ...asked, ...(styled === true && body.style === true && { styled }), ...(body.typed != null && { typed: body.typed }) } });
+  if (response.ok) return response;
+  // Only if the crew or the sheet changed meanwhile. The page loads again on a 409.
+  return error(409, `The roll was taken back, but not made again: ${((await response.json()) as { error: string }).error}`);
+}
+
+async function act(request: Request, env: Env, adventure: Adventure, asked: Ask): Promise<Response> {
+  const { key, id, body: given } = asked;
+  if (canRepeat(key)) adventure = { ...adventure, ask: asked };
   const handlers: Record<string, ((body: Record<string, unknown>) => Promise<Response>) | undefined> = {
     "POST queries": (body) => ask(env, adventure, body),
     "POST queries/id/push": (body) => pushQuery(env, adventure, id, body),
@@ -849,8 +918,5 @@ export async function handleSolo(request: Request, env: Env, pathname: string): 
     "PATCH items/id": (body) => changeItem(env, adventure, id, body),
     "DELETE items/id": () => removeItem(env, adventure, id),
   };
-  const handler = handlers[`${method} ${part}${id && "/id"}${verb && "/" + verb}`];
-  if (!handler) return error(404, "Not found");
-  const body = await readBody(request, part === "notes" ? MAX_NOTE_CHARS : MAX_BODY_CHARS);
-  return body instanceof Response ? body : handler(body);
+  return handlers[key]?.(given) ?? error(404, "Not found");
 }
