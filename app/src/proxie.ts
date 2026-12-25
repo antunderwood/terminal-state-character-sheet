@@ -86,7 +86,16 @@ export function readJob([client, ask, row, column, district, spot, payout]: numb
     payout: { roll: payout, text: JOB_PAYOUTS[payout - 1] },
   };
 }
-export type JobOffer = ReturnType<typeof readJob> & { typed: boolean; firstTarget?: string };
+type RolledJob = ReturnType<typeof readJob> & { own?: undefined; typed: boolean; firstTarget?: string };
+// A job the player made up. Only the ask is always there: the client and the payout may be empty, and the location unset.
+type OwnJob = { own: true; client: { roll: null; text: string }; ask: { roll: null; name: string; text: "" }; target: null; location: { district: string; name: string; sector: number } | null; payout: { roll: null; text: string }; typed: false };
+export type JobOffer = RolledJob | OwnJob;
+export function ownJob(ask: string, client: string, sector: { number: number; name: string } | null, payout: string): OwnJob {
+  const location = sector && { district: JOB_LOCATIONS.find((d) => d.places.some((p) => p.sector === sector.number))!.district, name: sector.name, sector: sector.number };
+  return { own: true, client: { roll: null, text: client }, ask: { roll: null, name: ask, text: "" }, target: null, location, payout: { roll: null, text: payout }, typed: false };
+}
+// What a job is called in a line: the ask and the place, or the ask alone.
+export const jobName = (offer: JobOffer) => [offer.ask.name, offer.location?.name].filter(Boolean).join(", ");
 
 // ---- System Edge (pp.11 to 13) ----
 export const ARMED_AT = 3;

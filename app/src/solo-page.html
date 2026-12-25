@@ -208,7 +208,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       <p class="plain">Set up what you like, in any order, or go straight to the first scene.</p>
       <ul>
         <li id="setup-crew"><b>Who you play</b><p class="plain"></p><div class="row" id="setup-add"><button type="button" data-press="crew-new">New character</button><button type="button" data-press="crew-own">Import from my characters</button><button type="button" data-press="crew-file">From a saved file</button></div><div class="row" id="setup-more"><button type="button" data-open="crew">Add another</button></div><p class="warn" id="setup-said" role="alert" hidden></p></li>
-        <li id="setup-job"><b>The job</b><p class="plain"></p><div class="row"><button type="button" id="setup-offer">Roll a job offer</button></div></li>
+        <li id="setup-job"><b>The job</b><p class="plain"></p><div class="row"><button type="button" id="setup-offer">Roll a job offer</button><button type="button" id="setup-own">Make up your own</button></div></li>
         <li id="setup-meters"><b>Starting meters</b><p class="plain"></p><div class="row"><button type="button" data-open="pressure"></button></div></li>
       </ul>
     </section>
@@ -257,6 +257,20 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   <div id="told"></div>
   <div id="choice" class="row" hidden></div>
   <button type="button" class="main" id="continue" hidden>Write what it means</button>
+</div></dialog>
+<dialog id="own-job" aria-labelledby="own-job-title"><div>
+  <h2 id="own-job-title">Make up your own job</h2>
+  <p class="plain">Only the first line is needed.</p>
+  <form class="stack" style="gap:12px">
+    <div><label class="label" for="own-ask">What is the job?</label><input type="text" id="own-ask" maxlength="100" required placeholder="Get the datachip back"></div>
+    <div><label class="label" for="own-client">Who is the client?</label><input type="text" id="own-client" maxlength="200" placeholder="Odalys, a fixer I owe"></div>
+    <div><label class="label" for="own-sector">Where is it?</label><select id="own-sector"></select></div>
+    <label class="tick" id="own-meters-line" hidden><input type="checkbox" id="own-meters" checked><span></span></label>
+    <div><label class="label" for="own-payout">What does it pay?</label><input type="text" id="own-payout" maxlength="200" placeholder="Fair rate, all on delivery"></div>
+    <p class="hint">When you take it, a D10 decides its lie: what the client is not telling you. Read it, then hold it until the job strains.</p>
+    <p class="warn" id="own-failed" role="alert" hidden></p>
+    <div class="row"><button class="main">Take the job</button><button type="button" id="own-cancel">Cancel</button></div>
+  </form>
 </div></dialog>
 <dialog id="sharing" aria-labelledby="sharing-title"><div>
   <h2 id="sharing-title">Share this adventure</h2>
@@ -561,43 +575,76 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   // ---- The job (pp.14 to 16) ----
   var TABLE_DICE = { d6: [6], d8: [8], d10: [10], d12: [12], "2d6": [6, 6], "2d10": [10, 10], d66: [6, 6] };
   var JOB_DICE = [10, 10, 6, 6, 6, 6, 10], waited = 0;
-  function offerList(o) {
+  function offerList(o, headed) {
     var list = el("dl", null, { "class": "offer" });
     function line(name, strong, text) { var dd = el("dd"); if (strong) dd.append(el("b", strong), text ? ": " : ""); dd.append(text || ""); list.append(el("dt", name), dd); }
-    line("Client", "", o.client.text); line("Ask", o.ask.name, o.ask.text);
-    line("Target", o.target.word, o.firstTarget ? "rolled again, first " + o.firstTarget : "");
-    line("Place", o.location.name, o.location.district + " district"); line("Payout", "", o.payout.text);
+    // The player's own job has no target, and may leave out all but the ask.
+    if (o.client.text) line("Client", "", o.client.text);
+    if (!o.own || !headed) line("Ask", o.ask.name, o.ask.text); // under a card's headline it would only repeat it
+    if (o.target) line("Target", o.target.word, o.firstTarget ? "rolled again, first " + o.firstTarget : "");
+    if (o.location) line("Place", o.location.name, o.location.district + " district");
+    if (o.payout.text) line("Payout", "", o.payout.text);
     return list;
   }
-  function sectorOf(o) { return state.sectors.filter(function (s) { return s.number === o.location.sector; })[0]; }
+  function jobName(o) { return o.ask.name + (o.location ? ", " + o.location.name : ""); }
+  function sectorOf(o) { return o.location && state.sectors.filter(function (s) { return s.number === o.location.sector; })[0]; }
+  function metersFrom(name, s) { return "Set the meters from " + name + ": surveillance " + s.surveillance + ", survival " + s.survival; }
   function myDice(id) { var mine = [].slice.call($(id).querySelectorAll("input")); return mine.every(function (i) { return i.reportValidity(); }) ? mine.length ? { typed: mine.map(function (i) { return Number(i.value); }) } : {} : null; }
   function jobDo(what, body) {
-    if (busy || !body) return;
-    saveMeters().then(function () { return run(api("POST", "/api/solo/jobs" + (what ? "/" + state.job.id + "/" + what : ""), body)); }).then(function (done) { if (!done) notice($("again").textContent); });
+    if (busy || !body) return Promise.resolve(false);
+    return saveMeters().then(function () { return run(api("POST", "/api/solo/jobs" + (what ? "/" + state.job.id + "/" + what : ""), body)); }).then(function (done) { if (!done) notice($("again").textContent); return done; });
+  }
+  // The player's own job (p.14 to 16): written down, then taken at once, as nobody turns down a job they made up.
+  function openOwnJob() {
+    if (busy) return;
+    $("own-sector").replaceChildren.apply($("own-sector"), sectorOptions("Somewhere else, or not decided"));
+    $("own-job").querySelector("form").reset(); $("own-failed").hidden = true; showOwnMeters();
+    $("own-job").showModal();
+  }
+  function ownSector() { return state.sectors.filter(function (s) { return String(s.number) === $("own-sector").value; })[0]; }
+  function showOwnMeters() {
+    var s = ownSector();
+    $("own-meters-line").hidden = !s;
+    if (s) $("own-meters-line").querySelector("span").textContent = metersFrom("this sector", s);
+  }
+  function takeOwnJob() {
+    var s = ownSector(), meters = !!s && $("own-meters").checked, own = { ask: $("own-ask").value, client: $("own-client").value, payout: $("own-payout").value };
+    if (s) own.sector = s.number;
+    jobDo("", { own: own }).then(function (done) {
+      if (!done) { $("own-failed").textContent = $("again").textContent; $("own-failed").hidden = false; return; }
+      $("own-job").close();
+      if (!$("own").checked) return jobDo("take", { meters: meters });
+      // The lie's own die is typed in the panel, which has the same choices as for a rolled job.
+      openPanel("job");
+      $("job-typed").querySelector("input").focus();
+      var tick = $("job-body").querySelector(".tick input");
+      if (tick) tick.checked = meters;
+    });
   }
   // What can be done with an offer, over the page and in the panel. The Lie's own die is typed in the panel.
   function offerChoices() {
     var box = el("div", null, { "class": "stack", style: "gap:10px;width:100%" }), row = el("div", null, { "class": "row" }), label = el("label", null, { "class": "tick" }), tick = el("input", null, { type: "checkbox" }), s = sectorOf(state.job.offer);
     tick.checked = true;
-    label.append(tick, "Set the meters from " + state.job.offer.location.name + ": surveillance " + s.surveillance + ", survival " + s.survival);
+    if (s) label.append(tick, metersFrom(state.job.offer.location.name, s));
     row.append(button("Take the job", function () {
       if ($("own").checked && $("roll").open) { $("roll").close(); $("job-typed").querySelector("input").focus(); return; }
       var mine = myDice("job-typed");
-      jobDo("take", mine && Object.assign(mine, { meters: tick.checked }));
+      jobDo("take", mine && Object.assign(mine, { meters: !!s && tick.checked }));
     }, { "class": "main", "data-job": "take" }), button("Turn it down", function () { jobDo("decline", {}); }, { "data-job": "decline" }));
-    if (!state.job.offer.firstTarget) row.append(button("New target", function () { jobDo("target", {}); }, { "data-job": "target", title: "Only once, if no meaning for this one lands (p.15)" }));
-    box.append(label, row);
+    if (!state.job.offer.own && !state.job.offer.firstTarget) row.append(button("New target", function () { jobDo("target", {}); }, { "data-job": "target", title: "Only once, if no meaning for this one lands (p.15)" }));
+    box.append(s ? label : "", row);
     return box;
   }
+  function ownButton(text) { return button(text, openOwnJob, { "data-job": "own" }); }
   function showJob() {
     var job = state.job, body = $("job-body"), wasOpen = !!body.querySelector("details[open]");
     if (job && job.finished) {
       // Kept as it is while being filled in.
-      if (body.dataset.debrief !== job.id) body.replaceChildren(el("p", "Finished: " + job.offer.ask.name + ", " + job.offer.location.name + ".", { "class": "plain" }), debriefForm(job), button("Skip it, and roll a new offer", function () { jobDo("", myDice("job-typed")); }, { "data-job": "offer" }));
+      if (body.dataset.debrief !== job.id) body.replaceChildren(el("p", "Finished: " + jobName(job.offer) + ".", { "class": "plain" }), debriefForm(job), button("Skip it, and roll a new offer", function () { jobDo("", myDice("job-typed")); }, { "data-job": "offer" }), ownButton("Skip it, and make up your own job"));
       body.dataset.debrief = job.id;
     } else delete body.dataset.debrief;
     if (job && job.finished) { /* shown above */ }
-    else if (!job) body.replaceChildren(el("p", "No job now. PROXIE can roll one: who is paying, for what, where, and for how much. You can turn it down.", { "class": "hint" }), button("Roll a job offer", function () { jobDo("", myDice("job-typed")); }, { "data-job": "offer" }));
+    else if (!job) body.replaceChildren(el("p", "No job now. PROXIE can roll one: who is paying, for what, where, and for how much. You can turn it down. Or make up your own.", { "class": "hint" }), button("Roll a job offer", function () { jobDo("", myDice("job-typed")); }, { "data-job": "offer" }), ownButton("Make up your own"));
     else if (!job.taken) body.replaceChildren(offerList(job.offer), offerChoices());
     else {
       var lie = el("details");
@@ -637,7 +684,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     $("foe-names").replaceChildren.apply($("foe-names"), state.items.filter(function (i) { return i.list === "cast"; }).map(function (i) { return el("option", null, { value: i.text.slice(0, 100) }); }));
     if (state.job && state.job.taken && placedFor !== state.job.id) {
       placedFor = state.job.id;
-      $("doctrine-from").value = ["Harney", "Gannett & Elbert", "Ranchero"].indexOf(state.job.offer.location.district) < 0 ? "corporate" : "street";
+      $("doctrine-from").value = ["Harney", "Gannett & Elbert", "Ranchero"].indexOf(state.job.offer.location ? state.job.offer.location.district : "Harney") < 0 ? "corporate" : "street";
     }
     showDoctrineForm();
   }
@@ -723,7 +770,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     $("go").disabled = $("close-scene").disabled = $("check").disabled = busy || !!state.openEventId || state.spendDue;
     $("keywords").disabled = $("search-now").disabled = busy; $("spend").disabled = busy || !!state.openEventId;
     $("owed").hidden = !state.spendDue || openAsked;
-    document.querySelectorAll("[data-m],[data-edge],#edge-empty,#sector-form button,#next button.main,#setup-offer").forEach(function (b) { b.disabled = busy; });
+    document.querySelectorAll("[data-m],[data-edge],#edge-empty,#sector-form button,#next button.main,#setup-offer,#setup-own,#own-job .main").forEach(function (b) { b.disabled = busy; });
   }
   function diceText(dice) { return dice.map(function (d) { return "D" + d.size + " = " + d.value; }).join(", "); }
   function diceLine(data, extra) {
@@ -795,7 +842,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   // What an event says beyond its headline, in the story and over the page.
   function details(event) {
     var d = event.data, parts = [];
-    if (event.kind === "job") parts.push(offerList(d));
+    if (event.kind === "job") parts.push(offerList(d, true));
     if (event.kind === "take") parts.push(el("p", d.lie.text, { "class": "say" }), el("p", "D10 = " + d.lie.roll + (d.typed ? " (your die)" : "") + ". Read it, then hold it. It comes out the first time the job strains: a failed roll that matters, a Check that comes back NO, or a twist that touches the work.", { "class": "dice" }));
     if (event.kind === "doctrine") parts.push(doctrineList(d));
     if (event.kind === "secret") parts.push(el("p", d.text, { "class": "say" }));
@@ -810,7 +857,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (newest(event) && checkAdvice(event)) parts.push(advice(checkAdvice(event)));
     if (d.twist) parts.push(twistBlock(d.twist, newest(event)));
     if (d.twistSpends) parts.push(el("p", "This twist is what the armed system does as the scene starts. It costs no Edge.", { "class": "dice" }));
-    return markWords(parts);
+    return event.kind === "job" && d.own ? parts : markWords(parts);
   }
   function stranger(d) {
     function at(name) { return CONFIDENCE.findIndex(function (c) { return c[0] === name; }); }
@@ -818,7 +865,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   }
   function headline(event) {
     var d = event.data;
-    if (event.kind === "job") return d.ask.name + " / " + d.target.word;
+    if (event.kind === "job") return d.ask.name + (d.target ? " / " + d.target.word : "");
     if (event.kind === "take") return "The lie";
     if (event.kind === "surface") return "The lie surfaces";
     if (event.kind === "secret") return "A secret surfaces";
@@ -842,7 +889,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   function card(event) {
     var d = event.data, body = el("div"), face = "//", meta = "Keyword search";
     if (event.kind === "spend") { face = d.roll; meta = "The system spends // " + { sprawl: "Sprawl", combat: "Combat", system: "Hacking" }[d.context]; }
-    if (event.kind === "job") meta = "A job offer";
+    if (event.kind === "job") meta = d.own ? "A job of your own" : "A job offer";
     if (event.kind === "doctrine") { meta = "Doctrine // " + $("doctrine-from").querySelector("[value=" + d.from + "]").textContent; face = d.roll || "//"; }
     if (event.kind === "surface") meta = "The job";
     if (event.kind === "secret") meta = "Scenario";
@@ -877,7 +924,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (event.kind === "close") return el("p", "The scene closes. " + (METERS.filter(function (m) { return d.from[m] !== d.to[m]; }).map(function (m) { return METER[m] + " " + d.from[m] + " to " + d.to[m]; }).concat(d.emptied ? "System Edge " + d.emptied + " to 0, the job is behind you" : []).join(", ") || "The meters stay as they are") + "." + (d.triggers.length ? " " + d.triggers.map(function (t) { return t.text + " (" + signed(t.change) + ")"; }).join(". ") + "." : ""), { "class": "move" });
     if (event.kind === "debrief") return el("p", "Debrief. " + d.members.map(function (m) { return m.name + ": AP " + signed(m.ap) + ", Rep " + signed(m.rep); }).join(". ") + ". Mark it on the sheet.", { "class": "move" });
     if (event.kind === "take") return el("p", "The job is taken, and its lie is held." + (d.meters ? " Meters set for " + jobPlace(d.jobId) + (d.meters.surveillance || d.meters.survival ? ": " : ". This sector starts at ") + "Surveillance " + d.meters.surveillance + ", Survival " + d.meters.survival + "." : ""), { "class": "move" });
-    if (event.kind === "decline" || event.kind === "finish") return el("p", "Job " + (event.kind === "finish" ? "finished" : "turned down") + ": " + d.ask + ", " + d.place + ".", { "class": "move" });
+    if (event.kind === "decline" || event.kind === "finish") return el("p", "Job " + (event.kind === "finish" ? "finished" : "turned down") + ": " + [d.ask, d.place].filter(Boolean).join(", ") + ".", { "class": "move" });
     if (event.kind === "style") return el("p", d.by.name + " spends 1 Style. System Edge " + d.edge + ".", { "class": "move" });
     if (event.kind === "track") return el("p", d.name + " " + d.from + " to " + d.to + "." + (d.note ? " " + d.note : ""), { "class": "move" });
     if (event.kind === "edge") return el("p", "System Edge " + d.from + " to " + d.to + ".", { "class": "move" });
@@ -949,7 +996,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (event.kind === "scene") return "Scene: " + d.title;
     if (event.kind === "roll") return d.by.name + ", " + d.label + ": " + (d.pushed || d).outcome;
     if (event.kind === "table") return d.name + ": " + d.total;
-    if (event.kind === "job") return "Job offer: " + headline(event);
+    if (event.kind === "job") return (event.data.own ? "Your own job: " : "Job offer: ") + headline(event);
     if (event.kind === "query") return "Question: " + shorter(d.question);
     if (event.kind === "keywords") return "Keywords: " + shorter(d.question) + " " + headline(event);
     if (["spend", "surface", "secret", "doctrine"].indexOf(event.kind) >= 0) return headline(event);
@@ -1047,8 +1094,9 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       return [i ? ", " : "", el("a", (c.name || "").trim() || "Unnamed: open the sheet to build them", { href: "/" + location.hash + "&character=" + c.id })];
     })) : ["One character, or a crew."]);
     $("setup-add").hidden = state.crew.length > 0; $("setup-more").hidden = !state.crew.length;
-    line("setup-job", taken, [!job || job.finished ? "PROXIE rolls who pays, for what, where and how much. Or make up your own." : (taken ? "" : "On offer: ") + job.offer.ask.name + ", " + job.offer.location.name + "."]);
+    line("setup-job", taken, [!job || job.finished ? "PROXIE rolls who pays, for what, where and how much. Or make up your own." : (taken ? "" : "On offer: ") + jobName(job.offer) + "."]);
     $("setup-offer").textContent = !job ? "Roll a job offer" : taken ? "Look at the job" : job.finished ? "Debrief the finished job" : "Take it or turn it down";
+    $("setup-own").hidden = !!job && !job.finished;
     line("setup-meters", set, ["Surveillance " + state.surveillance + ", Survival " + state.survival + (set ? sector ? ", from " + sector + "." : ", set by hand." : ". Low for a slow burn, high for trouble at once." + (taken ? "" : " A job can set them."))]);
     $("setup-meters").querySelector("button").textContent = set ? "Change them" : "Set by sector or by hand";
   }
@@ -1070,14 +1118,14 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     $("asking-key").textContent = !now ? "once a scene starts" : state.spendDue ? "the system goes first" : "between scenes";
     $("threads-key").textContent = open ? open + " open" : "none open";
     $("people-key").textContent = state.items.filter(function (i) { return i.list === "cast"; }).length || "nobody yet";
-    $("job-key").textContent = !job ? "none" : job.finished ? "debrief to do" : (job.taken ? "" : "offer: ") + job.offer.ask.name.toLowerCase() + ", " + job.offer.location.name;
+    $("job-key").textContent = !job ? "none" : job.finished ? "debrief to do" : (job.taken ? "" : "offer: ") + (job.offer.own ? jobName(job.offer) : job.offer.ask.name.toLowerCase() + ", " + job.offer.location.name);
     $("opposition-key").textContent = foes.map(function (e) { return e.data.name; }).join(", ") || "none here";
     var held = state.aids.filter(function (a) { return a.kind === "secret" && !a.surfaced; }).length, tracks = state.aids.filter(function (a) { return a.kind === "track"; });
     $("scenario-key").textContent = tracks.map(function (t) { return t.name + " " + t.at; }).concat(held ? held + (held === 1 ? " secret" : " secrets") : []).join(", ") || "none";
     $("so-far-key").textContent = all.length + (all.length === 1 ? " scene" : " scenes");
     $("settings-key").textContent = $("own").checked ? "your own dice" : "";
     $("job-next").hidden = !now || !!job && !!job.taken && !job.finished;
-    $("job-next").textContent = !job ? "Roll a job offer" : job.finished ? "Debrief the finished job" : "Answer the job offer";
+    $("job-next").textContent = !job ? "Roll or make up a job" : job.finished ? "Debrief the finished job" : "Answer the job offer";
     showLevels();
     $("crew-add").classList.toggle("first", !state.crew.length);
   }
@@ -1201,6 +1249,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     var d = event.data;
     if (event.kind === "spend") return [{ size: 10, value: d.roll, kind: "base" }];
     if (event.kind === "take") return [{ size: 10, value: d.lie.roll, kind: "base" }];
+    if (event.kind === "job" && d.own) return [];
     if (event.kind === "job") return [[10, d.client.roll], [10, d.ask.roll], [6, d.target.dice[0]], [6, d.target.dice[1]], [6, d.location.dice[0]], [6, d.location.dice[1]], [10, d.payout.roll]].map(function (x) { return { size: x[0], value: x[1], kind: "base" }; });
     if (event.kind === "surface" || event.kind === "secret") return [];
     if (event.kind === "doctrine") return d.roll ? [{ size: 10, value: d.roll, kind: "base" }] : [];
@@ -1505,6 +1554,10 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     body.name = $("table-name").value; body.die = $("table-die").value;
     saveMeters().then(function () { return run(api("POST", "/api/solo/tables", body)); }).then(function (done) { if (!done) notice($("again").textContent); });
   });
+  $("setup-own").addEventListener("click", openOwnJob);
+  $("own-sector").addEventListener("change", showOwnMeters);
+  $("own-cancel").addEventListener("click", function () { $("own-job").close(); });
+  $("own-job").querySelector("form").addEventListener("submit", function (e) { e.preventDefault(); takeOwnJob(); });
   $("lie-out").addEventListener("click", function () { jobDo("surface", {}); });
   $("lie-wait").addEventListener("click", function () { waited = strained(); showJob(); toWriter(); });
   $("owed-go").addEventListener("click", function () { showSheet(false); $("spend-now").scrollIntoView({ block: "center" }); $("spend").focus(); });
@@ -1613,11 +1666,14 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   });
   $("retry").addEventListener("click", function () { start(); });
 
+  function sectorOptions(none) {
+    return [el("option", none, { value: "" })].concat(state.sectors.map(function (s) {
+      return el("option", s.number + " " + s.name + " (" + s.surveillance + " / " + s.survival + ")", { value: s.number });
+    }));
+  }
   // Shows the loaded adventure, at the writing box when the story is longer than the screen.
   function opened() {
-    $("sector").replaceChildren.apply($("sector"), [el("option", "Pick a sector", { value: "" })].concat(state.sectors.map(function (s) {
-      return el("option", s.number + " " + s.name + " (" + s.surveillance + " / " + s.survival + ")", { value: s.number });
-    })));
+    $("sector").replaceChildren.apply($("sector"), sectorOptions("Pick a sector"));
     $("views").hidden = $("download").hidden = $("share").hidden = $("rename").hidden = $("menu").hidden = false;
     view("journal"); show(); showTyped(); saveNotes();
     if (scenes().length && writer.getBoundingClientRect().bottom > innerHeight) writer.scrollIntoView({ block: "center" });

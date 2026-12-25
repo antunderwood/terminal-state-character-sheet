@@ -53,6 +53,22 @@ id('check').click();await ask(id('question').value,'near-certain',12,9);id('cont
   check("the first scene takes over from the setup and asks for its frame", fresh.gone && /^Where are you, who is present/.test(fresh.scene), fresh);
   check("between scenes, after a job and in downtime the box asks what fits", /Where are you now, and what is next/.test(fresh.closed) && /How did the job end/.test(fresh.finished) && /^Where are you, who is present/.test(fresh.restFrame) && /What does the quiet look like/.test(fresh.rest), fresh);
 
+  // The player's own job, from the start of an adventure to its debrief, then one with only its ask and the player's own die.
+  const ownJob = await dump("", PRE + `
+id('new-name').value='Own job';document.querySelector('#create button').click();await w(1500);const press=x=>id('job').querySelector('[data-job="'+x+'"]').click(),line=()=>id('setup-job').querySelector('p').textContent;
+id('setup-own').click();o.open=id('own-job').open;o.noMeters=id('own-meters-line').hidden;id('own-ask').value='Get the <b>chip</b> back';id('own-client').value='Odalys';id('own-sector').value='15';id('own-sector').dispatchEvent(new Event('change'));o.meters=id('own-meters-line').textContent;id('own-payout').value='Debt cleared';
+id('own-job').querySelector('.main').click();await w(100);await settled();o.shut=!id('own-job').open;o.said=id('said').textContent;o.lie=/D10 = /.test(id('told').textContent);id('continue').click();
+o.card=id('log').querySelector('.card').textContent;o.line=line();o.done=id('setup-job').classList.contains('done')&&id('setup-own').hidden;o.levels=id('surveillance').textContent+id('survival').textContent;o.cast=[...id('cast').querySelectorAll('textarea')].some(t=>t.value==='Client: Odalys');o.noTarget=!/Target/.test(id('job-body').textContent);
+press('finish');await w(800);o.finished=newest();o.pay=id('job-body').textContent;press('debrief');await w(800);
+own(true);press('own');id('own-ask').value='Find my sister';id('own-job').querySelector('.main').click();await w(1000);o.typed=id('job-typed').querySelectorAll('input').length;id('job-typed').querySelector('input').value=5;press('take');await w(50);await settled();o.second=id('told').textContent;id('continue').click();o.key=id('job-key').textContent;own(false);
+const f=document.createElement('iframe');f.style.cssText='position:fixed;top:0;left:0;z-index:99;border:0;width:320px;height:600px';f.src=location.href;document.body.appendChild(f);const d=()=>f.contentDocument;for(let i=0;i<200&&!d().querySelector('#setup-crew p')?.textContent;i++)await w(50);await w(300);
+d().getElementById('setup-own').click();const box=d().getElementById('own-job').getBoundingClientRect();o.fits=box.left>=0&&box.right<=320&&box.top>=0&&box.bottom<=600&&d().getElementById('own-job').scrollWidth<=box.width;`, page);
+  check("the player can make up a job where one is rolled, and it gets its lie, meters and client", ownJob.open && ownJob.noMeters && /surveillance 0, survival 2/.test(ownJob.meters) && ownJob.shut && ownJob.said === "The lie" && ownJob.lie && ownJob.levels === "02" && ownJob.cast, ownJob);
+  check("it is shown as the player's own, in the player's words", /A job of your own.*Get the <b>chip<\/b> back/.test(ownJob.card) && ownJob.line === "Get the <b>chip</b> back, The Hollows." && ownJob.done && ownJob.noTarget, ownJob);
+  check("it is finished and debriefed as any job", /Job finished: Get the <b>chip<\/b> back, The Hollows/.test(ownJob.finished) && /pay you wrote down/.test(ownJob.pay), ownJob);
+  check("with their own dice the player types the lie's die, and only the ask is needed", ownJob.typed === 1 && /The job is bait/.test(ownJob.second) && ownJob.key === "Find my sister", ownJob);
+  check("the form fits a narrow phone", ownJob.fits, ownJob);
+
   const asked = await dump(made.hash, PRE + `
 await meter('surveillance',1,3);o.meters=newest();o.means=id('surveillance-is').textContent;
 await ask('Is the line on schedule?','likely',3);
