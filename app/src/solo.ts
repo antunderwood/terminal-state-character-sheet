@@ -12,7 +12,7 @@ import { TABLE_DICE, mergeNotes, readRange, tableTotal, type Aid, type Secret, t
 import { SECTORS } from "./sectors";
 import { MAX_BACKUP_CHARS, backupOf, readBackup, viewerStory } from "./share";
 import { DEBRIEF, PAY_QUESTION, TRIGGERS, payHint } from "./triggers";
-import { ARMED_AT, CONFIDENCES, JOB_DICE, MAX_METER, MAX_SENTIENCE, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, jobName, jobTarget, ownJob, pushDie, readJob, readPush, readQuery, relevantMeter, rollDie, searchKeywords, stepDown, stepUp, systemSpend, type Confidence, type JobOffer, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
+import { ARMED_AT, CONFIDENCES, JOB_DICE, MAX_METER, MAX_SENTIENCE, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, jobName, jobTarget, ownJob, pushDie, readJob, readPush, readQuery, relevantMeter, rollDie, searchKeywords, shortName, stepDown, stepUp, systemSpend, type Confidence, type JobOffer, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
 import { DOCTRINES, EDGE_SPENDS, JOB_LIES, PROFILES, type DoctrineTable, type SpendContext } from "./proxie-tables";
 import type { DieSize, RollRequest, RollResult } from "./roll";
 import { random } from "./rolls";
@@ -444,13 +444,16 @@ async function jobEvent(env: Env, adventure: Adventure, kind: EventKind, data: o
   return Response.json({ ...((await response.json()) as object), job: await currentJob(env, adventure.id), ...(change.also && { items: (await readStory(env, adventure, 0)).items }) }, { status: 201 });
 }
 
+const MAX_ASK_CHARS = 2000;
+const MAX_CLIENT_CHARS = 1000;
+const MAX_PAYOUT_CHARS = 500;
 // The player's own job in place of a rolled one. From here on it is a job like any other.
 function readOwnJob(value: unknown): JobOffer | Response {
   const own = (value ?? {}) as Record<string, unknown>;
   const text = (field: string, max: number) => (own[field] === undefined ? "" : typeof own[field] === "string" && own[field].trim().length <= max ? own[field].trim() : null);
-  const [ask, client, payout] = [text("ask", 100), text("client", 200), text("payout", 200)];
-  if (!ask) return error(400, "Say what the job is, in 1 to 100 characters");
-  if (client === null || payout === null) return error(400, "client and payout must be up to 200 characters");
+  const [ask, client, payout] = [text("ask", MAX_ASK_CHARS), text("client", MAX_CLIENT_CHARS), text("payout", MAX_PAYOUT_CHARS)];
+  if (!ask) return error(400, `Say what the job is, in 1 to ${MAX_ASK_CHARS} characters`);
+  if (client === null || payout === null) return error(400, `client must be up to ${MAX_CLIENT_CHARS} characters, and payout up to ${MAX_PAYOUT_CHARS}`);
   const sector = own.sector === undefined ? null : SECTORS.find((s) => s.number === own.sector);
   return sector === undefined ? error(400, "Unknown sector") : ownJob(ask, client, sector, payout);
 }
@@ -493,7 +496,7 @@ async function takeJob(env: Env, adventure: Adventure, job: Job, body: Record<st
   if (body.meters === true && !sector) return error(400, "This job has no sector to set the meters from");
   const meters = body.meters === true && sector ? { surveillance: sector.surveillance, survival: sector.survival } : undefined;
   const also = [
-    ...(client.text ? [insertItem(env, adventure, crypto.randomUUID(), "cast", `Client: ${client.text}`)] : []),
+    ...(client.text ? [insertItem(env, adventure, crypto.randomUUID(), "cast", `Client: ${job.offer.own ? shortName(client.text) : client.text}`)] : []),
     insertItem(env, adventure, crypto.randomUUID(), "thread", `${name}: who is the client, and what do they really want?`),
     insertItem(env, adventure, crypto.randomUUID(), "thread", `${name}: why you?`),
   ];

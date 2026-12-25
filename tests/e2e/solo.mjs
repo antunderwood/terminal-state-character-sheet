@@ -62,12 +62,16 @@ o.card=id('log').querySelector('.card').textContent;o.line=line();o.done=id('set
 press('finish');await w(800);o.finished=newest();o.pay=id('job-body').textContent;press('debrief');await w(800);
 own(true);press('own');id('own-ask').value='Find my sister';id('own-job').querySelector('.main').click();await w(1000);o.typed=id('job-typed').querySelectorAll('input').length;id('job-typed').querySelector('input').value=5;press('take');await w(50);await settled();o.second=id('told').textContent;id('continue').click();o.key=id('job-key').textContent;own(false);
 const f=document.createElement('iframe');f.style.cssText='position:fixed;top:0;left:0;z-index:99;border:0;width:320px;height:600px';f.src=location.href;document.body.appendChild(f);const d=()=>f.contentDocument;for(let i=0;i<200&&!d().querySelector('#setup-crew p')?.textContent;i++)await w(50);await w(300);
-d().getElementById('setup-own').click();const box=d().getElementById('own-job').getBoundingClientRect();o.fits=box.left>=0&&box.right<=320&&box.top>=0&&box.bottom<=600&&d().getElementById('own-job').scrollWidth<=box.width;`, page);
+d().getElementById('setup-own').click();const box=d().getElementById('own-job').getBoundingClientRect();o.fits=box.left>=0&&box.right<=320&&box.top>=0&&box.bottom<=600&&d().getElementById('own-job').scrollWidth<=box.width;
+const g=x=>d().getElementById(x);const long='Get the datachip out of the tenement before the sweep. '+'The building is cleared tomorrow. '.repeat(20);const low=g('own-ask').offsetHeight;g('own-ask').value=long;g('own-client').value='Odalys, a fixer. '.repeat(20);o.grows=g('own-ask').offsetHeight>low*2;
+g('own-cancel').click();g('setup-own').click();o.keeps=g('own-ask').value===long;const b2=g('own-job').getBoundingClientRect();o.longFits=b2.top>=0&&b2.bottom<=600&&g('own-job').scrollWidth<=b2.width;
+g('own-job').scrollTop=9999;const t=g('own-job').querySelector('.main').getBoundingClientRect();o.reach=t.bottom<=600;`, page);
   check("the player can make up a job where one is rolled, and it gets its lie, meters and client", ownJob.open && ownJob.noMeters && /surveillance 0, survival 2/.test(ownJob.meters) && ownJob.shut && ownJob.said === "The lie" && ownJob.lie && ownJob.levels === "02" && ownJob.cast, ownJob);
   check("it is shown as the player's own, in the player's words", /A job of your own.*Get the <b>chip<\/b> back/.test(ownJob.card) && ownJob.line === "Get the <b>chip</b> back, The Hollows." && ownJob.done && ownJob.noTarget, ownJob);
   check("it is finished and debriefed as any job", /Job finished: Get the <b>chip<\/b> back, The Hollows/.test(ownJob.finished) && /pay you wrote down/.test(ownJob.pay), ownJob);
   check("with their own dice the player types the lie's die, and only the ask is needed", ownJob.typed === 1 && /The job is bait/.test(ownJob.second) && ownJob.key === "Find my sister", ownJob);
   check("the form fits a narrow phone", ownJob.fits, ownJob);
+  check("a long job has room, survives closing the form, and the button is still in reach", ownJob.grows && ownJob.keeps && ownJob.longFits && ownJob.reach, ownJob);
 
   const asked = await dump(made.hash, PRE + `
 await meter('surveillance',1,3);o.meters=newest();o.means=id('surveillance-is').textContent;

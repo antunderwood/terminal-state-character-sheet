@@ -88,11 +88,21 @@ export function readJob([client, ask, row, column, district, spot, payout]: numb
 }
 type RolledJob = ReturnType<typeof readJob> & { own?: undefined; typed: boolean; firstTarget?: string };
 // A job the player made up. Only the ask is always there: the client and the payout may be empty, and the location unset.
-type OwnJob = { own: true; client: { roll: null; text: string }; ask: { roll: null; name: string; text: "" }; target: null; location: { district: string; name: string; sector: number } | null; payout: { roll: null; text: string }; typed: false };
+// A long ask is kept whole in text, and name is its short form for headlines, Threads and the like.
+type OwnJob = { own: true; client: { roll: null; text: string }; ask: { roll: null; name: string; text: string }; target: null; location: { district: string; name: string; sector: number } | null; payout: { roll: null; text: string }; typed: false };
 export type JobOffer = RolledJob | OwnJob;
+const MAX_NAME_CHARS = 60;
+// What the player wrote, as a name: all of it when short, else its first line or sentence, cut at a word if that is long too.
+export function shortName(text: string): string {
+  const [line] = text.trim().split(/\s*\n/);
+  if (line.length <= MAX_NAME_CHARS) return line;
+  const sentence = /^.{15,}?(?=[.!?](\s|$))/.exec(line)?.[0];
+  if (sentence && sentence.length <= MAX_NAME_CHARS) return sentence;
+  return line.slice(0, MAX_NAME_CHARS + 1).replace(/\s+\S*$/, "").slice(0, MAX_NAME_CHARS) + "...";
+}
 export function ownJob(ask: string, client: string, sector: { number: number; name: string } | null, payout: string): OwnJob {
   const location = sector && { district: JOB_LOCATIONS.find((d) => d.places.some((p) => p.sector === sector.number))!.district, name: sector.name, sector: sector.number };
-  return { own: true, client: { roll: null, text: client }, ask: { roll: null, name: ask, text: "" }, target: null, location, payout: { roll: null, text: payout }, typed: false };
+  return { own: true, client: { roll: null, text: client }, ask: { roll: null, name: shortName(ask), text: shortName(ask) === ask ? "" : ask }, target: null, location, payout: { roll: null, text: payout }, typed: false };
 }
 // What a job is called in a line: the ask and the place, or the ask alone.
 export const jobName = (offer: JobOffer) => [offer.ask.name, offer.location?.name].filter(Boolean).join(", ");
