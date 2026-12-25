@@ -107,6 +107,7 @@ label.tick{display:flex;gap:10px;align-items:center;min-height:32px;font-size:12
 .offer{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font:400 14px/1.45 var(--mono);letter-spacing:0}.offer dt{font:600 12px/1.7 Orbitron,sans-serif}.offer dd{margin:0;overflow-wrap:anywhere}.offer dd b{font-weight:700}.job summary{cursor:pointer;min-height:32px;font-size:12px;font-weight:600}.job details p{margin:0;font:400 14px/1.45 var(--mono);letter-spacing:0}
 #job>.stack{gap:12px}.ticks{border:1px solid var(--ink);padding:0 12px}.ticks summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:12px;font-weight:600}.ticks summary::before{content:"+";width:20px;flex:none}.ticks[open] summary::before{content:"-"}.ticks .tick{padding:6px 0;border-top:1px solid #ddd;font:400 14px/1.4 var(--mono);letter-spacing:0}.ticks .tick>span{flex:1;min-width:0}.ticks .tick>b{flex:none;font-size:12px}.ticks .tick select{flex:none;width:auto;min-height:32px}
 #lie-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}#lie-now p{flex:1 1 260px}
+#own-job textarea{min-height:44px;field-sizing:content}#own-job #own-ask{min-height:90px}.offer.own{grid-template-columns:minmax(0,1fr);gap:0}.offer.own dd{white-space:pre-line;margin-bottom:8px}
 #foes .offer{padding:10px 0;border-bottom:1px solid #ccc}#foes .offer strong{grid-column:1/-1;font:700 14px/1.4 var(--mono)}
 .add{display:flex;gap:6px}.add button{flex:none}.add.wrap{flex-wrap:wrap;align-items:center}.add.wrap input[type=text]{flex:1 0 100%}.add.wrap select{width:auto}.add.wrap label{font-size:12px}.add.wrap input[type=number]{width:64px}.add.wrap button{margin-left:auto}#scenario h3{margin:6px 0 -6px}.track{border-bottom:1px solid #ccc;padding-bottom:10px;display:flex;flex-direction:column;gap:6px}.track>div:first-child{display:flex;align-items:center;gap:6px}.track strong{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}.track output{min-width:34px;text-align:center;font-size:17px;font-weight:800}.track>div button{min-width:40px;padding:0;font-size:16px}.track details label{display:flex;align-items:center;gap:8px;font-size:12px}.track details label b{width:30px;flex:none;text-align:right}.track summary{cursor:pointer;font-size:12px;min-height:28px}.track details input[type=text]{font-size:14px;padding:6px 8px;min-height:36px}.ticks>p{margin:0 0 10px;font:400 14px/1.45 var(--mono);letter-spacing:0;overflow-wrap:anywhere}.ticks>.row{padding-bottom:12px}.add.cast{display:grid;grid-template-columns:minmax(0,1fr) auto}.add.cast input:not(:last-of-type){grid-column:1/-1}
 #sheet-close,#phone,#menu{display:none}#phone-levels{font:600 12px/1.5 var(--mono);letter-spacing:0;text-align:center}
@@ -126,7 +127,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
 .panel{padding:16px}h1{font-size:22px}#steps{gap:2px}#steps li{font-size:11px;padding:8px 0;word-spacing:100vw}.items+.add input{font-size:14px}
 #phone{flex-wrap:wrap;column-gap:8px}#phone p{flex:1 0 100%}#phone-ask,#phone-table{display:block;flex:1 1 0}#menu{display:block;margin-left:auto}header:not(.out)>:not(a):not(span):not(#menu){display:none}
 #asking{display:none}.sheet #asking{display:flex;position:fixed;inset:auto 0 0 0;z-index:7;max-height:92dvh;overflow-y:auto;box-shadow:0 0 0 100vh rgba(17,17,17,.55)}.sheet #sheet-close{display:block}}
-@media(max-width:400px){#steps li{font-size:10px;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}#steps li:nth-child(3){flex:1.3}}
+@media(max-width:400px){.card.own>.die{display:none}#steps li{font-size:10px;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}#steps li:nth-child(3){flex:1.3}}
 /* Someone else's adventure, by a view-only link */
 #view{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;max-width:1180px;margin:0 auto;align-items:start}#view aside{display:flex;flex-direction:column;gap:14px;position:sticky;top:calc(var(--bar) + 16px);max-height:calc(100vh - var(--bar) - 32px);overflow-y:auto}
 #view #view-story{gap:14px;padding:20px 28px 28px}#view aside ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0;overflow-wrap:anywhere}#view .finished{color:#555;text-decoration:line-through}
@@ -260,13 +261,13 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
 </div></dialog>
 <dialog id="own-job" aria-labelledby="own-job-title"><div>
   <h2 id="own-job-title">Make up your own job</h2>
-  <p class="plain">Only the first line is needed.</p>
+  <p class="plain">Only the job itself is needed.</p>
   <form class="stack" style="gap:12px">
-    <div><label class="label" for="own-ask">What is the job?</label><input type="text" id="own-ask" maxlength="100" required placeholder="Get the datachip back"></div>
-    <div><label class="label" for="own-client">Who is the client?</label><input type="text" id="own-client" maxlength="200" placeholder="Odalys, a fixer I owe"></div>
+    <div><label class="label" for="own-ask">What is the job?</label><textarea id="own-ask" maxlength="2000" rows="3" required placeholder="Get the datachip back"></textarea></div>
+    <div><label class="label" for="own-client">Who is the client?</label><textarea id="own-client" maxlength="1000" rows="2" placeholder="Odalys, a fixer I owe"></textarea></div>
     <div><label class="label" for="own-sector">Where is it?</label><select id="own-sector"></select></div>
     <label class="tick" id="own-meters-line" hidden><input type="checkbox" id="own-meters" checked><span></span></label>
-    <div><label class="label" for="own-payout">What does it pay?</label><input type="text" id="own-payout" maxlength="200" placeholder="Fair rate, all on delivery"></div>
+    <div><label class="label" for="own-payout">What does it pay?</label><textarea id="own-payout" maxlength="500" rows="1" placeholder="Fair rate, all on delivery"></textarea></div>
     <p class="hint">When you take it, a D10 decides its lie: what the client is not telling you. Read it, then hold it until the job strains.</p>
     <p class="warn" id="own-failed" role="alert" hidden></p>
     <div class="row"><button class="main">Take the job</button><button type="button" id="own-cancel">Cancel</button></div>
@@ -576,11 +577,12 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   var TABLE_DICE = { d6: [6], d8: [8], d10: [10], d12: [12], "2d6": [6, 6], "2d10": [10, 10], d66: [6, 6] };
   var JOB_DICE = [10, 10, 6, 6, 6, 6, 10], waited = 0;
   function offerList(o, headed) {
-    var list = el("dl", null, { "class": "offer" });
+    var list = el("dl", null, { "class": o.own ? "offer own" : "offer" });
     function line(name, strong, text) { var dd = el("dd"); if (strong) dd.append(el("b", strong), text ? ": " : ""); dd.append(text || ""); list.append(el("dt", name), dd); }
     // The player's own job has no target, and may leave out all but the ask.
     if (o.client.text) line("Client", "", o.client.text);
-    if (!o.own || !headed) line("Ask", o.ask.name, o.ask.text); // under a card's headline it would only repeat it
+    if (!o.own) line("Ask", o.ask.name, o.ask.text);
+    else if (o.ask.text || !headed) line("Ask", "", o.ask.text || o.ask.name); // a short one is already the card's headline
     if (o.target) line("Target", o.target.word, o.firstTarget ? "rolled again, first " + o.firstTarget : "");
     if (o.location) line("Place", o.location.name, o.location.district + " district");
     if (o.payout.text) line("Payout", "", o.payout.text);
@@ -597,8 +599,9 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   // The player's own job (p.14 to 16): written down, then taken at once, as nobody turns down a job they made up.
   function openOwnJob() {
     if (busy) return;
-    $("own-sector").replaceChildren.apply($("own-sector"), sectorOptions("Somewhere else, or not decided"));
-    $("own-job").querySelector("form").reset(); $("own-failed").hidden = true; showOwnMeters();
+    // What was typed is still there after closing the form by accident, as Back does on a phone.
+    if (!$("own-sector").options.length) $("own-sector").replaceChildren.apply($("own-sector"), sectorOptions("Somewhere else, or not decided"));
+    $("own-failed").hidden = true; showOwnMeters();
     $("own-job").showModal();
   }
   function ownSector() { return state.sectors.filter(function (s) { return String(s.number) === $("own-sector").value; })[0]; }
@@ -612,7 +615,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (s) own.sector = s.number;
     jobDo("", { own: own }).then(function (done) {
       if (!done) { $("own-failed").textContent = $("again").textContent; $("own-failed").hidden = false; return; }
-      $("own-job").close();
+      $("own-job").close(); $("own-job").querySelector("form").reset();
       if (!$("own").checked) return jobDo("take", { meters: meters });
       // The lie's own die is typed in the panel, which has the same choices as for a rolled job.
       openPanel("job");
@@ -907,7 +910,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     });
     if (state.openEventId === event.id) body.append(el("p", "Accept this NO, or push it with a smaller die.", { "class": "warn" }), choices(event));
     if (event.kind === "keywords" && canSearchAgain(event)) body.append(button("Nothing fits: search once more", function () { searchAgain(event.id); }));
-    var li = el("div", null, { "class": event.kind === "spend" ? "card system" : "card", "data-event": event.seq });
+    var li = el("div", null, { "class": event.kind === "spend" ? "card system" : event.kind === "job" && d.own ? "card own" : "card", "data-event": event.seq });
     li.append(el("div", face, { "class": "die", "aria-hidden": "true" }), body);
     return li;
   }

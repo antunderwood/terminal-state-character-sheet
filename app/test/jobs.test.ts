@@ -147,7 +147,7 @@ describe("jobs (pp.14 to 16)", () => {
 
   it("needs only the ask for the player's own job", async () => {
     const api = await adventure();
-    for (const own of [null, "x", {}, { ask: " " }, { ask: "x".repeat(101) }, { ask: 1 }, { ask: "a", client: 1 }, { ask: "a", payout: "x".repeat(201) }, { ask: "a", sector: 17 }, { ask: "a", sector: "1" }]) expect((await api("POST", "/jobs", { own })).status).toBe(400);
+    for (const own of [null, "x", {}, { ask: " " }, { ask: "x".repeat(2001) }, { ask: "a", client: "x".repeat(1001) }, { ask: 1 }, { ask: "a", client: 1 }, { ask: "a", payout: "x".repeat(501) }, { ask: "a", sector: 17 }, { ask: "a", sector: "1" }]) expect((await api("POST", "/jobs", { own })).status).toBe(400);
     const { id } = (await api("POST", "/jobs", { own: { ask: "Find my sister" } })).body.event;
     expect((await api("POST", `/jobs/${id}/take`, { meters: true })).status).toBe(400);
     const { body } = await api("POST", `/jobs/${id}/take`, { typed: [4] });
@@ -157,6 +157,18 @@ describe("jobs (pp.14 to 16)", () => {
     const { markdown } = (await api("GET", "/markdown")).body;
     expect(markdown).toContain("> **A job of your own.**\n>\n> - Ask: Find my sister\n");
     expect(markdown).toContain("Job finished: Find my sister.");
+  });
+
+  it("keeps a long job and client whole, under a short name", async () => {
+    const api = await adventure();
+    const ask = "Get the datachip out of the tenement before the sweep. " + "The building is cleared tomorrow. ".repeat(20) + "\n\nNobody may know.";
+    const client = "Odalys, a fixer who pulled me out of the checkpoint mess two jobs ago, and who has never once let me forget it since";
+    const { body } = await api("POST", "/jobs", { own: { ask, client } });
+    expect(body.event.data).toMatchObject({ ask: { name: "Get the datachip out of the tenement before the sweep", text: ask }, client: { text: client } });
+    const { items } = (await api("POST", `/jobs/${body.event.id}/take`)).body;
+    expect(items.map((i: any) => i.text)).toEqual(["Client: Odalys, a fixer who pulled me out of the checkpoint mess two...", "Get the datachip out of the tenement before the sweep: who is the client, and what do they really want?", "Get the datachip out of the tenement before the sweep: why you?"]);
+    const { markdown } = (await api("GET", "/markdown")).body;
+    expect(markdown).toContain(`> - Client: ${client}\n> - Ask: ${ask.replace(/\s*\n\n/, " ")}\n`);
   });
 
   it("belongs to its own adventure", async () => {

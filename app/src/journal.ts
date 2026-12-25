@@ -136,8 +136,8 @@ function eventMarkdown(event: StoryEvent, events: StoryEvent[]): string {
   if (event.kind === "style") return quote([`${plainMarkdown(d.by.name)} spends 1 Style. System Edge ${d.edge}.`]);
   if (event.kind === "spend") return quote([`**The system spends: ${d.name}.** ${plainMarkdown(d.text)} (D10 = ${d.roll}, Edge ${d.from} to ${d.to})`]);
   if (event.kind === "job") {
-    const lines = [["Client", d.client.text], ["Ask", d.ask.text ? `${d.ask.name}: ${d.ask.text}` : d.ask.name], ["Target", d.target?.word], ["Location", d.location && `${d.location.name}, ${d.location.district}`], ["Payout", d.payout.text]];
-    return quote([d.own ? "**A job of your own.**" : "**A job offer.**", lines.filter(([, text]) => text).map(([name, text]) => `- ${name}: ${plainMarkdown(text)}`).join("\n")]);
+    const lines = [["Client", d.client.text], ["Ask", d.own ? d.ask.text || d.ask.name : `${d.ask.name}: ${d.ask.text}`], ["Target", d.target?.word], ["Location", d.location && `${d.location.name}, ${d.location.district}`], ["Payout", d.payout.text]];
+    return quote([d.own ? "**A job of your own.**" : "**A job offer.**", lines.filter(([, text]) => text).map(([name, text]) => `- ${name}: ${plainMarkdown(text.replace(/\s*\n\s*/g, " "))}`).join("\n")]); // one line each, or the list would break
   }
   if (event.kind === "doctrine") return quote([`**${plainMarkdown(d.name)}.**`, [["Prefers", d.prefers], ["Breaks", d.breaks], ["Never", d.never]].map(([name, text]) => `- ${name}: ${plainMarkdown(text)}`).join("\n")]);
   if (event.kind === "close") {
