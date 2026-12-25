@@ -4,7 +4,7 @@
 <title>Terminal State Character Sheet</title>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--ink:#111;--bg:#e8e8e8;--d6:#fff;--d8:#b5e7fb;--d10:#00aeef;--d12:#111}
+:root{color-scheme:light;--ink:#111;--bg:#e8e8e8;--d6:#fff;--d8:#b5e7fb;--d10:#00aeef;--d12:#111;--ac:#00aeef}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);font-family:Orbitron,Eurostile,"Segoe UI",Arial,sans-serif;font-size:11px;color:var(--ink);letter-spacing:.03em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .bar{position:sticky;top:0;z-index:5;background:var(--ink);padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
@@ -72,11 +72,14 @@ input:focus{background:#eee;outline:0}
 #bld .sec{border:2px solid var(--ink);border-radius:8px;margin:14px 0;padding:10px 12px}#bld .sec h3{margin:0 0 6px;font:800 13px Orbitron,sans-serif;text-transform:uppercase}
 #bld .sec h3 i{display:inline-block;background:var(--ink);color:#fff;border-radius:50%;width:22px;height:22px;line-height:22px;text-align:center;margin-right:8px;font-style:normal}
 #bld .sec h4{margin:14px 0 4px;font:700 12px Orbitron,sans-serif}#bld .picked{margin:4px 0 6px;font-weight:700}
-#bld button.card{display:block;width:100%;text-align:left;margin:6px 0;padding:8px 10px;border:2px solid #999;border-radius:6px;background:#fff;color:var(--ink);cursor:pointer;font:400 12px/1.4 Orbitron,sans-serif;position:relative}
-#bld button.card b{display:block;font:700 13px Orbitron,sans-serif;padding-right:64px}#bld button.card em{display:block;font-style:normal;opacity:.7;font-size:11px}
-#bld button.card span{display:block;margin-top:2px}#bld button.card small{display:block;opacity:.75;margin-top:2px;font-size:11px}
+:is(#bld,#gad) button.card{display:block;width:100%;text-align:left;margin:6px 0;padding:8px 10px;border:2px solid #999;border-radius:6px;background:#fff;color:var(--ink);cursor:pointer;font:400 12px/1.4 Orbitron,sans-serif;position:relative}
+:is(#bld,#gad) button.card b{display:block;font:700 13px Orbitron,sans-serif;padding-right:64px}#bld button.card em,#gad button.card em{display:block;font-style:normal;opacity:.7;font-size:11px}
+:is(#bld,#gad) button.card span{display:block;margin-top:2px}#bld button.card small{display:block;opacity:.75;margin-top:2px;font-size:11px}
 #bld button.card.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 #bld button.card u{position:absolute;top:8px;right:10px;text-decoration:none;font:700 11px Orbitron,sans-serif;background:#fff;color:var(--ink);padding:1px 8px;border-radius:8px}
+#gad{width:min(640px,100%);height:min(860px,100%);max-width:none;max-height:none;padding:0;border:2px solid var(--ink);background:#fff;color:var(--ink);font:400 14px/1.4 Orbitron,sans-serif}#gad[open]{display:flex;flex-direction:column}#gad::backdrop{background:#0008}
+#gad .gh{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--ink);color:#fff}#gad .gf{display:flex;flex-wrap:wrap;gap:10px;padding:12px 14px 0}#gad .gf label{flex:1 1 200px;font-weight:600}#gad .gf select,#gad .gf input{display:block;width:100%;height:40px;margin-top:2px;padding:5px;border:1px solid var(--ink);background:#fff;font:400 14px Orbitron,sans-serif}
+#gad .gm{margin:10px 14px;min-height:40px}#gad .gl{flex:1;overflow:auto;padding:0 14px 14px;border-top:1px solid #ccc}#gad h4{margin:14px 0 4px}#gad button:not(.card),.gb{font:600 12px Orbitron,sans-serif;background:#fff;color:var(--ink);border:1px solid var(--ink);min-height:36px;padding:4px 12px;cursor:pointer}.gb{margin-right:auto}#gad button.card:hover{border-color:var(--ink)}#gad :focus-visible,.gb:focus-visible{outline:3px solid var(--ac);outline-offset:1px}
 #bld .kp{border-left:5px solid var(--ink);padding-left:10px;margin:4px 0 14px}#bld .kp h5{margin:8px 0 4px;font:700 12px/1.4 Orbitron,sans-serif}#bld .kg{font-weight:600;margin:10px 0 0}
 #bld button.card.sug{border-color:var(--ink);box-shadow:inset 8px 0 0 var(--ink);padding-left:18px}
 #bld .chips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}#bld .chip{border:1px solid var(--ink);border-radius:10px;padding:2px 8px;font-size:11px}#bld .ag{margin:6px 0}#bld .ag .n{display:block;margin:0 4px}
@@ -116,7 +119,7 @@ body:not(.brief) #p0,body.brief #p1,body.brief #p2{display:none}
 @media print{#p0 button:not([aria-pressed=true]){display:none}}
 @media screen and (max-width:760px){#p0 .bh0{min-height:0}#p0 .bh0>div{padding:12px 0 14px 14px}#p0 .bh0 h1{font-size:min(28px,7.5vw)}#p0 .bh0 img{width:92px}#p0 .at0{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#p0 .s0{font-size:11px;min-height:40px}#p0 button{min-height:40px}
 #p0 .mid{display:block}#p0 .vt{flex-flow:row wrap;justify-content:center;gap:14px 8px}#p0 .v0{width:88px}#p0 .v0 .die{--s:80px;--e:5px;font-size:25px}#p0 .v0 .die.w{font-size:19px}}
-@media print{body{background:#fff}.bar,.rb,.wn,#bld{display:none!important}body.bo{padding:0}.page{margin:0;padding:0;width:1000px;max-width:none;zoom:.73;break-after:page}@page{size:A4;margin:8mm}
+@media print{body{background:#fff}.bar,.rb,.gb,.wn,#bld,#gad{display:none!important}body.bo{padding:0}.page{margin:0;padding:0;width:1000px;max-width:none;zoom:.73;break-after:page}@page{size:A4;margin:8mm}
 .sk .ln{overflow:visible}.ln{position:relative}.ln::before,.ln::after{content:"";position:absolute;bottom:-5px;width:6px;height:6px;background:linear-gradient(to top right,transparent 44%,var(--ink) 44% 56%,transparent 56%)}.ln::before{left:0}.ln::after{right:0}.sk .ar{display:block}}
 </style></head><body>
 <div class="bar"><span class="vw" role="group" aria-label="Sheet view"><button data-view="full" aria-pressed="true">Full sheet</button><button data-view="condensed" aria-pressed="false">Condensed</button></span><button id="exp">Save to file</button><button id="imp">Load from file</button><button id="bb">Build character</button><button id="ns">New session</button><button id="nc">New scenario</button><button id="nsq" aria-label="What do New session and New scenario do?" aria-expanded="false" aria-controls="nsh">?</button><button id="ra">Recalculate sheet</button><button onclick="print()">Print / PDF</button><button id="clr">Clear sheet</button><input type="file" id="fi" accept=".json" hidden><input type="file" id="si" accept="image/*" hidden><div class="bn" id="colr" role="status"></div><div class="bn" id="nsh" hidden><b>New session</b>: press it each time you sit down to play. Style goes back to its start, and your credit checks and Pride are ready again.<br><b>New scenario</b>: press it when a new story begins. It rolls your Cost of Living, and each 1 lowers your Cred by a Step for that scenario. If your Rep rose last scenario and you keep the same lifestyle, you may skip the roll: set Cred Steps lost to 0 instead (p.55).</div></div>
@@ -317,7 +320,7 @@ g('1fr 1fr',`<div>${h2('Augments','// AUGMENTATION LIMIT = BODY MAX + COOL MAX /
 
 document.getElementById('p2').innerHTML=
 g('1fr 190px',`<div>${h2('Appearance')}${g('1fr 1fr 1.3fr',`<div>${ln('Hair','hr')+ln('Face','fc')+ln('Clothes','cl')}</div><div>${ln('Age','ag')+ln('Height','ht2')+ln('Weight','wt')}</div><div>${ln('Description','ds')+ln('','ds2')+ln('','ds3')}</div>`)}${ln('Affectation','af')}${h2('Relationships')}<div class="tbl" style="grid-template-columns:1fr 1.4fr auto auto"><span></span><span></span><small class="tl">Ally</small><small class="tl">Rival</small>${[0,1,2,3,4].map(i=>ln('PC','rp'+i)+ln('Relationship','rr'+i)+tg('ra'+i,'md')+tg('rv'+i,'md')).join('')}</div></div>`+`<div class="sketch" id="sk">CHARACTER SKETCH<br>(click to add an image)</div>`)+
-g('1fr 1fr',`<div>${h2('Gear','// CARRYING CAPACITY = BODY MAX + TECH MAX / 2')}<div class="row" style="justify-content:flex-end"><span class="note" id="gcu" style="margin:0"></span>${lh('CC',hx('gcc','md'))}</div>${rows(10,'1fr 1fr 40px',['Item','Effects','Wt'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="gi${i}"></label><label class="ln"><input data-k="ge${i}"></label><label class="ln"><input data-k="gs${i}"></label>`)}</div>`+
+g('1fr 1fr',`<div>${h2('Gear','// CARRYING CAPACITY = BODY MAX + TECH MAX / 2')}<div class="row" style="justify-content:flex-end"><button type="button" class="gb" data-gear>Add gear</button><span class="note" id="gcu" style="margin:0"></span>${lh('CC',hx('gcc','md'))}</div>${rows(10,'1fr 1fr 40px',['Item','Effects','Wt'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="gi${i}"></label><label class="ln"><input data-k="ge${i}"></label><label class="ln"><input data-k="gs${i}"></label>`)}</div>`+
 `<div>${h2('Drone &amp; Vehicle')}${['Drone','Vehicle'].map((t,j)=>{const k=j?'v':'d';return `<div class="tl">${t}</div>${g('1fr 1fr',ln('Name',k+'n')+ln('Type',k+'t')+(j?'':ln('Skill','dsk')))}<div class="row" style="margin:4px 0">${['Mnvr','Hull','AR','SSP','Speed'].concat(j?['Fuel','Size']:['Rng']).map(x=>lh(x,hx(k+x,'sm'))).join('')}${lh('Wrecked?',tg(k+'w','sm'))}</div>${ln('Upgrades',k+'u')}`}).join('')}<div class="row" style="margin-top:6px">${lh('Occ',hx('vo','sm'))}${lh('CC',hx('vc','sm'))}<div style="flex:1">${ln('Cargo','vcg')}</div></div></div>`,'gap:0 26px')+
 g('1fr 1fr',`<div>${h2('Apps')}${rows(12,'1.6fr 34px 1fr 1fr 1fr 1fr',['App','BPL','Type','Rng','RT','LT'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="pa${i}"></label>${hx('pb'+i,'sm')}`+['pt','pr','pl','pm'].map(c=>`<label class="ln"><input data-k="${c}${i}"></label>`).join(''))}</div>`+
 `<div>${h2('Contacts','// CONTACT POOL = 2 (4 IF A CORP) + CONTACT BONUS')}<div class="row" style="justify-content:flex-end">${lh('CP',hx('cp','md'))}</div>${rows(6,'1fr auto auto auto',['','Rank','Favor','Debt'],i=>`<label class="ln"><b>${pad(i)} //</b><input data-k="cn${i}"></label>${tg('cr'+i,'md')}${tg('cf'+i,'md')}${tg('cd'+i,'md')}`)}</div>`,'gap:0 26px')+
@@ -472,7 +475,8 @@ function writeAug(){const mil=milSpec(),L=B.au.map(n=>{const a=AUG.augments[n],s
 if(B.sl)L.push(['Datalink (street)','-1 Firewall, D6 on hacking rolls',0]);else if(kitLink())L.push(['Datalink Upgrade (military)','+1 Firewall, D10 on hacking rolls',1]);
 if(c)L.push([c+' (Ringer caste)',(Object.values(AUG.augments).find(a=>c.startsWith(a.name))||{}).fx||'',1]);
 for(let i=0;i<10;i++){const r=L[i]||(i<(B.an||0)?['','','']:null);if(r){setv('au'+i,r[0]);setv('ae'+i,r[1]);setv('as'+i,r[2])}}B.an=L.length; // builder owns the Augment rows it has written
-const sub=B.au.includes('Subdermal Armor');if(sub&&['','D6'].includes(v('arr'))){B.arr=v('arr');setv('arr','D8')}else if(!sub&&B.arr!==undefined){if(v('arr')==='D8')setv('arr',B.arr);delete B.arr}} // at least D8 (p.77)
+subArmor()}
+function subArmor(){const sub=B.au.includes('Subdermal Armor');if(sub&&['','D6'].includes(v('arr'))){B.arr=v('arr');setv('arr','D8')}else if(!sub&&B.arr!==undefined){if(v('arr')==='D8')setv('arr',B.arr);delete B.arr}} // at least D8 (p.77)
 const APD=[{"name":"HAMMER","group":"Basic","bpl":1,"type":"Basic","rng":"Short","rt":"Instant","lt":"Standard","fx":"Each blow weakens the target's Firewall by 1. Lasts 1 more round per extra success."},{"name":"I.C.E.","group":"Basic","bpl":2,"type":"Basic","rng":"Short","rt":"Instant","lt":"Standard","fx":"Cuts an opposing hack's power level by your I.C.E. level; below zero, they Glitch."},{"name":"JAM","group":"Basic","bpl":1,"type":"Basic","rng":"Short","rt":"Round","lt":"Standard","fx":"Target is jammed for rounds equal to power level. At power 4+ when spoofing, it is Broken."},{"name":"MONITOR","group":"Basic","bpl":1,"type":"Basic","rng":"Medium","rt":"Instant","lt":"Active Code","fx":"Passively senses app use within medium range. Cannot detect a VIRUS."},{"name":"SHIELD","group":"Basic","bpl":1,"type":"Basic","rng":"Short","rt":"Round","lt":"Exploit","fx":"Extends your Firewall over a small area, group or vehicle to protect from hacks."},{"name":"TRACE","group":"Basic","bpl":1,"type":"Basic","rng":"Varies","rt":"Instant","lt":"Standard","fx":"Pierces encryption to find a hack's source location, up to extreme range."},{"name":"VIRUS","group":"Basic","bpl":3,"type":"Basic","rng":"Short","rt":"Varies","lt":"Hackathon","fx":"Hackers only. Infects target with an app to trigger later; dormancy set by successes."},{"name":"CLOAK","group":"Decoder","bpl":1,"type":"Decoder","rng":"Self","rt":"Round","lt":"Exploit","fx":"Hides you from TRACE, MONITOR and similar apps or surveillance for its runtime."},{"name":"HOUND","group":"Decoder","bpl":3,"type":"Decoder","rng":"Medium","rt":"Varies","lt":"Standard","fx":"Avatar casts BPL 1 apps from a pool of successes equal to its BPL plus extras."},{"name":"HYDRA","group":"Decoder","bpl":3,"type":"Decoder","rng":"Short","rt":"Instant","lt":"Standard","fx":"Each extra success adds a head with its own attack roll; each head does BPL breach damage."},{"name":"PLATE MAIL","group":"Decoder","bpl":2,"type":"Decoder","rng":"Self","rt":"Stretch","lt":"Standard","fx":"Adds its power level to your Firewall for a stretch. Can be sacrificed to negate a Glitch."},{"name":"SCRY","group":"Decoder","bpl":1,"type":"Decoder","rng":"Long","rt":"Instant","lt":"Standard","fx":"Actively senses app use or a VIRUS and names its type. Hacker gets 1 Step up vs VIRUS."},{"name":"SENTINEL","group":"Decoder","bpl":3,"type":"Decoder","rng":"Short","rt":"Scene","lt":"Standard","fx":"Protector avatar armed with SWORD (BPL 1) and PLATE MAIL (BPL 2) defends you."},{"name":"SWORD","group":"Decoder","bpl":1,"type":"Decoder","rng":"Short","rt":"Scene","lt":"Standard","fx":"Causes stress, maybe damage. Target rolls DATA at 1 Step down. Weakens PLATE MAIL by 1."},{"name":"WARHAMMER","group":"Decoder","bpl":2,"type":"Decoder","rng":"Short","rt":"Round","lt":"Standard","fx":"Each blow weakens the target's Firewall by the WARHAMMER's power level."},{"name":"WIZARD","group":"Decoder","bpl":2,"type":"Decoder","rng":"Extreme","rt":"Varies","lt":"Hackathon","fx":"Tracks a detected hack's source at any range. Identifies VIRUS type and power level."},{"name":"COMMAND","group":"Hijacker","bpl":2,"type":"Hijacker","rng":"Medium","rt":"Round","lt":"Exploit","fx":"Full control of target for one round. Extra round per success spent when spoofing."},{"name":"DAISY CHAIN","group":"Hijacker","bpl":2,"type":"Hijacker","rng":"Varies","rt":"Stretch","lt":"Standard","fx":"Networks drones or vehicles; +1 range level per power level, up to beyond extreme."},{"name":"LISTENER","group":"Hijacker","bpl":2,"type":"Hijacker","rng":"Long","rt":"Varies","lt":"Standard","fx":"Access target's senses for rounds equal to power level. Can send false input instead."},{"name":"OVERRIDE","group":"Hijacker","bpl":3,"type":"Hijacker","rng":"Short","rt":"Scene","lt":"Hackathon","fx":"Complete control for rounds equal to power level. Permanent if power exceeds Firewall."},{"name":"PAUSE","group":"Hijacker","bpl":2,"type":"Hijacker","rng":"Medium","rt":"Instant","lt":"Standard","fx":"Freezes enemy systems, drones or gear; unlike JAM can spread across multiple targets."},{"name":"RECALL","group":"Hijacker","bpl":1,"type":"Hijacker","rng":"Long","rt":"Instant","lt":"Exploit","fx":"Target abandons its task and moves to you, spending all actions. Ends at engaged range."},{"name":"RESET","group":"Hijacker","bpl":3,"type":"Hijacker","rng":"Short","rt":"Instant","lt":"Hackathon","fx":"Wipes all programming incl. VIRUSes. Needed for permanent OVERRIDE on Fabricants."},{"name":"SCRAMBLE","group":"Hijacker","bpl":2,"type":"Hijacker","rng":"Medium","rt":"Round","lt":"Standard","fx":"Scrambles target's GPS for a round so it veers off course. +1 target per extra success."},{"name":"TRIANGULATE","group":"Hijacker","bpl":1,"type":"Hijacker","rng":"Long","rt":"Instant","lt":"Active Code","fx":"Reads a vehicle or drone's GPS: origin, final destination and intended route."},{"name":"BEFUDDLE","group":"Puppeteer","bpl":1,"type":"Puppeteer","rng":"Short","rt":"Round","lt":"Exploit","fx":"Victim refrains from a discreet free action they would otherwise have performed."},{"name":"BLINDFOLD","group":"Puppeteer","bpl":1,"type":"Puppeteer","rng":"Short","rt":"Stretch","lt":"Standard","fx":"Blinds the victim for the runtime, as in total darkness."},{"name":"DISTRACT","group":"Puppeteer","bpl":2,"type":"Puppeteer","rng":"Short","rt":"Instant","lt":"Standard","fx":"Power 2: lose slow action. Power 3: lose all actions this round. Power 4+: next round too."},{"name":"ILLUSION","group":"Puppeteer","bpl":3,"type":"Puppeteer","rng":"Short","rt":"Instant","lt":"Standard","fx":"Victim sees or hears something false, or misses something real. Size costs successes."},{"name":"MINDPHASE","group":"Puppeteer","bpl":3,"type":"Puppeteer","rng":"Long","rt":"Stretch","lt":"Hackathon","fx":"Access another person's senses for minutes, or send false ones; pain deals stress = power."},{"name":"NIGHTMARE","group":"Puppeteer","bpl":2,"type":"Puppeteer","rng":"Medium","rt":"Round","lt":"Exploit","fx":"Victim suffers stress equal to the app's power level."},{"name":"POSSESSION","group":"Puppeteer","bpl":3,"type":"Puppeteer","rng":"Short","rt":"Varies","lt":"Hackathon","fx":"Victim fails OBSERVE (penalty = power): puppet for rounds equal to extra successes."},{"name":"SUGGESTION","group":"Puppeteer","bpl":2,"type":"Puppeteer","rng":"Short","rt":"Round","lt":"Exploit","fx":"Victim fails PERSUADE (penalty = power) and must perform a suggested fast and slow action."},{"name":"SUMMON","group":"Puppeteer","bpl":1,"type":"Puppeteer","rng":"Long","rt":"Round","lt":"Exploit","fx":"Victim must run to engaged range of you unless they pass PERSUADE (penalty = power)."}];
 const appRow=r=>r.length===1&&/\bapp\b/i.test(r[0].item),krowsG=()=>krows().filter(r=>!appRow(r)),apGrp=()=>['Decoder','Hijacker','Puppeteer'].includes(v('pr'))?v('pr'):'',hack=()=>v('co')==='Hacker';
 const apSlots=()=>{if(!v('co'))return [];if(!hack())return [['ty','One '+BD.CONC[v('co')].kit.row6apps.typed+' app, any power level (BPL)',a=>a.group===BD.CONC[v('co')].kit.row6apps.typed]];const g=apGrp();return g?[['o','One '+g+' app, power level (BPL) 2 or 3',a=>a.group===g&&a.bpl>=2],['a','One app of any type (your own power level 1 apps are already free)',a=>a.group!=='Basic'&&!(a.group===g&&a.bpl===1)]]:[]};
@@ -482,9 +486,9 @@ function writeApps(){if(!v('co'))return;const row=a=>[a.name,a.bpl,a.type,a.rng,
 if(hack()&&apGrp())APD.filter(a=>a.group===apGrp()&&a.bpl===1).forEach(a=>L.push(row(a)));
 apSlots().forEach(([k])=>{const a=APD.find(x=>x.name===B.ap[k]);if(a)L.push(row(a))});
 for(let i=0;i<12;i++){const r=L[i]||(i<(B.apn||0)?['','','','','','']:null);if(r){['pa','pb','pt','pr','pl','pm'].forEach((c,j)=>setv(c+i,r[j]))}}B.apn=L.length} // builder owns the App rows it has written
-// Starting gear, from the core book's own lists (chapter 7). A kit option names either one item or a group to pick from; every item
+// The core book's gear lists (chapter 7), for the builder's Kit step and for Add gear on the sheet. A kit option names either one item or a group to pick from; every item
 // becomes a Gear row, and the first of its kind also fills its own block: ranged, melee, armor, drone or vehicle.
-const SZA={Tiny:'Ty',Light:'Lt',Standard:'Sd',Heavy:'Hy',Personal:'Pr',Compact:'Cm',Midsize:'Md'},SPA={S:'street',C:'consumer',M:'military',R:'rare'},RGA={Short:'St',Medium:'Md',Long:'Lg',Extreme:'Ex'};
+const SZA={Tiny:'Ty',Light:'Lt',Standard:'Sd',Heavy:'Hy',Personal:'Pr',Compact:'Cm',Midsize:'Md','Heavy-Duty':'Hd'},SPA={S:'street',C:'consumer',M:'military',R:'rare'},RGA={Short:'St',Medium:'Md',Long:'Lg',Extreme:'Ex'};
 const said=a=>a.filter(([,x])=>x).map(([l,x])=>(l?l+' ':'')+x).join(', ');
 // T.7.1.2, p.88 to 90: type, damage, CT, acc/rel, ammo, range, size, weight, grip, spec, projectile, note, upgrades
 const gun=g=>([n,d,c,a,am,rg,sz,w,gr,sp,pj,fx,u])=>({n,g,sz,sp,w,fx,b:'rw',st:said([['damage',d],['CT',c],['acc/rel',a],['ammo',am],['range',rg],['grip',gr],['loads',pj],['',u]]),f:{rwt:n,rwd:d,rwc:c,rwa:a,rwam:am,rwrg:rg,rwsz:sz,rww:w,rwgr:gr,rwf:pj,rwu:u||''}});
@@ -521,20 +525,24 @@ Staff|2|3|D8|Short|Standard|1|1-2H|Blunt|S|
 Sword|3|3|D10|Short|Standard|1|1-2H|Piercing or Slashing|C|
 Whip/Chain|2|3|D8|Short|Light|1|1-2H|Blunt, Flexible|C|Can be used to grapple`).map(blade);
 // T.7.2.1, p.99: type, armor rating, effect
-const ARL=lines(`Partial Armor|D6|
-Light Armor|D8|
-Standard Armor|D10|↓1 Step to AGILITY
-Heavy Armor|D12|↓1 Step to ENDURE and all FLEX based actions`).map(([n,r,ot])=>({n,b:'ar',st:said([['armor rating',r],['',ot]]),f:{ar:n,arr:r,ot}}));
-// T.7.3.1, p.100: type, bonus, maneuver, hull, armor rating, SSP, range, speed (the consumer spec drones)
-const DRL=lines(`Camera|↑1 Step PERSUADE|D8|2|D6|3|Medium|12
-Companion/Pet|Armor D8 vs. stress|D8|2|D6|2|Short|8
-Concierge|↑1 Step DATA|D8|2|D6|3|Medium|12
-Delivery|↑1 Step AGILITY|D10|3|D8|2|Long|14
-Demolitions|↑1 Step FORCE|D6|4|D10|4|Long|12
-Guide|↑1 Step STREET|D8|2|D6|2|Medium|12
-Maintenance|↑1 Step FIX|D6|3|D8|2|Medium|12
-Medical|↑1 Step HEAL|D6|3|D8|3|Medium|14
-Security|↑1 Step OBSERVE|D10|3|D10|5|Long|12`).map(([t,s,m,h,r,p,rg,sp])=>({n:t+' Drone',g:'Drones',sp:'C',b:'d',st:said([['',s],['maneuver',m],['hull',h],['AR',r],['SSP',p],['range',rg],['speed',sp]]),f:{dt:t,dsk:s,dMnvr:m,dHull:h,dAR:r,dSSP:p,dRng:RGA[rg],dSpeed:sp}}));
+const ARL=lines(`Partial Armor|D6||S
+Light Armor|D8||C
+Standard Armor|D10|↓1 Step to AGILITY|C
+Heavy Armor|D12|↓1 Step to ENDURE and all FLEX based actions|M`).map(([n,r,ot,sp])=>({n,g:'Armor',sp,b:'ar',st:said([['armor rating',r],['',ot]]),f:{ar:n,arr:r,ot}}));
+// T.7.3.1, p.100: type, bonus, maneuver, hull, armor rating, SSP, range, speed, spec, note
+const DRL=lines(`Camera|↑1 Step PERSUADE|D8|2|D6|3|Medium|12|C
+Combat|↑1 Step SHOOT|D10|4|D12|5|Long|16|M|Comes Weaponized: get its weapon separately
+Companion/Pet|Armor D8 vs. stress|D8|2|D6|2|Short|8|C
+Concierge|↑1 Step DATA|D8|2|D6|3|Medium|12|C
+Delivery|↑1 Step AGILITY|D10|3|D8|2|Long|14|C
+Demolitions|↑1 Step FORCE|D6|4|D10|4|Long|12|C
+DMZ Patrol|↑1 Step ENDURE|D8|5|D10|5|Long|16|M
+Guide|↑1 Step STREET|D8|2|D6|2|Medium|12|C
+Maintenance|↑1 Step FIX|D6|3|D8|2|Medium|12|C
+Medical|↑1 Step HEAL|D6|3|D8|3|Medium|14|C
+Riot Control|↑1 Step MELEE|D6|4|D12|4|Long|16|M
+Security|↑1 Step OBSERVE|D10|3|D10|5|Long|12|C
+Spy|↑1 Step STEALTH|D12|2|D8|4|Extreme|20|M`).map(([t,s,m,h,r,p,rg,sp,sc,fx])=>({n:t+' Drone',g:'Drones',sp:sc,fx,b:'d',st:said([['',s],['maneuver',m],['hull',h],['AR',r],['SSP',p],['range',rg],['speed',sp]]),f:{dt:t,dsk:s,dMnvr:m,dHull:h,dAR:r,dSSP:p,dRng:RGA[rg],dSpeed:sp}}));
 // T.7.4.2, p.104 to 106: type, maneuver, speed on and off road, fuel, hull, armor rating, SSP, size, occupancy, carrying capacity, spec, note
 const VEL=lines(`Bicycle/Byke®|D10|*|*|2|D6|2|Personal|1|1|C|Speed and range come from an ENDURE check
 Board or Blades|D10|*|*|1|0|1|Personal|1|1|C|Speed and range come from an ENDURE check. An AGILITY roll can do stunts or dodge obstacles (+1 Style)
@@ -543,7 +551,11 @@ Motorcycle/Motocyke®|D10|12/6|D10|3|D6|3|Compact|2|2|C|Select two chase maneuve
 Scooter/Tuktuk|D8|6/2|D12|3|D6|2|Compact|3|3|C|Takes 4 upgrades
 Sedan/Hatchback|D8|10/5|D8|4|D8|3|Midsize|4|6|C|
 Sport Coupe/Muscle Car|D10|12/4|D8|4|D8|4|Midsize|5|6|C|Ignore the first vehicle crit
-Supercar|D12|15/0|D6|3|D6|5|Midsize|2|4|R|Roll two maneuver dice on Pursue/Flee in a chase`).map(([n,m,sp,fu,h,r,p,sz,o,c,sc,fx])=>({n,g:sz+' vehicles',sz,sp:sc,fx,b:'v',st:said([['maneuver',m],['speed',sp],['fuel',fu],['hull',h],['AR',r],['SSP',p],['occupancy',o],['CC',c]]),f:{vt:n,vMnvr:m,vSpeed:sp,vFuel:fu,vHull:h,vAR:r,vSSP:p,vSize:SZA[sz],vo:o,vc:c}}));
+Supercar|D12|15/0|D6|3|D6|5|Midsize|2|4|R|Roll two maneuver dice on Pursue/Flee in a chase
+Semi/Freighter|D6|8/2|D6|6|D10|4|Heavy-Duty|6|12|C|Ramming does full hull damage, not half
+Tank/AFV|D6|6/6|D6|10|D12|6|Heavy-Duty|5|12|M|Take 1 Hull damage to ignore a chase obstacle. Has the AWD/Treads upgrade
+Transit/APC|D6|8/4|D6|8|D10|4|Heavy-Duty|8|18|M|↓1 Step to the Hide maneuver, ↑1 Step to Block
+Truck/Van/SUV|D8|8/4|D8|6|D8|3|Heavy-Duty|3|12|C|Firing from it while it moves is only ↓1 Step`).map(([n,m,sp,fu,h,r,p,sz,o,c,sc,fx])=>({n,g:sz+' vehicles',sz,sp:sc,fx,b:'v',st:said([['maneuver',m],['speed',sp],['fuel',fu],['hull',h],['AR',r],['SSP',p],['occupancy',o],['CC',c]]),f:{vt:n,vMnvr:m,vSpeed:sp,vFuel:fu,vHull:h,vAR:r,vSSP:p,vSize:SZA[sz],vo:o,vc:c}}));
 // T.7.1.7, p.98. A grenade weighs 1 (T.7.1.8), and how many there are is rolled.
 const GRL=lines(`Concussion|D8|1|2|Short|Blunt|C
 Fragmentation|D8|2|1|Short|Piercing|C
@@ -558,34 +570,100 @@ Amps|Bullet Time|+1 Firewall, ↑1 Step to DATA and PERSUADE|stretch
 Stims|LuSiD|+1 Initiative, ↑1 Step to AGILITY and OBSERVE|scene
 Bennies|Equaliberty|+1 Resolve, ignore mental trauma|shift
 Combat|X-Zoom|↑1 Step to BODY and FLEX, +1 Dependency, revives or restores Health|scene`).map(([k,n,e,d])=>({n:n+' ('+k+')',g:'Drugs',fx:'D6 doses',st:e+'. Lasts a '+d}));
-// T.7.7.1, p.116: item, step, weight
-const KTL=lines(`Repair Kit, Basic|No bonus to FIX|½
-Repair Kit, Standard|↑1 Step to FIX|1
-Repair Kit, Advanced|↑2 Step to FIX|2
-Medikit, Basic|No bonus to HEAL|½
-Medikit, Standard|↑1 Step to HEAL|1
-Medikit, Advanced|↑2 Step to HEAL|2`).map(([n,fx,w])=>({n,g:/^R/.test(n)?'Repair kits':'Medikits',w,fx}));
-// Options that are one item: the kit's own wording, effect, weight (T.7.5.1 to T.7.7.1, p.110 to 116)
-const ONE=Object.fromEntries(lines(`Credchip (↑2 Cred, 1 use)|↑2 Step to Cred, 1 use|
-NanoDoc Bronze|Medical subscription, no bonus to HEAL|
-NanoDoc Silver|Medical subscription, ↑1 Step to HEAL|
-NanoDoc Gold|Medical subscription, ↑2 Step to HEAL|
-Satcomm Device|+2 Firewall, for communications only|½
-Environment Scanner|↑1 Step to OBSERVE environmental threats|1
-Modulation Mask|Opponents get ↓1 Step to OBSERVE through it|½
-Mechanical Lockpick|Avoids the ↓1 Step to AGILITY for improvised tools|½
-Holovid Unit|Sends and receives holographic messages, short range|¼
-Proximity Sensor|Active: extreme range, ↑1 Step to OBSERVE. Passive: medium range, does not reveal you|1
-Chem Extinguisher|Puts out one small fire or burning chemicals in one round|1
-Musical Instrument|↑1 Step to PERSUADE when entertaining. Weight ½ to 2: fill in yours|
-Skillchips (D6/2, Minimum 1)|D6/2 chips, at least 1, weight ¼ each. Each gives ↑2 Step to one skill for 1 scene: name the skills|
-D6 doses of X-zoom (combat drug)|D6 doses. ↑1 Step to BODY and FLEX, +1 Dependency, revives or restores Health. Lasts a scene|
-All-Nighter Prep Kit|Skip a shift of sleep once per session. Disposable pistol with 1 syringe round, LuSiD, enviro-hoodie, 2 Chock-o-Latte, Ramen-a-Minute|2
-Corporate Swag Bag|↑1 Step to PERSUADE once per session. Klean Water, Quiet in a Can, aerotaxi chip (1 trip), holovid unit, 2 packs Soygarettes|2
-G.O.O.D.ie™ Bug Out Bag|Surveillance level -1 in an arcoplex once per session. Modulation mask, 2 Exo-Bites, duct tape, Yogadapt mat, Instafix|2
-Orbital Travel Case|Surveillance or survival level -1 on the NOR once per session. Transit pass (1 way), 2 Liquorish Gum, telescope, nutrition pills, zero-G suit (D3 uses)|2
-Urban Essentials Pack|↑1 Step to STREET once per session. Smog mask, hygiene gel, bulletproof pack, NanoMaid spray, Knightly Inn code (1 night)|2
-Wasteland Survival Kit|Survival level -1 in a DMZ or wasteland once per session. Pop-up tent, gas mask, radiation tablets, 2 MREs, flare gun (3 shots)|2`).map(([n,fx,w])=>[n,{n:n.replace(/ \(.*/,'').replace(/^D6 doses of (.*)/,'$1'),fx,w}]));
+// T.7.5.1 to T.7.5.3, T.7.6.1 and T.7.7.1, p.110 to 116: item, effect, weight, cost, spec where it is not consumer
+const eq=(g,t)=>lines(t).map(([n,fx,w,c,sp])=>({n,g,fx,w,c,sp:sp||'C'}));
+const EQL=eq('Equipment',`Chem Extinguisher|Puts out one small fire or burning chemicals in one round|1|D8
+Cutting Torch|Cuts a person-sized hole in an armored door in a couple of minutes, then recharges for D6 stretches|½|D8
+Datachip|Holds information, a FACE identity or credit|¼|D8
+Datadeck|↑1 Step to DATA|1|D10
+Datajammer|Technology within medium range must pass DATA at ↓1 Step to act or be used|1|D10|M
+Datastation|-1 BPL, +2 Firewall. Hacking with it is ↓1 Step to DATA, but almost untraceable|3|
+Datatab|A tablet. Its Mesh connection can be switched off|½|D8
+Enviro-Blanket|↑1 Step to ENDURE when sleeping in bad weather|1|D8
+Environment Scanner|↑1 Step to OBSERVE environmental threats|1|D8
+Holovid Unit|Sends and receives holographic messages, short range|¼|D8
+Hoverpack|Flight for one person, ↑1 Step to AGILITY in zero-G. Recharge for a shift after D6 stretches|2|D8
+Language Chip|Speak and translate one language: name it. Needs a Multi-Translator|½|D8
+Lie Detector|↑1 Step to PERSUADE or OBSERVE when questioning someone (the book gives both)|½|D8
+Mechanical Lockpick|Avoids the ↓1 Step to AGILITY for improvised tools|½|D8
+Modulation Mask|Opponents get ↓1 Step to OBSERVE through it|½|D8
+Nanoprinter|↑1 Step to the right skill, after a stretch printing the object. Subscription roll after each print|1|D10
+Pop-up Tent|↑1 Step to ENDURE. Sleeps two. The heavy one sleeps six and weighs 2|1|D8
+Proximity Sensor|Active: extreme range, ↑1 Step to OBSERVE. Passive: medium range, does not reveal you|1|D8
+Satcomm Device|+2 Firewall, for communications only|½|D10
+Sense-Dep Suit|Halves the time needed for Taking Your Time|1|D8
+Skillchip|↑2 Step to one skill for 1 scene: name the skill. Cannot be pushed. If a check fails, ↓2 Step for a shift|¼|D8
+Sneaksuit|↑1 Step to STEALTH|1|D10|M
+Spidersuit|↑1 Step to AGILITY when climbing|1|D10|M
+Zero-G Suit|Removes the effects of zero-G|1|D10|M`).concat(eq('Archaic items',`Backpack|+2 Carrying Capacity: add it to your CC||D8
+Barbed Wire, spool|Halves movement in a zone|2|D8
+Binoculars|OBSERVE at long range without the ↓1 Step|½|D8
+Book or Journal|Spend a stretch with it to remove one Condition|½|D8
+Climbing Gear|↑1 Step to AGILITY when climbing, and another with a spidersuit|1|D8
+Compass|↑1 Step to ENDURE when navigating hazardous terrain|¼|D8
+Diving Gear|Oxygen for one shift of diving|2|D8
+Duct Tape, roll|Patches leaks, binds wounds, jury-rigs broken gear|½|D8
+Emergency Flare Gun|Three shots. A flare burns for three rounds|½|D8
+Flashlight|Removes darkness up to medium range|½|D8
+Flask|Keeps temperature-sensitive substances, after a HEAL or FIX roll|¼|D8
+Gas Mask|The filter lasts one to three days|1|D8
+Magnifying Glass|↑1 Step to OBSERVE at engaged range|½|D8
+Map|↑1 Step to STREET or STEALTH where it applies|¼|D8
+Musical Instrument|↑1 Step to PERSUADE when entertaining. Weight ½ to 2: fill in yours||D8 to D10
+Pencil|Discreet notes, or an improvised weapon|¼|D6
+Pocket Watch|+1 Rep: add it to your Rep. Cannot be hacked or jammed|¼|D8
+Telescope|↑1 Step to OBSERVE at extreme range|1|D8`),eq('Kits',`All-Nighter Prep Kit|Skip a shift of sleep once per session. Disposable pistol with 1 syringe round, LuSiD, enviro-hoodie, 2 Chock-o-Latte, Ramen-a-Minute|2|D8
+Corporate Swag Bag|↑1 Step to PERSUADE once per session. Klean Water, Quiet in a Can, aerotaxi chip (1 trip), holovid unit, 2 packs Soygarettes|2|D10
+G.O.O.D.ie™ Bug Out Bag|Surveillance level -1 in an arcoplex once per session. Modulation mask, 2 Exo-Bites, duct tape, Yogadapt mat, Instafix|2|D8
+Orbital Travel Case|Surveillance or survival level -1 on the NOR once per session. Transit pass (1 way), 2 Liquorish Gum, telescope, nutrition pills, zero-G suit (D3 uses)|2|D10
+Urban Essentials Pack|↑1 Step to STREET once per session. Smog mask, hygiene gel, bulletproof pack, NanoMaid spray, Knightly Inn code (1 night)|2|D8
+Wasteland Survival Kit|Survival level -1 in a DMZ or wasteland once per session. Pop-up tent, gas mask, radiation tablets, 2 MREs, flare gun (3 shots)|2|D8`),
+eq('Food and drink',`Alcoholucinogenic Beverages|6 pack. Mildly hallucinogenic. Addictive, but -1 stress a dose for now|1|D6 to D10
+Calffeine®|High in protein and caffeine|½|D8
+Chock-o-Latte™|4 pack, hot or cold|1|D8
+Exo-Bites®|Insect snacks|¼|D8
+Fauxtato Crisps|Lab-grown crisps|¼|D8
+Klean™ Water|Clean drinking water|1|D10
+Liquorish Gum|Alcoholic gum. Addictive, but -1 stress a dose for now|¼|D6
+Malt Soda|Carbonated drink|½|D8
+MRE|Food for one person for one day|½|D8
+Nutrition Pills|A day of food in three pills. Take with fluids|¼|D10
+Ramen-a-Minute™|Add any liquid and it cooks itself|½|D8
+"Sludge Mug"|Mystery stew. Cheap and filling|¼|D6
+Soygarettes|18 pack. Addictive, but -1 stress a dose for now|¼|D8
+Synthmeat|Nano-printed meat|½|D8`),eq('Household and lifestyle',`AR/VR Goggles|An old way into the Mesh|1|D8
+Bulletproof Pack|+1 Carrying Capacity: add it to your CC. ↑1 Step to armor rating, torso only||D8
+Dreamwave™ Pillow|Guides your sleep cycle|½|D8
+Friendly Fire®|Foldable holo-display of a fireplace|1|D8
+Hygiene Gel|Soap, shampoo and deodorant. Also usable as an explosive, like det cord|½|D8
+Modulation Furniture|Adjusts to posture and space. Weight 1 to 2 or more: fill in yours||D8
+NanoMaid™ Spray|Microdrones that clean an area|½|D8
+Quiet in a Can™|Makes a silence zone for private conversations|½|D8
+Replipet® Companion|An engineered pet. Feed it once a week||D8 to D10
+Smog Mask|Protects against local pollution|¼|D8
+Yogadapt™ Mat|Temperature-controlled massage mat|1|D8`),eq('Repair',`Spare Parts, scavenged|No bonus to FIX. One repair, and the item becomes street spec. Weight 1 to 2 or more: fill in yours||D6
+Spare Parts, refurb|↑1 Step to FIX. One repair, needs a basic repair kit or better. Weight 1 to 2 or more: fill in yours||D8
+Spare Parts, new|↑2 Step to FIX. One repair, needed for rare items. Weight 1 to 2 or more: fill in yours||D12
+Instafix|↑1 Step to FIX. Repairs metal and living tissue|½|D8
+Instafix-Go|↑1 Step to FIX. Projectiles for a light or standard firearm|¼|D8
+Repair Kit, Basic|No bonus to FIX|½|D8
+Repair Kit, Standard|↑1 Step to FIX|1|D8
+Repair Kit, Advanced|↑2 Step to FIX|2|D10
+Workshop or Repair Truck|↑3 Step to FIX. Needs the Diagnose talent||D12`),eq('Medical',`Medikit, Basic|No bonus to HEAL|½|D8
+Medikit, Standard|↑1 Step to HEAL|1|D8
+Medikit, Advanced|↑2 Step to HEAL|2|D10
+MediLab or MediVan|↑3 Step to HEAL. Needs the Diagnose talent||D12
+NanoDoc Bronze|Medical subscription, no bonus to HEAL||D8
+NanoDoc Silver|Medical subscription, ↑1 Step to HEAL||D10
+NanoDoc Gold|Medical subscription, ↑2 Step to HEAL||D12
+NanoDoc Pearl|Medical subscription, ↑3 Step to HEAL||D12+
+Bio-Scanner|Records the wearer's health, and allows HEAL help from a distance|¼|D8
+Radiation Tablets|Before a zone: its radiation counts one level lower. After: ignore the first 1 when healing radiation|¼|D8`));
+const KTL=EQL.filter(x=>/^(Repair Kit|Medikit),/.test(x.n)).map(x=>({...x,g:x.g==='Repair'?'Repair kits':'Medikits'}));
+// Options that are one item: those in the lists above, then the ones only a kit gives
+const ONE=Object.fromEntries(EQL.map(x=>[x.n,x]).concat(lines(`Credchip (↑2 Cred, 1 use)|↑2 Step to Cred, 1 use
+Skillchips (D6/2, Minimum 1)|D6/2 chips, at least 1, weight ¼ each. Each gives ↑2 Step to one skill for 1 scene: name the skills
+D6 doses of X-zoom (combat drug)|D6 doses. ↑1 Step to BODY and FLEX, +1 Dependency, revives or restores Health. Lasts a scene`).map(([n,fx])=>[n,{n:n.replace(/ \(.*/,'').replace(/^D6 doses of (.*)/,'$1'),fx}])));
 Object.assign(ONE,Object.fromEntries(ARL.map(x=>[x.n,x])),{
 'Disposable Pistol':RWL.find(x=>x.n==='Disposable Pistol'),'Camera Drone':DRL[0],
 'Partial Armor & Makeshift Shield':{...ARL[0],n:'Partial Armor & Makeshift Shield',st:'armor rating D6, shield D6 only when defending',f:{...ARL[0].f,ot:'Makeshift shield D6, only when defending'}},
@@ -599,7 +677,7 @@ if(/Syringe Rounds/.test(n))return [['Choose the weapon',wp(RWL).filter(x=>x.g==
 if(/Weapon/.test(n)){const l=wp(n.startsWith('Melee')?MWL:RWL.concat(MWL));return /x2/.test(n)?[['Choose the first light weapon',l],['Choose the second light weapon',l]]:[['Choose the weapon',l]]}
 if(/Grenades/.test(n))return [['Choose one type of grenade',GRL]];
 if(/Vehicle/.test(n))return [['Choose the vehicle',VEL.filter(x=>n.includes(x.sz))]];
-if(/Drone/.test(n))return [['Choose the drone',/^Consumer/.test(n)?DRL:DRL.filter(x=>n.includes(x.f.dt))]];
+if(/Drone/.test(n))return [['Choose the drone',/^Consumer/.test(n)?DRL.filter(x=>x.sp==='C'):DRL.filter(x=>n.includes(x.f.dt))]];
 if(/^Drug of/i.test(n))return [['Choose the drug',DUL]];
 if(/^Repair Kit/.test(n))return [['Choose the grade. The book does not say which one the kit means, so agree it with your Referee',KTL.filter(x=>/Medkit/.test(n)||x.g==='Repair kits')]];
 return []}
@@ -610,15 +688,18 @@ const KB={rw:['rwn','rwt','rwd'],mw:['mwn','mwt','mwd'],ar:['ar'],d:['dn','dt'],
 const kitFree=b=>KB[b].every(k=>!v(k))&&(b!=='ar'||['',thick()].includes(B.arr===undefined?v('arr'):B.arr));
 function kitClear(w){if(v(w.k)!==w.f[w.k])return;Object.keys(w.f).forEach(k=>{if(k!=='arr')setv(k,'');else if(B.arr!==undefined)B.arr=thick();else setv(k,thick())})}
 function kitPut(id,k,f){Object.keys(f).forEach(x=>setv(x,f[x]));B.kw.push({id,k,f})}
+// What an item's Gear row says: its numbers too, unless its own block has them.
+const gearRow=(i,x,block)=>({['gi'+i]:x.n,['ge'+i]:[block?'':x.st,x.fx].filter(Boolean).join('. '),['gs'+i]:x.w||''}),freeRow=()=>upTo(10).find(i=>!v('gi'+i)&&!v('ge'+i));
 function writeKit(){if(!B.kw)B.kw=[];const want=[];
 krows().forEach((r,i)=>{const j=B.kit[i],o=r[j];if(!o||appRow(r))return;const at=i+'|'+j,got=kitPicks(o).map((_,s)=>kitAt(i,j,s));
 if(ONE[o.item])want.push([at,ONE[o.item]]);else if(got.some(Boolean))got.forEach((x,s)=>x&&want.push([at+'|'+s+'|'+x.n,x]));else want.push([at,{n:o.item,fx:o.qty||''}])});
 const drop=f=>{B.kw=B.kw.filter(w=>{if(!f(w))return true;kitClear(w);return false})},has=id=>B.kw.some(w=>w.id===id);
 drop(w=>w.id[0]==='b'&&!want.some(([at])=>w.id==='b'+at));
 want.forEach(([at,x])=>{if(!x.b||B.kw.some(w=>w.id[0]==='b'&&w.k===KB[x.b].find(k=>x.f[k]))||!kitFree(x.b))return;if(x.b==='ar')delete B.arr;kitPut('b'+at,KB[x.b].find(k=>x.f[k]),x.f)});
-const rows=want.map(([at,x])=>{const b=has('b'+at);return ['g'+at+(b?'|b':''),x.n,[b?'':x.st,x.fx].filter(Boolean).join('. '),x.w||'']});
+const rows=want.map(([at,x])=>{const b=has('b'+at);return ['g'+at+(b?'|b':''),x,b]});
 drop(w=>w.id[0]==='g'&&!rows.some(r=>r[0]===w.id));
-rows.forEach(([id,n,fx,w])=>{if(has(id))return;const i=upTo(10).find(i=>!v('gi'+i)&&!v('ge'+i));if(i===undefined){B.msg='No free Gear row for '+n+'. Clear one on the sheet, then pick it again';return}kitPut(id,'gi'+i,{['gi'+i]:n,['ge'+i]:fx,['gs'+i]:w})})}
+rows.forEach(([id,x,b])=>{if(has(id))return;const i=freeRow();if(i===undefined){B.msg='No free Gear row for '+x.n+'. Clear one on the sheet, then pick it again';return}kitPut(id,'gi'+i,gearRow(i,x,b))})}
+const stat=x=>[said([['',SPA[x.sp]],['weight',x.w]]),x.st].filter(Boolean).join(', ');
 // A character made before the lists has the option's own words in the row of the same number.
 function oldKit(co){if(B.kw)return;const c=BD.CONC[co];B.kw=[];if(c)Object.keys(B.kit).forEach(i=>{const o=(c.kit.rows[i]||[])[B.kit[i]];if(o&&v('gi'+i)===o.item)B.kw.push({id:'g'+i+'|'+B.kit[i],k:'gi'+i,f:{['gi'+i]:o.item,['ge'+i]:o.qty||''}})})}
 const SSO=['Exile','Cop','Punk','Citizen','Corp','Elite'],STEPS=['1 Humanity','2 Status','3 Origin','4 Crew','5 Name','6 Concept','7 Pride','8 Relationships','9 Attributes','9b Lifestyle','10 Skills','11 Augments','12 Kit','13 Contacts'];
@@ -811,7 +892,6 @@ return sec(1,'Choose your starting package','Everyone starts with one of these. 
 +'<p class="n">Free at creation. Cosmetic and medical augments are not part of the starting package.</p>'},
 ()=>{if(!krows().length)return need;
 const g=krows().map((r,i)=>[r,i]).filter(([r])=>!appRow(r)),basic=APD.filter(a=>a.group==='Basic'),own=hack()&&apGrp()?APD.filter(a=>a.group===apGrp()&&a.bpl===1):[],chip=a=>`<span class="chip">${esc(a.name)} (power level ${a.bpl})</span>`,sl=apSlots();
-const stat=x=>[said([['',SPA[x.sp]],['weight',x.w]]),x.st].filter(Boolean).join(', ');
 const picks=(o,i,j)=>kitPicks(o).map(([l,xs],s)=>{const at=i+'|'+j+'|'+s,x=kitAt(i,j,s),one=(x,on)=>card('kp',at+'|'+x.n,x.n,stat(x),x.fx,on);return `<div class="kp"><h5>${esc(l)}</h5>`+(x?one(x,true)+'<p class="n">Press it again to choose another.</p>':[...new Set(xs.map(x=>x.g))].map(g=>`<p class="kg">${esc(g)}</p>`+xs.filter(x=>x.g===g).map(x=>one(x)).join('')).join(''))+'</div>'}).join('');
 return sec(1,'Starting gear','Pick one item from each row. Where the row names a kind of gear, choose which one from the core book\'s list. Its numbers go on your sheet.',g.map(([r,i],n)=>`<h4>Row ${n+1} of ${g.length}: pick one${r.length===1?' (only choice)':''}${rowDone(i)?' (done)':''}</h4>`+r.map((o,j)=>{const x=ONE[o.item],off=!!B.sl&&/datalink/i.test(o.item);return card('kit',i+'|'+j,o.item,x?stat(x):'',x?x.fx:o.qty||'',B.kit[i]===j,off,off?'You dropped your datalink to street spec in step 11.':'')+(B.kit[i]===j?picks(o,i,j):'')}).join('')).join(''))
 +sec(2,'Apps you get free','These go on the sheet automatically, one row each.',`<h4>Basic apps (everyone)</h4><div class="chips">${basic.map(chip).join('')}</div>`+(own.length?`<h4>Your ${esc(apGrp())} power level 1 apps (Hacker)</h4><div class="chips">${own.map(chip).join('')}</div>`:''))
@@ -820,7 +900,7 @@ return sec(1,'Starting gear','Pick one item from each row. Where the row names a
 ()=>nl('Contacts are people who can get you things, for favors owed or debts incurred.')+`<p>Contact Pool <b>${v('cp')}</b>. Spend it on new contacts, favors or rank increases. Rank 1 to 3 costs 1 point each, VIPs are always rank 3, some contacts need a minimum Rep or a PC type in the crew.</p>`+[0,1,2,3,4,5].map(i=>ftxt('cn'+i,'Contact '+(i+1))).join('')];
 const PN=document.createElement('aside');PN.id='bld';PN.innerHTML='<div class="bh"><b>BUILD CHARACTER</b><button data-a="close">Close</button></div><div class="bc"></div><div class="bb"></div><div class="bf"><button data-a="back">Back</button><button data-a="restart">Restart</button><button data-a="next">Next</button></div>';document.body.append(PN);
 const Q=s=>PN.querySelector(s);
-onLoaded=()=>{PN.classList.remove('open');document.body.classList.remove('bo')};
+onLoaded=()=>{GD.close();PN.classList.remove('open');document.body.classList.remove('bo')};
 const showStep=()=>{const c=Q('.bc'),b=Q('.bc .on');c.scrollLeft=b.offsetLeft-c.offsetLeft-(c.clientWidth-b.offsetWidth)/2}; // the current step, where the steps are one row
 let shown=-1; // the step on screen: a new one starts at its top, where its explanation is
 function render(){Q('.bc').innerHTML=STEPS.map((s,i)=>`<button data-a="go" data-p="${i}" class="${i===B.s?'on ':''}${OK[i]()?'ok':''}">${s}</button>`).join('');showStep();Q('.bb').innerHTML=(B.msg?`<p class="m">${esc(B.msg)}</p>`:'')+R[B.s]();terms();if(B.s!==shown){Q('.bb').scrollTop=0;shown=B.s}Q('[data-a="next"]').textContent=B.s===STEPS.length-1?'Finish':'Next'}
@@ -864,6 +944,37 @@ if(d.f&&t.tagName==='INPUT'){setv(d.f,t.value);sync();recalc();PN.querySelectorA
 B.msg='';if(d.f)setv(d.f,t.value);else if(d.rel!==undefined){const i=+d.rel;if(t.value!=='')setv('rr'+i,BD.CONC[v('co')].relationships[+t.value].replace('___',v('rp'+i)||'___'))}else if(d.t)setv(d.t,t.checked);else if(d.gt!==undefined)setGt(t.value);sync();recalc();adv(was);render();save()};
 document.getElementById('bb').onclick=()=>{if(!B.a){if(!confirm('Start a new character? This clears the sheet.'))return;apply({},1);B.a=1;sync();save()}
 ringDrop();showView('full');const i=OK.findIndex(f=>!f());B.s=i<0?STEPS.length-1:i;PN.classList.add('open');document.body.classList.add('bo');render()};
+// Add gear: anything in the book's lists, on the finished sheet, in Edit or Play. It shows the book's cost but never rolls credit or changes Cred.
+// It writes like the builder (a Gear row, and the item's own block if that is empty) but is not in B.kw, so the builder treats it as the player's.
+const SPC={S:'D6',C:'D8',M:'D10',R:'D12'},CST={Improvised:'0',Staff:'D8','Companion/Pet Drone':'D6','Bicycle/Byke®':'D6','Board or Blades':'D6','Sport Coupe/Muscle Car':'D10','Semi/Freighter':'D10','Tank/AFV':'D12','Standard Armor':'D10','Heavy Armor':'D12'};
+// T.7.1.7 and T.7.1.8, p.98 to 99: type, blast, damage, CT, radius, feature, spec, weight, cost, SSP
+const BXL=lines(`Homemade Explosive|D6||2|Short|Random grenade effect|S|1|D6|
+Det Cord/Putty|D8|3|1|Short|Placed. Thin walls, normal vehicles|C|½|D8|2
+Breach Charge|D10|4|1|Medium|Placed. Thick walls, heavy vehicles|M|2|D10|3
+Satchel Bomb|D12|5|1|Medium|Placed. Entire buildings, bridges|M|3|D12|5
+Low-Yield Nuke|D12 x2|7|1|Long|Extreme radiation. Too heavy to carry, needs a vehicle|R||D12+|7`).map(([n,bl,d,c,r,fx,sp,w,co,p])=>({n,g:'Bulk explosives',sp,w,c:co,fx,st:said([['blast',bl],['damage',d],['CT',c],['radius',r],['SSP',p]])}));
+// T.7.2.1, p.99: what is used with armor
+const SHL=lines(`Weapon Harness|For bulky weapons. ↑1 Step to armor rating, stacks with armor|M||D8
+Makeshift Shield|Armor rating D6, only when defending|S||D6
+Riot Shield|Armor rating D8|C||D8
+Combat Shield|Armor rating D10. ↓1 Step to AGILITY, stacks with armor penalties|M|2|D10`).map(([n,fx,sp,w,c])=>({n,g:'Shields and harness',fx,sp,w,c}));
+const ALL=[...RWL,...MWL,...GRL.map(x=>({...x,n:x.n.slice(0,-1),w:'1',fx:''})),...BXL,...ARL,...SHL,...DRL,...VEL,...EQL,...DUL.map(x=>({...x,fx:'1 dose',c:/Combat/.test(x.n)?'D10':'D8'}))].map(x=>({...x,c:x.c===undefined?CST[x.n]||SPC[x.sp]:x.c}));
+const GSETS=[...new Set(ALL.map(x=>x.g))],BXN={rw:'Ranged weapon',mw:'Melee weapon',ar:'Armor',d:'Drone',v:'Vehicle'};
+const GD=document.createElement('dialog');GD.id='gad';GD.setAttribute('aria-label','Add gear');
+GD.innerHTML=`<div class="gh"><b>ADD GEAR</b><button type="button" data-g="close">Close</button></div><div class="gf"><label>List<select>${GSETS.map(g=>`<option>${g}</option>`).join('')}</select></label><label>Search every list<input type="search" autocomplete="off"></label></div><p class="gm" role="status"></p><div class="gl"></div>`;document.body.append(GD);
+const gq=x=>GD.querySelector(x);let gundo=null;
+function gearList(){const t=gq('input').value.trim().toLowerCase(),l=ALL.filter(x=>t?(x.n+' '+x.g).toLowerCase().includes(t):x.g===gq('select').value);
+gq('.gl').innerHTML=l.length?[...new Set(l.map(x=>x.g))].map(g=>`<h4>${esc(g)}</h4>`+l.filter(x=>x.g===g).map(x=>card('gear',x.n,x.n,[stat(x),x.c&&'cost '+x.c].filter(Boolean).join(', '),x.fx)).join('')).join(''):'<p>Nothing in the lists matches. You can still write it in a Gear row yourself.</p>'}
+const gearSay=(t,undo)=>{gq('.gm').innerHTML=esc(t)+(undo?' <button type="button" data-g="undo">Undo</button>':'')};
+function openGear(){gundo=null;gq('input').value='';gearSay('Press an item to add it to the sheet. The cost is what the book asks you to roll: this does not roll it or change your Cred.');gearList();GD.showModal();gq('.gl').scrollTop=0}
+function addGear(x){const i=freeRow();if(i===undefined){gundo=null;gearSay('All 10 Gear rows are in use. Clear one on the full sheet first.');return}
+const block=!!x.b&&kitFree(x.b),f={...(block?x.f:{}),...gearRow(i,x,block)};gundo={n:x.n,was:Object.keys(f).map(k=>[k,v(k)]),arr:B.arr};
+if(block&&x.b==='ar')delete B.arr;Object.keys(f).forEach(k=>setv(k,f[k]));if(block&&x.b==='ar')subArmor();
+gearSay('Added '+x.n+' to Gear row '+(i+1)+(block?' and the '+BXN[x.b]+' box':x.b?'. The '+BXN[x.b]+' box is taken, so its numbers are in the row':'')+'.',true)}
+function undoGear(){const u=gundo;gundo=null;if(!u)return;u.was.forEach(([k,x])=>setv(k,x));if(u.arr===undefined)delete B.arr;else B.arr=u.arr;save();gearSay('Took '+u.n+' off again.')}
+GD.onclick=e=>{const b=e.target.closest('button');if(!b){if(e.target===GD)GD.close();return}if(b.dataset.g==='close')GD.close();else if(b.dataset.g==='undo'){undoGear();gq('[data-g=close]').focus()}else if(b.dataset.a==='gear'){addGear(ALL.find(x=>x.n===b.dataset.p));save()}};
+gq('select').onchange=()=>{gq('input').value='';gearList();gq('.gl').scrollTop=0};gq('input').oninput=gearList;
+document.addEventListener('click',e=>{if(e.target.closest('[data-gear]'))openGear()});
 // Condensed view: the fields a player needs in play, on one page (docs/adr/0007). It holds no data: text comes from the full sheet's
 // fields, its buttons click the full sheet's own boxes, and it has no data-k, so it is never saved. data-r names what a host may roll.
 // What each talent does, in a few words, from the rulebook (abilities p.66 to 67, professional p.68 to 70, general p.71).
@@ -975,7 +1086,7 @@ P0.innerHTML=`<div class="bh0"><div><h1>${esc(v('name')||'Unnamed')}</h1>${line(
 <div class="at0">${A.map(a=>{const c=isOn(a+'c'),d=c?stepDown(v(a)):v(a);return `<div><div class="big" data-r="${a}">${a.toUpperCase()}${die(DICE.includes(d)?d:'-')}</div>${ATT[a].map(x=>{const t=document.getElementById('tg_'+x).textContent;return `<div class="s0" data-r="${x}">${skn(x)}${t?' '+t:''}<u></u>${die(v(x)||'-')}</div>`}).join('')}<button class="cond" data-b="${a}c" aria-pressed="${c}">${CN[a]}</button></div>`}).join('')}</div>
 <div class="mid"><div class="vt">${Object.keys(DOWN).map(k=>{const n=DOWN[k][1];return v(k)===''?vital(n,'-'):vital(n,left(k),v(k),'Lose 1 '+n,'Regain 1 '+n,k,k==='fw'?'firewall':'')}).join('')}${vital('Armor',v('arr')||'-','','','','','armor')}${vital('Style',styleN(),'','Spend 1 Style','Gain 1 Style','st')}</div>
 <div class="tx"><div class="s0" data-r="mv">MANEUVERABILITY / DRIVE${document.getElementById('tg_mv').textContent?' '+document.getElementById('tg_mv').textContent:''}<u></u>${die(v('mv'))}</div>${h0('Talents')}${talents.join('')||'None yet'}${h0('Augments')}${aug.join('')||'None yet'}
-<div class="eq">${h0('Equipment')}<div>${bits([['Rep',v('rep')],['Lifestyle',v('ls')]])} <span class="rl" data-r="credit">Cred <b>${esc(v('cred'))}</b></span></div>${wpn('rw','Ranged')}${wpn('mw','Melee')}${armor}${list('Gear',gear)}${list('Apps',apps.length?[apps.join(', ')]:[])}${ride('d','Drone')}${ride('v','Vehicle')}</div></div></div>`;
+<div class="eq">${h0('Equipment')}<div>${bits([['Rep',v('rep')],['Lifestyle',v('ls')]])} <span class="rl" data-r="credit">Cred <b>${esc(v('cred'))}</b></span></div>${wpn('rw','Ranged')}${wpn('mw','Melee')}${armor}${list('Gear',gear)}${list('Apps',apps.length?[apps.join(', ')]:[])}${ride('d','Drone')}${ride('v','Vehicle')}<button type="button" data-gear>Add gear</button></div></div></div>`;
 if(f){const b=P0.querySelector('[data-b="'+f+'"]'),n=b&&b.disabled?b.parentNode.querySelector('button:not(:disabled)'):b;if(n)n.focus()}} // redrawn under the keyboard: stay on the same button
 P0.onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;const k=b.dataset.b,up=k.endsWith('+');if(!up&&!k.endsWith('-')){$k(k).click();return}
 const p=k.slice(0,-1),st=p==='st',t=st?'st':DOWN[p][0],r=range(st?10:Math.min(10,num(v(p)))),tick=st===up,i=(tick?r:r.reverse()).find(i=>isOn(t+i)!==tick);if(i!==undefined)$k(t+i).click()}; // losing Health ticks a box, gaining Style ticks one
