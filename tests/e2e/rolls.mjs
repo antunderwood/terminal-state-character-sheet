@@ -18,7 +18,7 @@ try {
   const page = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
 o.buttons=document.querySelectorAll('.ts-roll-btn').length;o.mode=document.querySelector('#ts-mode [aria-pressed="true"]').textContent;
-o.idle=id('ts-dice').offsetHeight;o.width=id('ts-dice').offsetWidth;o.trayHidden=id('ts-dice-tray').hidden;o.how=!!id('ts-dice-how').offsetHeight;
+o.idle=id('ts-dice').offsetHeight;o.width=id('ts-dice').offsetWidth;o.trayHidden=id('ts-dice-tray').hidden;o.how=!!id('ts-dice-how').offsetHeight;o.style=!id('ts-dice-options').open&&id('ts-dice-style-up').offsetHeight>0;o.styleSays=id('ts-dice-style-line').textContent;
 o.result=await roll('melee');o.howGone=!id('ts-dice-how').offsetHeight;
 for(let i=0;i<20&&!document.querySelector('#ts-roll-push-slot .ts-roll-push');i++)await roll('melee');
 o.pushOffered=!!document.querySelector('#ts-roll-push-slot .ts-roll-push');o.cost=id('ts-push-cost').offsetHeight>0;o.failed=id('ts-dice-head').textContent!=='Failed'||/you need 6 or higher/.test(id('ts-dice-detail').textContent);
@@ -30,7 +30,8 @@ id('ts-roll-log-btn').click();await w(1000);
 o.logText=id('ts-roll-log').textContent;o.logHtml=id('ts-roll-log').innerHTML;
 `);
   check("there are no Roll buttons and an Edit link opens in Play", page.buttons === 0 && page.mode === "Play", page);
-  check("before a roll the panel is a small strip that says how to roll", page.trayHidden && page.how && page.idle < 95 && page.width <= 330, page);
+  check("before a roll the panel is a small strip that says how to roll", page.trayHidden && page.how && page.idle < 140 && page.width <= 330, page);
+  check("Style can be spent without unfolding anything, and says it adds a success", page.style && /1 success each/.test(page.styleSays), page);
   check("one click rolls the Wounded attribute (D8), the skill (D10) and the weapon die (D8)", /MELEE: D10 = \d+, D8 = \d+, weapon D8 = \d+/.test(page.result), page);
   check("a Push button is offered and the outcome is shown as text", page.pushOffered && /MELEE pushed: /.test(page.pushed), page);
   check("a push says what it costs, and a failure what was needed", page.cost && page.failed && page.howGone, page);
