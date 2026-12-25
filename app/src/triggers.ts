@@ -85,9 +85,10 @@ export const DEBRIEF = {
 } as const;
 export const PAY_QUESTION = 4;
 
-// Whether the job's payout beats the Pay Rate (PROXIE p.19). lie 4 is "The payment doesn't exist."
-export function payHint(payout: number, lie: number): string {
+// Whether the job's payout beats the Pay Rate (PROXIE p.19). lie 4 is "The payment doesn't exist." A job the player made up has no payout roll.
+export function payHint(payout: number | null, lie: number): string {
   if (lie === 4) return "No: the payment did not exist.";
+  if (payout === null) return "Judge it by the pay you wrote down, or ask PROXIE.";
   if (payout <= 3) return "No: short pay and fair rates do not clear it.";
   if (payout === 4 || payout === 10) return "Yes: this payout clears it.";
   if (payout === 8) return "Only if you kept it quiet.";

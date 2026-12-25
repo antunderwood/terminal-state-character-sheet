@@ -12,7 +12,7 @@ import { TABLE_DICE, mergeNotes, readRange, tableTotal, type Aid, type Secret, t
 import { SECTORS } from "./sectors";
 import { MAX_BACKUP_CHARS, backupOf, readBackup, viewerStory } from "./share";
 import { DEBRIEF, PAY_QUESTION, TRIGGERS, payHint } from "./triggers";
-import { ARMED_AT, CONFIDENCES, JOB_DICE, MAX_METER, MAX_SENTIENCE, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, jobTarget, pushDie, readJob, readPush, readQuery, relevantMeter, rollDie, searchKeywords, stepDown, stepUp, systemSpend, type Confidence, type JobOffer, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
+import { ARMED_AT, CONFIDENCES, JOB_DICE, MAX_METER, MAX_SENTIENCE, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, jobName, jobTarget, ownJob, pushDie, readJob, readPush, readQuery, relevantMeter, rollDie, searchKeywords, stepDown, stepUp, systemSpend, type Confidence, type JobOffer, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
 import { DOCTRINES, EDGE_SPENDS, JOB_LIES, PROFILES, type DoctrineTable, type SpendContext } from "./proxie-tables";
 import type { DieSize, RollRequest, RollResult } from "./roll";
 import { random } from "./rolls";
@@ -444,11 +444,26 @@ async function jobEvent(env: Env, adventure: Adventure, kind: EventKind, data: o
   return Response.json({ ...((await response.json()) as object), job: await currentJob(env, adventure.id), ...(change.also && { items: (await readStory(env, adventure, 0)).items }) }, { status: 201 });
 }
 
+// The player's own job in place of a rolled one. From here on it is a job like any other.
+function readOwnJob(value: unknown): JobOffer | Response {
+  const own = (value ?? {}) as Record<string, unknown>;
+  const text = (field: string, max: number) => (own[field] === undefined ? "" : typeof own[field] === "string" && own[field].trim().length <= max ? own[field].trim() : null);
+  const [ask, client, payout] = [text("ask", 100), text("client", 200), text("payout", 200)];
+  if (!ask) return error(400, "Say what the job is, in 1 to 100 characters");
+  if (client === null || payout === null) return error(400, "client and payout must be up to 200 characters");
+  const sector = own.sector === undefined ? null : SECTORS.find((s) => s.number === own.sector);
+  return sector === undefined ? error(400, "Unknown sector") : ownJob(ask, client, sector, payout);
+}
+
 async function offerJob(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
   const stop = blocked(adventure);
   if (stop) return stop;
   const job = await currentJob(env, adventure.id);
   if (job && !job.finished) return error(409, job.taken ? "Finish the job you have first" : "Take the offer or turn it down first");
+  if (body.own !== undefined) {
+    const offer = readOwnJob(body.own);
+    return offer instanceof Response ? offer : jobEvent(env, adventure, "job", offer);
+  }
   const values = rollOrTyped(JOB_DICE, body.typed);
   if (values instanceof Response) return values;
   return jobEvent(env, adventure, "job", { ...readJob(values), typed: body.typed != null });
@@ -456,6 +471,7 @@ async function offerJob(env: Env, adventure: Adventure, body: Record<string, unk
 
 // If no meaning for the target lands, it is rolled once more, but only once (p.15). The offer's own entry changes.
 async function rerollTarget(env: Env, adventure: Adventure, job: Job, body: Record<string, unknown>): Promise<Response> {
+  if (job.offer.own) return error(409, "Only a rolled job has a target to roll again");
   const values = rollOrTyped([6, 6], body.typed);
   if (values instanceof Response) return values;
   const data = { ...job.offer, target: jobTarget(values[0], values[1]), firstTarget: job.offer.target.word };
@@ -471,13 +487,15 @@ async function takeJob(env: Env, adventure: Adventure, job: Job, body: Record<st
   if (body.meters !== undefined && typeof body.meters !== "boolean") return error(400, "meters must be true or false");
   const values = rollOrTyped([10], body.typed);
   if (values instanceof Response) return values;
-  const { client, ask, location } = job.offer;
-  const sector = SECTORS.find((s) => s.number === location.sector)!;
-  const meters = body.meters === true ? { surveillance: sector.surveillance, survival: sector.survival } : undefined;
+  const { client, location } = job.offer;
+  const name = jobName(job.offer);
+  const sector = SECTORS.find((s) => s.number === location?.sector);
+  if (body.meters === true && !sector) return error(400, "This job has no sector to set the meters from");
+  const meters = body.meters === true && sector ? { surveillance: sector.surveillance, survival: sector.survival } : undefined;
   const also = [
-    insertItem(env, adventure, crypto.randomUUID(), "cast", `Client: ${client.text}`),
-    insertItem(env, adventure, crypto.randomUUID(), "thread", `${ask.name}, ${location.name}: who is the client, and what do they really want?`),
-    insertItem(env, adventure, crypto.randomUUID(), "thread", `${ask.name}, ${location.name}: why you?`),
+    ...(client.text ? [insertItem(env, adventure, crypto.randomUUID(), "cast", `Client: ${client.text}`)] : []),
+    insertItem(env, adventure, crypto.randomUUID(), "thread", `${name}: who is the client, and what do they really want?`),
+    insertItem(env, adventure, crypto.randomUUID(), "thread", `${name}: why you?`),
   ];
   return jobEvent(env, adventure, "take", { jobId: job.id, lie: { roll: values[0], text: JOB_LIES[values[0] - 1] }, typed: body.typed != null, ...(meters && { meters, from: { surveillance: adventure.surveillance, survival: adventure.survival } }) }, { ...(meters && { meters }), also });
 }
@@ -492,9 +510,9 @@ async function changeJob(env: Env, adventure: Adventure, id: string, verb: "targ
   if (verb === "target") return rerollTarget(env, adventure, job, body);
   if (verb === "take") return takeJob(env, adventure, job, body);
   if (verb === "surface") return job.taken!.surfaced ? error(409, "The lie is already out") : jobEvent(env, adventure, "surface", { jobId: id, lie: job.taken!.lie });
-  const data = { jobId: id, ask: job.offer.ask.name, place: job.offer.location.name };
+  const data = { jobId: id, ask: job.offer.ask.name, place: job.offer.location?.name ?? "" };
   // Clients remember, so an offer turned down is a thread too (p.14).
-  return jobEvent(env, adventure, verb, data, verb === "decline" ? { also: [insertItem(env, adventure, crypto.randomUUID(), "thread", `Turned down: ${data.ask}, ${data.place}. The client remembers.`)] } : {});
+  return jobEvent(env, adventure, verb, data, verb === "decline" ? { also: [insertItem(env, adventure, crypto.randomUUID(), "thread", `Turned down: ${jobName(job.offer)}. The client remembers.`)] } : {});
 }
 
 // Once per job: the core book's questions, answered by the player, for each character (p.19). The result goes on the sheet by hand.
@@ -513,7 +531,7 @@ async function debrief(env: Env, adventure: Adventure, job: Job, body: Record<st
   }
   // Deferred pay still earns nothing, and stays a thread (p.19).
   const owed = job.offer.payout.roll === 9 && job.taken!.lie.roll !== 4 && !answers.some((a) => (a.rep as number[]).includes(PAY_QUESTION));
-  return jobEvent(env, adventure, "debrief", { jobId: job.id, members }, owed ? { also: [insertItem(env, adventure, crypto.randomUUID(), "thread", `Deferred pay for ${job.offer.ask.name}, ${job.offer.location.name}. When it arrives: Rep +1.`)] } : {});
+  return jobEvent(env, adventure, "debrief", { jobId: job.id, members }, owed ? { also: [insertItem(env, adventure, crypto.randomUUID(), "thread", `Deferred pay for ${jobName(job.offer)}. When it arrives: Rep +1.`)] } : {});
 }
 
 type LastScene = { seq: number; downtime: boolean; closed: boolean };

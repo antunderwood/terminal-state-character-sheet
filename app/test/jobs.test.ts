@@ -128,6 +128,37 @@ describe("jobs (pp.14 to 16)", () => {
     expect((await api("POST", "/jobs")).status).toBe(201);
   });
 
+  it("takes the player's own job through the same steps, lie, meters, lists and debrief", async () => {
+    const api = await adventure();
+    const { status, body } = await api("POST", "/jobs", { own: { ask: " Get the *chip* back ", client: "Odalys", sector: 15, payout: "Debt cleared" } });
+    expect(status).toBe(201);
+    expect(body.event.data).toMatchObject({ own: true, client: { text: "Odalys" }, ask: { name: "Get the *chip* back" }, target: null, location: { name: "The Hollows", district: "Harney", sector: 15 }, payout: { roll: null, text: "Debt cleared" } });
+    const { id } = body.event;
+    expect((await api("POST", `/jobs/${id}/target`)).status).toBe(409);
+    const taken = (await api("POST", `/jobs/${id}/take`, { typed: [5], meters: true })).body;
+    expect(taken).toMatchObject({ surveillance: 0, survival: 2, job: { taken: { lie: { roll: 5 } } } }); // core p.212
+    expect(taken.items.map((i: any) => i.text)).toEqual(["Client: Odalys", "Get the *chip* back, The Hollows: who is the client, and what do they really want?", "Get the *chip* back, The Hollows: why you?"]);
+    expect((await api("POST", `/jobs/${id}/finish`)).body.job.finished.pay).toMatch(/pay you wrote down/);
+    expect((await api("POST", `/jobs/${id}/debrief`, { members: [{ ap: [0], rep: [] }] })).status).toBe(201);
+    const { markdown } = (await api("GET", "/markdown")).body;
+    expect(markdown).toContain("> **A job of your own.**\n>\n> - Client: Odalys\n> - Ask: Get the \\*chip\\* back\n> - Location: The Hollows, Harney\n> - Payout: Debt cleared");
+    expect(markdown).toContain("Job finished: Get the \\*chip\\* back, The Hollows.");
+  });
+
+  it("needs only the ask for the player's own job", async () => {
+    const api = await adventure();
+    for (const own of [null, "x", {}, { ask: " " }, { ask: "x".repeat(101) }, { ask: 1 }, { ask: "a", client: 1 }, { ask: "a", payout: "x".repeat(201) }, { ask: "a", sector: 17 }, { ask: "a", sector: "1" }]) expect((await api("POST", "/jobs", { own })).status).toBe(400);
+    const { id } = (await api("POST", "/jobs", { own: { ask: "Find my sister" } })).body.event;
+    expect((await api("POST", `/jobs/${id}/take`, { meters: true })).status).toBe(400);
+    const { body } = await api("POST", `/jobs/${id}/take`, { typed: [4] });
+    expect(body.items.map((i: any) => i.text)).toEqual(["Find my sister: who is the client, and what do they really want?", "Find my sister: why you?"]);
+    const done = (await api("POST", `/jobs/${id}/finish`)).body;
+    expect(done).toMatchObject({ event: { data: { ask: "Find my sister", place: "" } }, job: { finished: { pay: "No: the payment did not exist." } } });
+    const { markdown } = (await api("GET", "/markdown")).body;
+    expect(markdown).toContain("> **A job of your own.**\n>\n> - Ask: Find my sister\n");
+    expect(markdown).toContain("Job finished: Find my sister.");
+  });
+
   it("belongs to its own adventure", async () => {
     const [one, two] = [await adventure(), await adventure()];
     const { id } = (await one("POST", "/jobs")).body.event;

@@ -257,7 +257,7 @@ The one Query every scene starts with: does it begin the way the player expects?
 An Adventure's two lists: open questions and debts, and the people met, each with a name, an attitude and a location.
 
 **Job**:
-What an Adventure's crew is hired to do: client, ask, target, location and payout. An offer until it is taken or turned down.
+What an Adventure's crew is hired to do: client, ask, target, location and payout. An offer until it is taken or turned down. Rolled by PROXIE, or made up by the player, who then takes it at once.
 
 **Lie**:
 What a Job's briefing hides. Rolled when the Job is taken, known to the player at once, and held out of the story until it surfaces.
