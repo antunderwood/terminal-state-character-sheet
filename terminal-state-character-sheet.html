@@ -81,7 +81,7 @@ input:focus{background:#eee;outline:0}
 #gad{width:min(640px,100%);height:min(860px,100%);max-width:none;max-height:none;padding:0;border:2px solid var(--ink);background:#fff;color:var(--ink);font:400 14px/1.4 Orbitron,sans-serif}#gad[open]{display:flex;flex-direction:column}#gad::backdrop{background:#0008}
 #gad .gh{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--ink);color:#fff}#gad .gf{display:flex;flex-wrap:wrap;gap:10px;padding:12px 14px 0}#gad .gf label{flex:1 1 200px;font-weight:600}#gad .gf select,#gad .gf input{display:block;width:100%;height:40px;margin-top:2px;padding:5px;border:1px solid var(--ink);background:#fff;font:400 14px Orbitron,sans-serif}
 #gad .gm{margin:10px 14px;min-height:40px}#gad .gl{flex:1;overflow:auto;padding:0 14px 14px;border-top:1px solid #ccc}#gad h4{margin:14px 0 4px}#gad button:not(.card),.gb{font:600 12px Orbitron,sans-serif;background:#fff;color:var(--ink);border:1px solid var(--ink);min-height:36px;padding:4px 12px;cursor:pointer}.gb{margin-right:auto}#gad button.card:hover{border-color:var(--ink)}#gad :focus-visible,.gb:focus-visible{outline:3px solid var(--ac);outline-offset:1px}
-#bld .kp{border-left:5px solid var(--ink);padding-left:10px;margin:4px 0 14px}#bld .kp h5{margin:8px 0 4px;font:700 12px/1.4 Orbitron,sans-serif}#bld .kg{font-weight:600;margin:10px 0 0}
+#gad .n{margin:4px 0;opacity:.8;font-size:12px}:is(#bld,#gad) .kp{border-left:5px solid var(--ink);padding-left:10px;margin:4px 0 14px}:is(#bld,#gad) .kp h5{margin:8px 0 4px;font:700 12px/1.4 Orbitron,sans-serif}:is(#bld,#gad) .kg{font-weight:600;margin:10px 0 0}
 #bld button.card.sug{border-color:var(--ink);box-shadow:inset 8px 0 0 var(--ink);padding-left:18px}
 #bld .chips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}#bld .chip{border:1px solid var(--ink);border-radius:10px;padding:2px 8px;font-size:11px}#bld .ag{margin:6px 0}#bld .ag .n{display:block;margin:0 4px}
 #bld .ah2,#bld .ah4{margin:14px 0 2px;border-bottom:1px solid #999}
@@ -661,6 +661,14 @@ NanoDoc Pearl|Medical subscription, ↑3 Step to HEAL||D12+
 Bio-Scanner|Records the wearer's health, and allows HEAL help from a distance|¼|D8
 Radiation Tablets|Before a zone: its radiation counts one level lower. After: ignore the first 1 when healing radiation|¼|D8`));
 const KTL=EQL.filter(x=>/^(Repair Kit|Medikit),/.test(x.n)).map(x=>({...x,g:x.g==='Repair'?'Repair kits':'Medikits'}));
+// The book's example loadouts, p.92 and 96: weapons with upgrades already fitted
+const RDG='Ready-made weapons',RDY=lines(`12-Gauge Flamethrower|3|2|D10|D8|Medium|Light|½|1-2H|C|Incendiary|Fires a cone|Sawed-off|D8
+Kinetic Railgun|3|2|D8|1|Extreme|Heavy|2|2H|M|Explosive, Force|Blast D8, radius Short|Dual Purpose|D12
+Pair of Machine Pistols|3 (x2)|3|D10|D10|Medium|Standard|1|2H|C||Capable of full-auto fire|Automatic, High-Capacity|D8
+Sniper Rifle|3|2|D12|1|Extreme|Standard|1|1-2H|C|Standard|Silenced: can be fired while using STEALTH. No penalty at medium range, ↓1 Step at long|Lengthened, Silenced, Single Shot|D10`).map(a=>({...gun(RDG)(a),c:a[13]})).concat(lines(`Chainsword|4/3|3|D10|Short|Standard|1|1-2H|Slashing|S|Armor rating of the target counts 2 lower. Damage 3 if it has no armor. Not silenced|Chainsaw, Vibro|D6
+Giga-Knux|3|3|D10|Engaged|Standard|1|1H|Blunt|C|Damage goes to Firewall or SSP, roll Crit on mental trauma|Oversized, EM Pulse|D10
+Mono-Naginata|3|3|D10|Short|Heavy|2|2H|Slashing, Long|R|Automatic Crit on a successful attack|Combination, Monomolecular|D12+
+Taser Baton|2|3|D6|Engaged|Light|½|1H|Blunt, Stress damage|C|Roll Crit on mental trauma|Collapsible, Stun|D8`).map(a=>({...blade(a),g:RDG,c:a[12]})));
 // Options that are one item: those in the lists above, then the ones only a kit gives
 const ONE=Object.fromEntries(EQL.map(x=>[x.n,x]).concat(lines(`Credchip (↑2 Cred, 1 use)|↑2 Step to Cred, 1 use
 Skillchips (D6/2, Minimum 1)|D6/2 chips, at least 1, weight ¼ each. Each gives ↑2 Step to one skill for 1 scene: name the skills
@@ -668,21 +676,21 @@ D6 doses of X-zoom (combat drug)|D6 doses. ↑1 Step to BODY and FLEX, +1 Depend
 Object.assign(ONE,Object.fromEntries(ARL.map(x=>[x.n,x])),{
 'Disposable Pistol':RWL.find(x=>x.n==='Disposable Pistol'),'Camera Drone':DRL[0],
 'Partial Armor & Makeshift Shield':{...ARL[0],n:'Partial Armor & Makeshift Shield',st:'armor rating D6, shield D6 only when defending',f:{...ARL[0].f,ot:'Makeshift shield D6, only when defending'}},
-// the two example loadouts the kits name, p.92 and 96
-'Taser Baton':blade(['Taser Baton','2','3','D6','Engaged','Light','½','1H','Blunt, Stress damage','C','Roll Crit on mental trauma','Collapsible, Stun']),
-'Sniper Rifle':gun('')(['Sniper Rifle','3','2','D12','1','Extreme','Standard','1','1-2H','C','Standard','Silenced: can be fired while using STEALTH. No penalty at medium range, ↓1 Step at long','Lengthened, Silenced, Single Shot'])});
+'Taser Baton':RDY.find(x=>x.n==='Taser Baton'),'Sniper Rifle':RDY.find(x=>x.n==='Sniper Rifle')});
 // The lists an option lets you pick from, one entry for each pick. The book's own example takes a tiny weapon as a light one (p.118).
 function kitPicks(o){const n=o.item,wp=a=>a.filter(x=>(n.startsWith('Melee')||n.includes(x.sz)||(x.sz==='Tiny'&&n.includes('Light'))));
 if(ONE[n])return [];
 if(/Syringe Rounds/.test(n))return [['Choose the weapon',wp(RWL).filter(x=>x.g==='Ranged weapons').map(x=>({...x,st:x.st.replace('loads Standard','loads Syringe'),f:{...x.f,rwf:'Syringe'}}))]];
-if(/Weapon/.test(n)){const l=wp(n.startsWith('Melee')?MWL:RWL.concat(MWL));return /x2/.test(n)?[['Choose the first light weapon',l],['Choose the second light weapon',l]]:[['Choose the weapon',l]]}
+if(/Weapon/.test(n)){const l=wp(n.startsWith('Melee')?MWL.concat(RDY.filter(x=>x.b==='mw')):RWL.concat(MWL,RDY)).filter(x=>x.sp!=='R');return /x2/.test(n)?[['Choose the first light weapon',l],['Choose the second light weapon',l]]:[['Choose the weapon',l]]}
 if(/Grenades/.test(n))return [['Choose one type of grenade',GRL]];
 if(/Vehicle/.test(n))return [['Choose the vehicle',VEL.filter(x=>n.includes(x.sz))]];
 if(/Drone/.test(n))return [['Choose the drone',/^Consumer/.test(n)?DRL.filter(x=>x.sp==='C'):DRL.filter(x=>n.includes(x.f.dt))]];
 if(/^Drug of/i.test(n))return [['Choose the drug',DUL]];
+if(/^Assorted Drugs/.test(n))return [['Choose at least two. Roll 2D6 for the doses and split them as you like',DUL.concat({n:'Antitoxin',g:'Antitoxins',fx:'Halts a toxin. A HEAL roll then reverses its effects'}),2]];
 if(/^Repair Kit/.test(n))return [['Choose the grade. The book does not say which one the kit means, so agree it with your Referee',KTL.filter(x=>/Medkit/.test(n)||x.g==='Repair kits')]];
 return []}
-const kitAt=(i,j,s)=>{const o=((krows()[i]||[])[j]),l=o&&kitPicks(o)[s];return l&&l[1].find(x=>x.n===B.kp[i+'|'+j+'|'+s])},rowDone=i=>B.kit[i]!==undefined&&!!krows()[i]&&kitPicks(krows()[i][B.kit[i]]).every((_,s)=>kitAt(i,B.kit[i],s));
+const kitAt=(i,j,s)=>{const o=((krows()[i]||[])[j]),l=o&&kitPicks(o)[s];if(!l)return;const p=B.kp[i+'|'+j+'|'+s];if(!l[2])return l[1].find(x=>x.n===p);
+const m=l[1].filter(x=>(p||[]).includes(x.n));return m.length>=l[2]?{n:o.item,id:m.map(x=>x.n).join(),fx:o.qty+': '+m.map(x=>x.n).join(', ')}:undefined},rowDone=i=>B.kit[i]!==undefined&&!!krows()[i]&&kitPicks(krows()[i][B.kit[i]]).every((_,s)=>kitAt(i,B.kit[i],s));
 // The builder owns what it wrote: B.kw keeps each group of fields, under the pick it came from. A group whose name the player changed is left
 // alone, and nothing is written over an entry the player made.
 const KB={rw:['rwn','rwt','rwd'],mw:['mwn','mwt','mwd'],ar:['ar'],d:['dn','dt'],v:['vn','vt']},thick=()=>v('ab')==='Thick Skinned'?'D6':'';
@@ -693,16 +701,21 @@ function kitPut(id,k,f){Object.keys(f).forEach(x=>setv(x,f[x]));B.kw.push({id,k,
 const gearRow=(i,x,block)=>({['gi'+i]:x.n,['ge'+i]:[block?'':x.st,x.fx].filter(Boolean).join('. '),['gs'+i]:x.w||''}),freeRow=()=>upTo(10).find(i=>!v('gi'+i)&&!v('ge'+i));
 function writeKit(){if(!B.kw)B.kw=[];const want=[];
 krows().forEach((r,i)=>{const j=B.kit[i],o=r[j];if(!o||appRow(r))return;const at=i+'|'+j,got=kitPicks(o).map((_,s)=>kitAt(i,j,s));
-if(ONE[o.item])want.push([at,ONE[o.item]]);else if(got.some(Boolean))got.forEach((x,s)=>x&&want.push([at+'|'+s+'|'+x.n,x]));else want.push([at,{n:o.item,fx:o.qty||''}])});
+if(ONE[o.item])want.push([at,ONE[o.item]]);else if(got.some(Boolean))got.forEach((x,s)=>x&&want.push([at+'|'+s+'|'+(x.id||x.n),x]));else want.push([at,{n:o.item,fx:o.qty||''}])});
 const drop=f=>{B.kw=B.kw.filter(w=>{if(!f(w))return true;kitClear(w);return false})},has=id=>B.kw.some(w=>w.id===id);
 drop(w=>w.id[0]==='b'&&!want.some(([at])=>w.id==='b'+at));
 want.forEach(([at,x])=>{if(!x.b||B.kw.some(w=>w.id[0]==='b'&&w.k===KB[x.b].find(k=>x.f[k]))||!kitFree(x.b))return;if(x.b==='ar')delete B.arr;kitPut('b'+at,KB[x.b].find(k=>x.f[k]),x.f)});
 const rows=want.map(([at,x])=>{const b=has('b'+at);return ['g'+at+(b?'|b':''),x,b]});
 drop(w=>w.id[0]==='g'&&!rows.some(r=>r[0]===w.id));
 rows.forEach(([id,x,b])=>{if(has(id))return;const i=freeRow();if(i===undefined){B.msg='No free Gear row for '+x.n+'. Clear one on the sheet, then pick it again';return}kitPut(id,'gi'+i,gearRow(i,x,b))})}
+// The lists under a picked kit option, in the builder and in Add gear. A list with a third part takes that many picks or more.
+const picks=(o,i,j)=>kitPicks(o).map(([l,xs,many],s)=>{const at=i+'|'+j+'|'+s,x=many?null:kitAt(i,j,s),one=(x,on)=>card('kp',at+'|'+x.n,x.n,stat(x),many&&x.g==='Drugs'?'':x.fx,on);return `<div class="kp"><h5>${esc(l)}</h5>`+(x?one(x,true)+'<p class="n">Press it again to choose another.</p>':[...new Set(xs.map(x=>x.g))].map(g=>`<p class="kg">${esc(g===RDG?g+', with upgrades: ask your Referee':g)}</p>`+xs.filter(x=>x.g===g).map(x=>one(x,!!many&&(B.kp[at]||[]).includes(x.n))).join('')).join(''))+'</div>'}).join('');
+// Picked kit options that name a kind of gear and still wait for the choice, unless the player has replaced the words on the sheet.
+const kitOpen=()=>krows().map((r,i)=>[r[B.kit[i]],i,B.kit[i]]).filter(([o,i,j])=>o&&!rowDone(i)&&!appRow(krows()[i])&&(upTo(10).some(n=>v('gi'+n)===o.item)||kitPicks(o).some((_,s)=>kitAt(i,j,s))));
 const stat=x=>[said([['',SPA[x.sp]],['weight',x.w]]),x.st].filter(Boolean).join(', ');
-// A character made before the lists has the option's own words in the row of the same number.
-function oldKit(co){if(B.kw)return;const c=BD.CONC[co];B.kw=[];if(c)Object.keys(B.kit).forEach(i=>{const o=(c.kit.rows[i]||[])[B.kit[i]];if(o&&v('gi'+i)===o.item)B.kw.push({id:'g'+i+'|'+B.kit[i],k:'gi'+i,f:{['gi'+i]:o.item,['ge'+i]:o.qty||''}})})}
+// A character made before the lists has the option's own words in the row of the same number. If the player has changed them since, the row
+// still counts as written, so it does not come back.
+function oldKit(co){if(B.kw)return;const c=BD.CONC[co];B.kw=[];if(c)Object.keys(B.kit).forEach(i=>{const o=(c.kit.rows[i]||[])[B.kit[i]];if(o)B.kw.push({id:'g'+i+'|'+B.kit[i],k:'gi'+i,f:{['gi'+i]:o.item,['ge'+i]:o.qty||''}})})}
 const SSO=['Exile','Cop','Punk','Citizen','Corp','Elite'],STEPS=['1 Humanity','2 Status','3 Origin','4 Crew','5 Name','6 Concept','7 Pride','8 Relationships','9 Attributes','9b Lifestyle','10 Skills','11 Augments','12 Kit','13 Contacts'];
 const band=(t,n)=>t.find(b=>n>=b.lo&&n<=b.hi),roll=s=>{const m=s.match(/^(\d*)D(\d+)$/);let t=0;for(let i=0;i<(+m[1]||1);i++)t+=rd(+m[2]);return t};
 const setv=(k,x)=>{const e=$k(k);if(e.classList.contains('tg')){if(e.classList.contains('on')!==!!x)e.click();return}e.value=x;e.dispatchEvent(new Event('input',{bubbles:true}))};
@@ -893,7 +906,6 @@ return sec(1,'Choose your starting package','Everyone starts with one of these. 
 +'<p class="n">Free at creation. Cosmetic and medical augments are not part of the starting package.</p>'},
 ()=>{if(!krows().length)return need;
 const g=krows().map((r,i)=>[r,i]).filter(([r])=>!appRow(r)),basic=APD.filter(a=>a.group==='Basic'),own=hack()&&apGrp()?APD.filter(a=>a.group===apGrp()&&a.bpl===1):[],chip=a=>`<span class="chip">${esc(a.name)} (power level ${a.bpl})</span>`,sl=apSlots();
-const picks=(o,i,j)=>kitPicks(o).map(([l,xs],s)=>{const at=i+'|'+j+'|'+s,x=kitAt(i,j,s),one=(x,on)=>card('kp',at+'|'+x.n,x.n,stat(x),x.fx,on);return `<div class="kp"><h5>${esc(l)}</h5>`+(x?one(x,true)+'<p class="n">Press it again to choose another.</p>':[...new Set(xs.map(x=>x.g))].map(g=>`<p class="kg">${esc(g)}</p>`+xs.filter(x=>x.g===g).map(x=>one(x)).join('')).join(''))+'</div>'}).join('');
 return sec(1,'Starting gear','Pick one item from each row. Where the row names a kind of gear, choose which one from the core book\'s list. Its numbers go on your sheet.',g.map(([r,i],n)=>`<h4>Row ${n+1} of ${g.length}: pick one${r.length===1?' (only choice)':''}${rowDone(i)?' (done)':''}</h4>`+r.map((o,j)=>{const x=ONE[o.item],off=!!B.sl&&/datalink/i.test(o.item);return card('kit',i+'|'+j,o.item,x?stat(x):'',x?x.fx:o.qty||'',B.kit[i]===j,off,off?'You dropped your datalink to street spec in step 11.':'')+(B.kit[i]===j?picks(o,i,j):'')}).join('')).join(''))
 +sec(2,'Apps you get free','These go on the sheet automatically, one row each.',`<h4>Basic apps (everyone)</h4><div class="chips">${basic.map(chip).join('')}</div>`+(own.length?`<h4>Your ${esc(apGrp())} power level 1 apps (Hacker)</h4><div class="chips">${own.map(chip).join('')}</div>`:''))
 +(sl.length?sl.map(([k,l,f],n)=>sec(3+n,l,B.ap[k]?'Picked: <b>'+esc(B.ap[k])+'</b>':'Not picked yet. Pick one.',APD.filter(f).map(a=>card('app',k+'|'+a.name,a.name,'Power level (BPL) '+a.bpl+', '+a.group,a.fx,B.ap[k]===a.name,false,'Range '+a.rng+', runtime '+a.rt+', load '+a.lt)).join(''))).join(''):sec(3,'Your picked apps','Hackers need a Decoder, Hijacker or Puppeteer profession (step 6).',''))
@@ -932,7 +944,9 @@ sug(p){const[k,i]=p.split('|');setv(k,BD.CONC[v('co')][{pd:'pride',pb:'problem',
 's+'(x){if(canUp(x))B.sk[x]=(B.sk[x]||0)+1},'s-'(x){if(canDown(x))B.sk[x]--},
 fs(x){B.fs=B.fs===x?undefined:x},da(a){B.da=B.da===a?undefined:a},rs(x){B.rs=B.rs===x?undefined:x},cs(x){B.cs=B.cs===x?undefined:x},
 kit(p){const[i,j]=p.split('|').map(Number);oldKit(v('co'));B.kit[i]=j;writeKit()},
-kp(p){const c=p.lastIndexOf('|'),at=p.slice(0,c),n=p.slice(c+1);oldKit(v('co'));if(B.kp[at]===n)delete B.kp[at];else B.kp[at]=n;writeKit()}};
+kp(p){const c=p.lastIndexOf('|'),at=p.slice(0,c),n=p.slice(c+1);oldKit(v('co'));const [i,j,s]=at.split('|').map(Number),many=kitPicks(krows()[i][j])[s][2];
+if(many){const l=B.kp[at]||[];B.kp[at]=l.includes(n)?l.filter(x=>x!==n):l.concat(n);writeKit();recalc();return 2} // more may follow, so the step does not move on
+if(B.kp[at]===n)delete B.kp[at];else B.kp[at]=n;writeKit()}};
 // These steps have optional entries, or choices people rework once complete, so they wait for Next: Status (downgrade), Name (pronouns),
 // Pride, Relationships (more PCs), Attributes (the voluntary drop), Lifestyle (NOR) and Skills. The rest are done once their picks are made.
 const WAIT=[1,4,6,7,8,9,10];
@@ -959,21 +973,68 @@ const SHL=lines(`Weapon Harness|For bulky weapons. ↑1 Step to armor rating, st
 Makeshift Shield|Armor rating D6, only when defending|S||D6
 Riot Shield|Armor rating D8|C||D8
 Combat Shield|Armor rating D10. ↓1 Step to AGILITY, stacks with armor penalties|M|2|D10`).map(([n,fx,sp,w,c])=>({n,g:'Shields and harness',fx,sp,w,c}));
-const ALL=[...RWL,...MWL,...GRL.map(x=>({...x,n:x.n.slice(0,-1),w:'1',fx:''})),...BXL,...ARL,...SHL,...DRL,...VEL,...EQL,...DUL.map(x=>({...x,fx:'1 dose',c:/Combat/.test(x.n)?'D10':'D8'}))].map(x=>({...x,c:x.c===undefined?CST[x.n]||SPC[x.sp]:x.c}));
+// T.7.1.3 and T.7.1.6, p.90 and 95: upgrade, effect, spec, change to the cost. They go on the weapon in the box, not in a Gear row.
+const upg=(up,g)=>([n,fx,sp,co])=>({n:up==='mw'?n+' (melee)':n,u:n,up,g,sp,fx,c:co});
+const UPL=lines(`Anti-Vehicle|↑1 Step versus vehicles or fortifications, including cover|M|↑1
+Archaic|Unhackable, untraceable, and cannot be upgraded. Can only fire standard projectiles||±0
+Automatic|Capable of full-auto fire|C|±0
+Bladed|Affixed with a knife, sword or axe, for close combat. Buy the melee weapon separately||±0
+Discreet|Counts as one size smaller for concealment|C|±0
+Dual Purpose|Holds two different types of projectiles|C|±0
+Durable|Ignore the first weapon jam in a session|C|±0
+Glu-Grip™|Disarm requires an extra success|C|±0
+High-Capacity|↑1 Step to ammo|C|↑1
+Lengthened|+1 range level|C|±0
+Night Sight|Ignore the effects of darkness|C|±0
+Quick|+1 to initiative|C|±0
+Sawed-off|Extra success damage hits multiple targets, unless the first is at engaged range. Free on a new shotgun||±0
+Secured|+2 to the weapon's SSP|M|±0
+Silenced|Can be fired while using STEALTH without penalty|C|±0
+Single Shot|↑1 Step to accuracy, one shot before a reload|C|±0
+Tactical|+1 upgrade, and takes no upgrade slot itself|M|↑1
+Triple Threat|Holds three different types of projectiles|M|↑2
+Vehicle Mounted|For Standard and Heavy modern weapons, Harpoon Guns and Heavy Xbows (p.91)|C|↑1
+Versatile|Allows the use of Versatile projectiles|R|↑3`).map(upg('rw','Ranged weapon upgrades')).concat(lines(`Chainsaw|Slashing only. +1 damage, no longer silenced|C|±0
+Collapsible|Counts as one size smaller for Carrying Capacity|C|±0
+Combination|Two weapons in one, with the best qualities of each. Buy both|C|↑1
+EM Pulse|Blunt only. Damage goes to Firewall or SSP, roll Crit on mental trauma|M|↑2
+Extendable|+1 range level. Counts as Long when extended|C|±0
+Glu-Grip™|Disarm requires an extra success|C|±0
+Monomolecular|Slashing only. Automatic Crit on a successful attack, but the weapon can be hacked|R|↑3
+Oversized|+1 size and +1 damage|C|±0
+Stun|Blunt only. Stress damage, roll Crit on mental trauma|C|±0
+Thermal|Hazard damage (Fire)|C|±0
+Vibro|Armor rating of the target counts 2 lower, but -1 damage if it has no armor|C|±0`).map(upg('mw','Melee weapon upgrades')));
+// Upgrades that change a number in the weapon's box
+const SZW={Tiny:['¼',1],Light:['½',2],Standard:['1',3],Heavy:['2',5]},nxt=(l,x)=>l[l.indexOf(x)+1]||x,up1=x=>DICE.includes(x)?nxt(DICE,x):x,plus1=x=>/^\d+$/.test(x)?String(+x+1):x,rng1=x=>nxt(['','Engaged','Short','Medium','Long','Extreme'],x);
+const UPF={'High-Capacity':g=>({am:up1(g('am'))}),Lengthened:g=>({rg:rng1(g('rg'))}),Extendable:g=>({rg:rng1(g('rg'))}),'Single Shot':g=>({a:up1(g('a')),am:'1'}),Chainsaw:g=>({d:plus1(g('d'))}),
+Oversized:g=>{const z=nxt(['',...Object.keys(SZW)],g('sz'));return {d:plus1(g('d')),...(g('sz')?{sz:z,w:SZW[z]?SZW[z][0]:g('w')}:{})}}};
+const ALL=[...RWL,...MWL,...RDY,...UPL,...GRL.map(x=>({...x,n:x.n.slice(0,-1),w:'1',fx:''})),...BXL,...ARL,...SHL,...DRL,...VEL,...EQL,...DUL.map(x=>({...x,fx:'1 dose',c:/Combat/.test(x.n)?'D10':'D8'}))].map(x=>({...x,c:x.c===undefined?CST[x.n]||SPC[x.sp]:x.c}));
 const GSETS=[...new Set(ALL.map(x=>x.g))],BXN={rw:'Ranged weapon',mw:'Melee weapon',ar:'Armor',d:'Drone',v:'Vehicle'};
 const GD=document.createElement('dialog');GD.id='gad';GD.setAttribute('aria-label','Add gear');
-GD.innerHTML=`<div class="gh"><b>ADD GEAR</b><button type="button" data-g="close">Close</button></div><div class="gf"><label>List<select>${GSETS.map(g=>`<option>${g}</option>`).join('')}</select></label><label>Search every list<input type="search" autocomplete="off"></label></div><p class="gm" role="status"></p><div class="gl"></div>`;document.body.append(GD);
-const gq=x=>GD.querySelector(x);let gundo=null;
+GD.innerHTML=`<div class="gh"><b>ADD GEAR</b><button type="button" data-g="close">Close</button></div><div class="gf"><label>List<select></select></label><label>Search every list<input type="search" autocomplete="off"></label></div><p class="gm" role="status"></p><div class="gl"></div>`;document.body.append(GD);
+const gq=x=>GD.querySelector(x);let gundo=null;const KITG='Starting kit: still to choose';
+const gearSets=g=>{const l=(kitOpen().length?[KITG]:[]).concat(GSETS);gq('select').innerHTML=l.map(x=>`<option>${x}</option>`).join('');gq('select').value=l.includes(g)?g:l[0]};
+const gearCount=()=>{const n=kitOpen().length;document.querySelectorAll('[data-gear]').forEach(b=>b.textContent='Add gear'+(n?' ('+n+' to choose)':''))};
+const UPN={'Ranged weapon upgrades':'Ranged','Melee weapon upgrades':'Melee'},upNote=g=>UPN[g]?`<p class="n">These go on the weapon in the ${UPN[g]} box. Fitting one later takes a FIX check, and its spec cannot be higher than the weapon's (p.87).${UPN[g]==='Ranged'?' Most archaic ranged weapons cannot be modified (p.90).':''}</p>`:'';
 function gearList(){const t=gq('input').value.trim().toLowerCase(),l=ALL.filter(x=>t?(x.n+' '+x.g).toLowerCase().includes(t):x.g===gq('select').value);
-gq('.gl').innerHTML=l.length?[...new Set(l.map(x=>x.g))].map(g=>`<h4>${esc(g)}</h4>`+l.filter(x=>x.g===g).map(x=>card('gear',x.n,x.n,[stat(x),x.c&&'cost '+x.c].filter(Boolean).join(', '),x.fx)).join('')).join(''):'<p>Nothing in the lists matches. You can still write it in a Gear row yourself.</p>'}
+if(!t&&gq('select').value===KITG){gq('.gl').innerHTML=kitOpen().map(([o,i,j])=>`<h4>${esc(o.item)}</h4>`+picks(o,i,j)).join('');return}
+gq('.gl').innerHTML=l.length?[...new Set(l.map(x=>x.g))].map(g=>`<h4>${esc(g)}</h4>`+upNote(g)+l.filter(x=>x.g===g).map(x=>card('gear',x.n,x.n,[stat(x),x.c&&(x.up?x.c==='±0'?'no extra cost':'cost '+x.c+' Step':'cost '+x.c)].filter(Boolean).join(', '),x.fx)).join('')).join(''):'<p>Nothing in the lists matches. You can still write it in a Gear row yourself.</p>'}
 const gearSay=(t,undo)=>{gq('.gm').innerHTML=esc(t)+(undo?' <button type="button" data-g="undo">Undo</button>':'')};
-function openGear(){gundo=null;gq('input').value='';gearSay('Press an item to add it to the sheet. The cost is what the book asks you to roll: this does not roll it or change your Cred.');gearList();GD.showModal();gq('.gl').scrollTop=0}
-function addGear(x){const i=freeRow();if(i===undefined){gundo=null;gearSay('All 10 Gear rows are in use. Clear one on the full sheet first.');return}
+function openGear(){gundo=null;gq('input').value='';gearSay(kitOpen().length?'Your starting kit names a kind of gear and you have not chosen which. It is free.':'Press an item to add it to the sheet. The cost is what the book asks you to roll: this does not roll it or change your Cred.');gearSets();gearList();GD.showModal();gq('.gl').scrollTop=0}
+function addUp(x){const k=x.up,box=BXN[k],g=c=>v(k+c),name=g('t')||g('n'),L=g('u').split(',').map(s=>s.trim()).filter(Boolean);gundo=null;
+if(!name){gearSay('The '+box+' box is empty. Add the weapon first, then its upgrades.');return}
+if(L.includes(x.u)){gearSay(name+' already has '+x.u+'.');return}
+const max=(SZW[g('sz')]||[])[1],f=Object.fromEntries(Object.entries({...(UPF[x.u]?UPF[x.u](g):{}),u:L.concat(x.u).join(', ')}).map(([c,y])=>[k+c,y])),n=L.concat(x.u).filter(u=>u!=='Tactical').length,room=max+(L.concat(x.u).includes('Tactical')?1:0);
+gundo={n:x.u,was:Object.keys(f).map(c=>[c,v(c)]),arr:B.arr};const size=g('sz');Object.keys(f).forEach(c=>setv(c,f[c]));
+gearSay('Added '+x.u+' to '+name+'.'+(!max?'':n>room?' That is '+n+' upgrades, and a '+size+' weapon holds '+room+' (p.87).':n===room?' It is now full, so it counts as one size larger to conceal and carry (p.87).':''),true)}
+function addGear(x){if(x.up)return addUp(x);const i=freeRow();if(i===undefined){gundo=null;gearSay('All 10 Gear rows are in use. Clear one on the full sheet first.');return}
 const block=!!x.b&&kitFree(x.b),f={...(block?x.f:{}),...gearRow(i,x,block)};gundo={n:x.n,was:Object.keys(f).map(k=>[k,v(k)]),arr:B.arr};
 if(block&&x.b==='ar')delete B.arr;Object.keys(f).forEach(k=>setv(k,f[k]));if(block&&x.b==='ar')subArmor();
 gearSay('Added '+x.n+' to Gear row '+(i+1)+(block?' and the '+BXN[x.b]+' box':x.b?'. The '+BXN[x.b]+' box is taken, so its numbers are in the row':'')+'.',true)}
 function undoGear(){const u=gundo;gundo=null;if(!u)return;u.was.forEach(([k,x])=>setv(k,x));if(u.arr===undefined)delete B.arr;else B.arr=u.arr;save();gearSay('Took '+u.n+' off again.')}
-GD.onclick=e=>{const b=e.target.closest('button');if(!b){if(e.target===GD)GD.close();return}if(b.dataset.g==='close')GD.close();else if(b.dataset.g==='undo'){undoGear();gq('[data-g=close]').focus()}else if(b.dataset.a==='gear'){addGear(ALL.find(x=>x.n===b.dataset.p));save()}};
+GD.onclick=e=>{const b=e.target.closest('button');if(!b){if(e.target===GD)GD.close();return}if(b.dataset.g==='close')GD.close();else if(b.dataset.g==='undo'){undoGear();gq('[data-g=close]').focus()}else if(b.dataset.a==='kp'){const g=gq('select').value,top=gq('.gl').scrollTop,n=kitOpen().length;gundo=null;ACT.kp(b.dataset.p);recalc();save();const m=B.msg,left=kitOpen().length;B.msg='';gearSay(m||(left<n?'Chosen, and on your sheet.':'Pick again to finish this choice.'));gearSets(g);gearList();gq('.gl').scrollTop=left<n?0:top;if(PN.classList.contains('open'))render()}
+else if(b.dataset.a==='gear'){addGear(ALL.find(x=>x.n===b.dataset.p));save()}};
 gq('select').onchange=()=>{gq('input').value='';gearList();gq('.gl').scrollTop=0};gq('input').oninput=gearList;
 document.addEventListener('click',e=>{if(e.target.closest('[data-gear]'))openGear()});
 // Condensed view: the fields a player needs in play, on one page (docs/adr/0007). It holds no data: text comes from the full sheet's
@@ -1094,5 +1155,5 @@ const p=k.slice(0,-1),st=p==='st',t=st?'st':DOWN[p][0],r=range(st?10:Math.min(10
 let chosenView='full';try{if(localStorage.getItem(VKEY)==='condensed')chosenView='condensed'}catch(e){}
 function showView(x){const c=x==='condensed';document.body.classList.toggle('brief',c);document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.view==='condensed')===c)));if(c)brief();else P0.innerHTML=''}
 document.querySelector('.vw').onclick=e=>{const b=e.target.closest('[data-view]');if(!b)return;chosenView=b.dataset.view;try{localStorage.setItem(VKEY,chosenView)}catch(e){}showView(chosenView);scrollTo(0,0)};
-brief=()=>{if(document.body.classList.contains('brief'))drawBrief()};showView(chosenView);
+brief=()=>{if(document.body.classList.contains('brief'))drawBrief();gearCount()};showView(chosenView);
 </script></body></html>

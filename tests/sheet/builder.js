@@ -212,11 +212,11 @@ document.getElementById('clr').click();document.getElementById('bb').click();
 {const gr=()=>upTo(10).map(i=>gv('gi'+i)).filter(Boolean),gi=n=>upTo(10).find(i=>gv('gi'+i)===n),opt=n=>krows().flatMap((r,i)=>r.map((o,j)=>[o.item,i+'|'+j])).find(x=>x[0]===n)[1],
 names=()=>[...PL.querySelectorAll('[data-a="kp"]')].map(b=>b.dataset.p.split('|').pop()),take=(o,n,s=0)=>{go(12);if(B.kit[opt(o)[0]]!==+opt(o)[2])click('kit',opt(o));go(12);if(n)click('kp',opt(o)+'|'+s+'|'+n)};
 const loose=[...new Set(Object.values(BD.CONC).flatMap(c=>c.kit.rows.flat()).filter(o=>!appRow([o])&&!ONE[o.item]&&!kitPicks(o).length).map(o=>o.item))];
-ok('every kit option is an item or a list, save the six with nothing to look up',loose.length===6&&loose.every(n=>/Datalink|Identichips|Designer Clothing|Well-known|Permanent res|Assorted Drugs/i.test(n)),loose);
+ok('every kit option is an item or a list, save the five with nothing to look up',loose.length===5&&loose.every(n=>/Datalink|Identichips|Designer Clothing|Well-known|Permanent res/i.test(n)),loose);
 ok('no list is empty',Object.values(BD.CONC).every(c=>c.kit.rows.flat().every(o=>kitPicks(o).every(([l,x])=>l&&x.length>1))));
 go(0);chg('ht','Human');go(5);chg('co','Active');chg('pr','Assassin');
 go(12);click('kit',opt('Light Weapon (x2)'));ok('two light weapons are two picks, and the row waits for both',PL.querySelectorAll('.kp').length===2&&!rowDone(0)&&gr().join()==='Light Weapon (x2)',gr());
-{const l=[...new Set(names())];ok('light weapons are the light and tiny ones',l.length===14&&l.includes('Revolver')&&l.includes('Knux')&&l.includes('Garrote')&&!l.includes('Rifle')&&!l.includes('Sword'),l)}
+{const l=[...new Set(names())];ok('light weapons are the light and tiny ones, and the ready-made two',l.length===16&&l.includes('Taser Baton')&&l.includes('Revolver')&&l.includes('Knux')&&l.includes('Garrote')&&!l.includes('Rifle')&&!l.includes('Sword'),l)}
 take('Light Weapon (x2)','Revolver');ok('a ranged pick fills the Ranged block',gv('rwt')==='Revolver'&&gv('rwd')==='3'&&gv('rwc')==='3'&&gv('rwa')==='D10'&&gv('rwam')==='D6'&&gv('rwrg')==='Medium'&&gv('rww')==='½'&&gv('rwgr')==='1H'&&gv('rwf')==='Standard',gv('rwt')+gv('rwa'));
 take('Light Weapon (x2)','Knux',1);ok('a melee pick fills the Melee block',gv('mwt')==='Knux'&&gv('mwa')==='D10'&&gv('mwf')==='Blunt'&&gv('mwrg')==='Engaged'&&rowDone(0),gv('mwt'));
 ok('both are Gear rows with their weight',gr().join()==='Revolver,Knux'&&gv('gs0')==='½'&&gv('gs1')==='½'&&/Used 1 /.test(document.getElementById('gcu').textContent),document.getElementById('gcu').textContent);
