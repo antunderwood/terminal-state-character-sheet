@@ -59,6 +59,20 @@ o.pressed=pressed();o.locks=locks();o.badge=document.getElementById('ts-host-sta
   const armed = await api("GET", "/api/character", vex.edit);
   check("the added gear was saved to the character", armed.body.sheet.gi0 === "Rifle" && armed.body.sheet.rwam === "D8", armed.body.sheet);
 
+  // The weapon window and the × beside a Gear row work in Play too.
+  const weapon = await dump("#edit=" + vex.edit, PRE + `
+await w(1500);const press=p=>document.querySelector('#gad [data-p="'+p+'"]').click(),val=k=>document.querySelector('[data-k='+k+']').value;
+document.querySelector('#p1 [data-wpn=rw]').click();press('up|Night Sight');o.fitted=val('rwu');press('up|Night Sight');o.off=val('rwu');press('up|Lengthened');
+document.querySelector('#gad [data-g="close"]').click();document.querySelector('#p1 [data-wpn=mw]').click();press('new|Knife');document.querySelector('#gad [data-g="close"]').click();
+o.row=val('gi1');document.querySelector('#p2 [data-rm="1"]').click();o.gone=val('gi1')+val('mwt');
+const t=document.querySelector('#gto button').getBoundingClientRect();o.undo=document.elementFromPoint(t.left+t.width/2,t.top+t.height/2)?.textContent;await w(2000);
+o.pressed=pressed();o.locks=locks();o.badge=document.getElementById('ts-host-status').textContent;
+`);
+  check("a weapon can be upgraded and removed in Play, which stays locked", weapon.fitted === "Night Sight" && weapon.off === "" && weapon.row === "Knife" && weapon.gone === "" && weapon.pressed === "Play" && weapon.locks.inputs && weapon.badge === "Saved", weapon);
+  check("Undo is not covered by the bar at the bottom", weapon.undo === "Undo", weapon);
+  const fitted = await api("GET", "/api/character", vex.edit);
+  check("the upgrade was saved to the character", fitted.body.sheet.rwu === "Lengthened" && fitted.body.sheet.rwrg === "Extreme" && fitted.body.sheet.mwt === "", fitted.body.sheet);
+
   // Switching to Edit unlocks, and edits autosave; the choice is saved in local storage only.
   const edit = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
