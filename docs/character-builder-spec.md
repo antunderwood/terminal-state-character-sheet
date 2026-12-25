@@ -37,7 +37,7 @@ Add a guided option that builds a character using the rulebook's 13 steps of cha
 
 ## Gear after building
 
-Add gear, in the Gear section of the full sheet and the Equipment block of the condensed view, opens every core book gear list with a search. It works in Edit and in Play. A pick fills the next empty Gear row, and its own weapon, armor, drone or vehicle block if that is empty. Undo takes back the last pick. Costs are shown, but credit is never rolled and Cred never changes.
+Add gear, in the Gear section of the full sheet and the Equipment block of the condensed view, opens every core book gear list with a search. It works in Edit and in Play. A pick fills the next empty Gear row, and its own weapon, armor, drone or vehicle block if that is empty. Undo takes back the last pick. Weapon upgrades go on the weapon in the Ranged or Melee block instead, changing the numbers they name; more than its size allows (p.87) is pointed out, not blocked. A starting kit option that names a kind of gear and has no choice yet comes first, and the button counts them. Costs are shown, but credit is never rolled and Cred never changes.
 
 ## Data needed
 
