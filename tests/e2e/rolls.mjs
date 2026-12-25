@@ -113,7 +113,7 @@ await w(1500);
 await roll('shoot');pick('ts-dice-swap','own');await roll('shoot');await roll('mv');pick('ts-dice-thrown','mw');await roll('agility');
 o.twice=null;for(let i=0;i<40&&o.twice===null;i++){await roll('fix');const b=()=>document.querySelector('#ts-roll-push-slot .ts-roll-push');if(!b())continue;b().click();await w(300);await done();if(!b()){o.twice='missing';break}o.again=b().textContent;b().click();await w(300);await done();o.twice=!!b();}
 for(let i=0;i<60&&!id('ts-roll-pride');i++)await roll('agility');
-o.pride=!!id('ts-roll-pride')&&/you lose your Pride/.test(id('ts-roll-push-slot').textContent);id('ts-roll-pride').click();await w(300);await done();o.prideText=id('ts-dice-detail').textContent;
+o.pride=!!id('ts-roll-pride')&&/you lose your Pride/.test(id('ts-roll-push-slot').textContent);o.wordsWidth=id('ts-roll-result').offsetWidth;id('ts-roll-pride').click();await w(300);await done();o.prideText=id('ts-dice-detail').textContent;
 o.used=document.querySelector('[data-k="pdx"]').classList.contains('on');o.pushAfter=!!document.querySelector('#ts-roll-push-slot button');
 document.querySelector('[data-k="vMnvr"]').value='';row('mv').click();await w(200);o.noMnvr=id('ts-dice-detail').textContent;
 `, { budget: 120000 });
@@ -123,6 +123,7 @@ document.querySelector('[data-k="vMnvr"]').value='';row('mv').click();await w(20
   check("DRIVE rolls the vehicle's Mnvr and names no attribute", made[2].label === "DRIVE" && JSON.stringify(made[2].request.dice) === "[10,8]" && made[2].request.attribute === undefined && /Mnvr die/.test(talent.noMnvr), { made: made[2], talent });
   check("a thrown weapon adds its die to AGILITY", made[3].request.accuracyDie === 8 && made[3].request.gear === true, made[3]);
   check("Educated pushes a TECH roll twice and no more", talent.again === "Push again" && talent.twice === false, talent);
+  check("the result has room to read above the Pride offer", talent.wordsWidth > 200, talent);
   check("Pride re-rolls a failure with a D12, once a session, without a push", talent.pride && /with Pride: .*pride D12 = /.test(talent.prideText) && talent.used && !talent.pushAfter, talent);
 
   const free = await dump("#gm=" + gm, PRE + `
