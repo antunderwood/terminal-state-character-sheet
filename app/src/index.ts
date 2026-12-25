@@ -5,7 +5,7 @@ import { summarise } from "./roster";
 import { sheetProblem } from "./sheet-validation";
 import { handlePush, handleRolls, purgeRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
-import { handleSolo, isSoloPath, serveSoloPage, soloCharacter, tellRoll } from "./solo";
+import { handleSolo, isSoloPath, rerollOnSheet, serveSoloPage, soloCharacter, tellRoll } from "./solo";
 import { handleAccount, purgeSignIn, savedCampaignId, saveStatement, sessionEmail } from "./account";
 import { hashToken, newToken } from "./tokens";
 import { DAY_MS, RETENTION_DAYS, handleTrash, isTrashRoute, purgeTrash } from "./trash";
@@ -434,6 +434,12 @@ export default {
       if (caller instanceof Response) return caller;
       const response = await handlePush(request, env, caller, pushRoll[1]);
       return caller.kind === "edit" && caller.solo ? tellRoll(env, caller, response) : response;
+    }
+    const reroll = /^\/api\/rolls\/([A-Za-z0-9-]+)\/reroll$/.exec(pathname);
+    if (reroll) {
+      const caller = await identify(request, env);
+      if (caller instanceof Response) return caller;
+      return caller.kind === "edit" && caller.solo ? rerollOnSheet(request, env, caller, reroll[1]) : error(403, "Only a solo roll can be made again");
     }
     if (pathname === "/api/reissue/gm" && request.method === "POST") return reissueGmLink(request, env);
     if (pathname === "/api/reissue/join" && request.method === "POST") return reissueJoinLink(request, env);

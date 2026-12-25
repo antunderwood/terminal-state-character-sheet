@@ -339,6 +339,32 @@ const d=new DataTransfer();d.items.add(new File([await res.text()],'b.json'));id
 o.hash=location.hash;o.cards=cards().length;o.name=id('name').textContent;o.notice=id('notice').textContent;`, { ...page, webgl: true });
   check("a backup file starts a copy of the adventure", /^#adventure=/.test(copied.hash) && copied.hash !== made.hash && copied.cards > 0 && copied.name === "<b>Hollows</b>", copied);
 
+  // Rolling again (ADR 0014), in an adventure of its own.
+  const again = await dump("", PRE + `
+id('new-name').value='Again';document.querySelector('#create button').click();await w(1500);o.hash=location.hash;
+await server('POST','/crew',{sheet:{_v:1,name:'Vesper',st0:true,st1:true,body:'D8',melee:'D8'}});await server('POST','/scenes',{title:'The dock'});`, page);
+  const rerolled = await dump(again.hash, PRE + `
+const style=()=>document.querySelector('.member .stats').textContent,does=()=>[...document.querySelectorAll('#log [data-do=reroll]')].length;
+id('styled').click();await ask('Is it guarded?','even',5);o.spent=style()+id('edge').textContent;id('roll-again').click();
+o.warn=id('rerolling').open&&id('rerolling').textContent;o.says=id('reroll-says').textContent;o.focus=document.activeElement.id;
+const dice=()=>[...id('reroll-typed').querySelectorAll('input')].map(i=>i.max).join();o.plain=dice();id('reroll-style').click();o.styled=dice();id('reroll-style').click();
+id('reroll-cancel').click();o.kept=!id('rerolling').open&&/D12 = 5/.test(newest());id('continue').click();type('Half a word');
+document.querySelector('#log [data-do=reroll]').click();id('reroll-typed').querySelector('input').value=8;id('reroll-go').click();await w(600);await settled();
+o.said=id('said').textContent;o.back=style()+id('edge').textContent;o.cards=id('log').querySelectorAll('.card').length;o.newest=newest();o.once=does();o.wrote=id('log').textContent.includes('Half a word');id('continue').click();
+document.querySelector('[data-m="survival"][data-by="1"]').click();await w(1500);o.after=does();o.link=document.querySelector('.member .open').getAttribute('href');`, page);
+  check("a reroll warns first, says what goes back, and can be called off", /usually go with the dice/.test(rerolled.warn) && /Edge goes from 1 back to 0.*Vesper gets back the 1 Style/.test(rerolled.says) && rerolled.focus === "reroll-cancel" && rerolled.plain === "10" && rerolled.styled === "12" && rerolled.kept, rerolled);
+  check("a reroll replaces the roll, with the Style back and the writing kept", rerolled.said === "YES" && /D10 = 8/.test(rerolled.newest) && rerolled.cards === 1 && rerolled.spent !== rerolled.back && rerolled.back.endsWith("0") && rerolled.once === 1 && rerolled.wrote, rerolled);
+  check("only the newest roll can be rerolled", rerolled.after === 0, rerolled);
+  const redone = await dump(rerolled.link.slice(1), SHEET + `
+await w(1500);const st=()=>[0,1].map(i=>document.querySelector('[data-k=st'+i+']').classList.contains('on')).join();
+id('ts-dice-style-up').click();document.querySelector('[data-ts-roll="melee"]').click();await w(4000);o.spent=st();
+id('ts-reroll-ask').click();o.warn=id('ts-reroll').textContent;id('ts-reroll-keep').click();o.kept=!!id('ts-reroll-ask');
+id('ts-reroll-ask').click();id('ts-reroll-style').click();id('ts-reroll-go').click();await w(4000);o.styled=st()+id('ts-dice-detail').textContent;
+id('ts-reroll-ask').click();id('ts-reroll-go').click();await w(4000);o.back=st();o.told=id('ts-dice-detail').textContent;
+const j=await(await fetch('/api/solo',{headers:{'x-link-token':location.hash.replace('#adventure=','').split('&')[0]}})).json();o.edge=j.edge;o.rolls=j.events.filter(e=>e.kind==='roll').length;`);
+  check("a sheet roll can be rerolled there, after the same warning", /usually go with the dice.*you get back the 1 Style spent/.test(redone.warn) && redone.kept, redone);
+  check("its Style and Edge go back, unless spent again, and the story has one roll", redone.spent === "true,false" && /^true,false.*now 1/.test(redone.styled) && !/from Style/.test(redone.told) && redone.back !== redone.spent && redone.edge === 0 && redone.rolls === 1, redone);
+
   const phone = await dump(made.hash, PRE + `
 o.fits=document.documentElement.scrollWidth<=innerWidth;o.closed=getComputedStyle(id('asking')).display;id('phone-ask').click();
 const a=id('asking').getBoundingClientRect();o.sheet=a.top>=0&&a.bottom<=innerHeight+1;

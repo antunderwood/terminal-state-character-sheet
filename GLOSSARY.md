@@ -155,6 +155,10 @@ Re-rolling every die except accuracy, ammo and datalink dice, once (twice with s
 **Pride re-roll**:
 A failed Roll made again with an extra D12, once per session, when the character's Pride fits. No Style, and no Push. If it fails too, the character loses their Pride. The app marks it as used on the sheet; New session clears the mark.
 
+**Reroll**:
+Taking back the newest roll of an Adventure, with the Style, System Edge, meters, twist and Conditions it changed, and making it again. The player's choice against the rules' advice, so the app warns first. Solo only. A Style spent on the first roll comes back, and is spent again only if the player says so.
+_Avoid_: Push and Pride re-roll (which are rules of the game, and have a price)
+
 **Accuracy die** and **Datalink die**:
 An extra die added to a Roll for a weapon (accuracy; two for a rare weapon, a burst or a called shot, none for a quick shot) or for hacking (datalink). It is rolled and its successes count, a Step modifier never changes it, and a Push never re-rolls it. A 1 on it is not a Mishap, but after a Push it is a fumble or a jam.
 

@@ -174,6 +174,26 @@ export async function handlePush(request: Request, env: Env, caller: RollCaller,
   return Response.json({ id: row.id, roller: row.roller, label: row.label, request: rollRequest, result: pushed, createdAt: row.createdAt });
 }
 
+// Solo only (ADR 0014): the same roll made again, as if the first had not been. A pushed roll has only its last push made
+// again. Nothing is written until the caller runs save, together with the story's own change.
+export async function rollAgain(env: Env, caller: { campaignId: string; characterId: string }, id: string, keepStyle: boolean) {
+  const row = await env.DB.prepare("SELECT roller, label, request, result, created_at AS createdAt FROM roll WHERE id = ? AND campaign_id = ? AND character_id = ?")
+    .bind(id, caller.campaignId, caller.characterId)
+    .first<{ roller: string; label: string; request: string; result: string; createdAt: number }>();
+  if (!row) return error(404, "Not found");
+  const { styleSpent, ...rest } = JSON.parse(row.request) as RollRequest;
+  const rollRequest: RollRequest = { ...rest, ...(styleSpent && keepStyle && { styleSpent }) };
+  const { push: last, firstPush, ...first } = JSON.parse(row.result) as RollResult;
+  const before: RollResult = { ...first, ...(firstPush && { push: firstPush }) };
+  const result: RollResult = last
+    ? { ...before, ...(firstPush && { firstPush }), push: push(rollRequest, before, source) }
+    : rollRequest.check ? rollCheck(rollRequest.check, rollRequest.dice, source) : roll(rollRequest, source);
+  return {
+    entry: { id, roller: row.roller, label: row.label, request: rollRequest, result, createdAt: row.createdAt },
+    save: env.DB.prepare("UPDATE roll SET request = ?, result = ? WHERE id = ?").bind(JSON.stringify(rollRequest), JSON.stringify(result), id),
+  };
+}
+
 // GM only. Removes every roll of the caller's Campaign.
 async function clearRolls(env: Env, caller: RollCaller): Promise<Response> {
   if (caller.kind !== "gm") return error(403, "This link cannot do that");

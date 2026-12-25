@@ -89,7 +89,7 @@ button.tw{display:inline;font:inherit;letter-spacing:inherit;color:inherit;backg
 /* Taking things out of the story: the button beside each entry, the question, and the list of what is out */
 .entry{position:relative}.entry>.card,.entry>.move{padding-right:44px}.entry>.take-out{position:absolute;top:0;right:0}.entry>.move+.take-out{top:-9px}.take-out{min-height:40px;min-width:40px;padding:0;border:0;background:none;color:#555;font-size:16px}.take-out:hover{color:var(--red)}
 .scene.wide{display:flex;align-items:baseline}.scene.wide>button:first-child{flex:1;width:auto}.scene .scene-out{flex:none;width:auto;margin-left:16px;font:400 13px/1.45 var(--mono);letter-spacing:0;text-transform:none}
-#removing ul{margin:0;padding-left:20px;font:400 14px/1.5 var(--mono);letter-spacing:0}#removing li+li{margin-top:6px}#removing-what{overflow-wrap:anywhere}#removing .tick{align-items:flex-start;font:600 14px/1.45 var(--mono);letter-spacing:0}
+#removing ul,#rerolling ul{margin:0;padding-left:20px;font:400 14px/1.5 var(--mono);letter-spacing:0}#removing li+li,#rerolling li+li{margin-top:6px}#removing-what{overflow-wrap:anywhere}#removing .tick{align-items:flex-start;font:600 14px/1.45 var(--mono);letter-spacing:0}
 #gone{position:fixed;inset:auto 12px 90px;margin:0 auto;width:fit-content;max-width:calc(100vw - 24px);padding:8px 8px 8px 18px;border:0;border-left:6px solid var(--cyan);background:var(--ink);color:#fff;font-weight:600;font-size:14px}#gone:popover-open{display:flex;gap:16px;align-items:center}#gone button{flex:none}
 #removed ul{list-style:none;margin:0;padding:0}#removed li{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #ddd}#removed li>span{flex:1;min-width:0;overflow-wrap:anywhere;font:400 14px/1.4 var(--mono);letter-spacing:0}#removed li button{flex:none}
 /* Ask */
@@ -132,7 +132,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
 #view{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;max-width:1180px;margin:0 auto;align-items:start}#view aside{display:flex;flex-direction:column;gap:14px;position:sticky;top:calc(var(--bar) + 16px);max-height:calc(100vh - var(--bar) - 32px);overflow-y:auto}
 #view #view-story{gap:14px;padding:20px 28px 28px}#view aside ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0;overflow-wrap:anywhere}#view .finished{color:#555;text-decoration:line-through}
 @media(max-width:800px){#view{display:flex;flex-direction:column;align-items:stretch;gap:8px}#view #view-story{padding:16px}#view aside{position:static;max-height:none}}
-@media print{#view{display:block}.next,.q-tip,.tt{display:none!important}.tw{border-bottom:0!important}header,.side,#left,#tools,#steps,#setup,#next,#check-now,#closing,#lie-now,#spend-now,#phone,.gap,#notice,.take-out,.scene-out,.written>div:last-child{display:none!important}.entry>.card,.entry>.move{padding-right:16px}#play{display:block}}
+@media print{#view{display:block}.next,.q-tip,.tt,.reroll{display:none!important}.tw{border-bottom:0!important}header,.side,#left,#tools,#steps,#setup,#next,#check-now,#closing,#lie-now,#spend-now,#phone,.gap,#notice,.take-out,.scene-out,.written>div:last-child{display:none!important}.entry>.card,.entry>.move{padding-right:16px}#play{display:block}}
 </style>
 </head>
 <body>
@@ -258,6 +258,15 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   <div id="told"></div>
   <div id="choice" class="row" hidden></div>
   <button type="button" class="main" id="continue" hidden>Write what it means</button>
+  <button type="button" id="roll-again" hidden>Reroll</button>
+</div></dialog>
+<dialog id="rerolling" aria-labelledby="reroll-title"><div>
+  <h2 id="reroll-title">Reroll this?</h2>
+  <p class="plain"><b>Playing solo, you should usually go with the dice.</b> A bad result is often where the story turns.</p>
+  <div class="stack" id="reroll-back"><p class="plain">Everything goes back to how it was before the roll:</p><ul id="reroll-says"></ul></div>
+  <label class="tick" id="reroll-style-line"><input type="checkbox" id="reroll-style"><span>Spend the Style again on the new roll</span></label>
+  <div class="row" id="reroll-typed" hidden></div>
+  <div class="row"><button type="button" class="main" id="reroll-cancel">Keep the roll</button><button type="button" id="reroll-go">Reroll</button></div>
 </div></dialog>
 <dialog id="own-job" aria-labelledby="own-job-title"><div>
   <h2 id="own-job-title">Make up your own job</h2>
@@ -909,11 +918,18 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       body.append.apply(body, details(e));
     });
     if (state.openEventId === event.id) body.append(el("p", "Accept this NO, or push it with a smaller die.", { "class": "warn" }), choices(event));
+    if (canReroll(event)) body.append(rerollButton());
     if (event.kind === "keywords" && canSearchAgain(event)) body.append(button("Nothing fits: search once more", function () { searchAgain(event.id); }));
     var li = el("div", null, { "class": event.kind === "spend" ? "card system" : event.kind === "job" && d.own ? "card own" : "card", "data-event": event.seq });
     li.append(el("div", face, { "class": "die", "aria-hidden": "true" }), body);
     return li;
   }
+  // Only the newest roll, on the card that tells it.
+  function canReroll(event) {
+    var last = !viewing && state.reroll && state.events[state.events.length - 1];
+    return !!last && (last.id === event.id || last.data.queryId === event.id);
+  }
+  function rerollButton() { return button("Reroll", askReroll, { "class": "reroll", "data-do": "reroll" }); }
   function canSearchAgain(event) { return !viewing && !event.data.rerollOf && !state.events.some(function (e) { return e.kind === "keywords" && e.data.rerollOf === event.id; }); }
   // A job's offer may have been removed from the story, or left out of what a viewer gets.
   function jobPlace(id) { var offer = eventOf(id); return offer && offer.data.location ? offer.data.location.name : "the job"; }
@@ -1263,7 +1279,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     var asked = ({ spend: "The system spends", job: "A job offer", take: "The job is yours. One more roll", doctrine: "How they fight", table: event.data.name })[event.kind] || event.data.question || eventOf(event.data.queryId).data.question;
     $("roll-question").textContent = asked;
     $("said").textContent = "Rolling";
-    $("told").replaceChildren(); $("choice").hidden = $("continue").hidden = true;
+    $("told").replaceChildren(); $("choice").hidden = $("continue").hidden = $("roll-again").hidden = true;
     if (!$("roll").open) $("roll").showModal(); // before the dice: the tray needs a size
   }
   function told(event) {
@@ -1276,7 +1292,34 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     $("continue").textContent = open ? "Decide later" : event.kind === "take" ? "Hold it" : "Write what it means";
     $("continue").className = open ? "" : "main";
     $("continue").hidden = false;
+    $("roll-again").hidden = !canReroll(event);
     if ($("roll").open) (open ? $("choice").querySelector("button") : $("continue")).focus();
+  }
+  // ---- Rolling again (ADR 0014) ----
+  function showRerollDice() {
+    var r = state.reroll, sizes = !$("own").checked ? [] : r.style && !$("reroll-style").checked ? r.plainSizes : r.sizes;
+    $("reroll-typed").hidden = !sizes.length;
+    $("reroll-typed").replaceChildren.apply($("reroll-typed"), sizes.length ? [el("span", "Your new dice", { "class": "label" })].concat(numberInputs(sizes)) : []);
+  }
+  function askReroll() {
+    if (busy || !state.reroll) return;
+    var r = state.reroll, last = state.events[state.events.length - 1];
+    $("reroll-title").textContent = last.kind === "push" ? "Reroll the push?" : "Reroll this?";
+    $("reroll-says").replaceChildren.apply($("reroll-says"), r.says.map(function (t) { return el("li", t); }));
+    $("reroll-back").hidden = !r.says.length;
+    $("reroll-style-line").hidden = !r.style; $("reroll-style").checked = false;
+    showRerollDice();
+    $("rerolling").showModal();
+    $("reroll-cancel").focus();
+  }
+  function doReroll() {
+    var body = {}, dice = [].slice.call($("reroll-typed").querySelectorAll("input"));
+    if (busy || !dice.every(function (i) { return i.reportValidity(); })) return;
+    if (dice.length) body.typed = dice.map(function (i) { return Number(i.value); });
+    if ($("reroll-style").checked) body.style = true;
+    $("rerolling").close();
+    // The old entry is still in the state, so add() finds a number it did not expect and loads the story afresh.
+    everythingSaved().then(function () { return run(api("POST", "/api/solo/reroll", body)); }).then(function (done) { if (!done) notice($("again").textContent); else showItems(); }, function (e) { notice(e.message); });
   }
   $("roll").addEventListener("cancel", function (e) { if (busy) e.preventDefault(); });
   $("roll").addEventListener("close", function () { if (!state.openEventId && !editor.hasFocus()) toWriter(); }); // closed with Escape
@@ -1300,7 +1343,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   function add(out) {
     if (out.event.seq !== lastSeq() + 1) return load(); // another tab added something in between
     state.events.push(out.event);
-    METERS.concat("openEventId", "edge", "spendDue").forEach(function (k) { state[k] = out[k]; });
+    METERS.concat("openEventId", "edge", "spendDue", "reroll").forEach(function (k) { state[k] = out[k]; });
     if (out.crew) state.crew = out.crew;
     if ("job" in out) state.job = out.job;
     if (out.items) { state.items = out.items; showItems(); }
@@ -1615,6 +1658,10 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   }
   $("share").addEventListener("click", function () { saveNotes(); $("sharing-said").textContent = ""; showSharing(); $("sharing").showModal(); });
   $("remove-scene").addEventListener("click", function () { askRemoval({ id: scenes().pop().id }); });
+  $("roll-again").addEventListener("click", askReroll);
+  $("reroll-go").addEventListener("click", doReroll);
+  $("reroll-cancel").addEventListener("click", function () { $("rerolling").close(); });
+  $("reroll-style").addEventListener("change", showRerollDice);
   $("removing-go").addEventListener("click", doRemoval);
   $("removing-cancel").addEventListener("click", function () { $("removing").close(); });
   $("sharing-close").addEventListener("click", function () { $("sharing").close(); });

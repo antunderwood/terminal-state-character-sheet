@@ -1047,7 +1047,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       "#ts-dice *{box-sizing:border-box}#ts-dice [hidden]{display:none!important}#ts-dice button,#ts-dice select,#ts-dice input{font:600 12px Orbitron,sans-serif;color:#111;background:#fff;border:1px solid #111;border-radius:0;min-height:36px;min-width:36px;padding:0 6px}" +
       "#ts-dice button{cursor:pointer}#ts-dice button:hover{background:#e3f5fd}#ts-dice button:disabled{opacity:.35;cursor:default}#ts-dice :focus-visible{outline:3px solid #00aeef;outline-offset:1px}" +
       "#ts-dice-tray{position:relative}#ts-dice-box{height:150px;position:relative;overflow:hidden;border:1px solid #111}#ts-dice-box.ts-many{height:210px}#ts-dice-box canvas{display:block}#ts-dice .ts-mishap{border-color:#a00}#ts-dice strong.ts-mishap{color:#a00}" +
-      "#ts-dice #ts-dice-hide{position:absolute;right:1px;top:1px;z-index:1;border:0;font-size:18px;background:none}#ts-dice-box[hidden]+#ts-dice-out{padding-right:44px}#ts-dice-out{display:flex;gap:10px;align-items:center;padding:8px 0;min-height:52px}#ts-dice-out>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}#ts-dice-out:has(#ts-roll-pride){display:block}#ts-roll-pride{margin-top:8px}#ts-roll-pride+p{padding:6px 0 10px}#ts-dice-head{display:block;font:800 16px Orbitron,sans-serif;text-transform:uppercase}" +
+      "#ts-dice #ts-dice-hide{position:absolute;right:1px;top:1px;z-index:1;border:0;font-size:18px;background:none}#ts-dice-box[hidden]+#ts-dice-out{padding-right:44px}#ts-dice-out{display:flex;gap:10px;align-items:center;padding:8px 0;min-height:52px}#ts-dice-out>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}#ts-dice-out:has(#ts-roll-pride){display:block}#ts-roll-pride{margin-top:8px}#ts-roll-pride+p{padding:6px 0 10px}#ts-reroll{padding-bottom:8px}#ts-reroll p{padding-bottom:6px}#ts-reroll label{display:flex;align-items:center;gap:8px;padding-bottom:6px}#ts-dice #ts-reroll input{min-height:20px;min-width:20px;margin:0}#ts-reroll button+button{margin-left:6px}#ts-dice-head{display:block;font:800 16px Orbitron,sans-serif;text-transform:uppercase}" +
       "#ts-dice #ts-roll-push-slot button{background:#111;color:#fff;min-height:44px;padding:0 14px}.ts-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}.ts-line>:first-child{width:64px}.ts-line select,.ts-line input{flex:1;min-width:0}.ts-line b{min-width:24px;text-align:center}" +
       "#ts-dice summary{cursor:pointer;min-height:32px;padding-top:8px;font-weight:600}#ts-dice-set{float:right;font-weight:400;max-width:190px;text-align:right}" +
       "#ts-dice p{margin:0;font-size:12px}#ts-dice #ts-dice-tray:not([hidden])+#ts-dice-how,#ts-push-cost{display:none}#ts-dice-out:has(.ts-roll-push)+#ts-push-cost{display:block;padding-bottom:8px}" + // each line only while it helps
@@ -1065,6 +1065,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     words.append(head, detail);
     out.append(words, push);
     tray.append(hide, box, out, el("p", "Roll again, except accuracy and datalink dice. The new result stands. If it fails, you suffer a Condition and gain 1 Style. Any 1 is a fumble: you lose your next fast action, or your gear jams.", { id: "ts-push-cost" }));
+    var again = el("div", null, { id: "ts-reroll" });
+    tray.append(again);
     tray.hidden = true;
     var how = el("p", "Press a skill or an attribute on the sheet to roll it.", { id: "ts-dice-how" });
 
@@ -1108,7 +1110,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     options.insertBefore(el("div", "Each Step up raises your higher die first. Each Step down lowers your lower die first."), weapons);
     p.append(tray, how, free, options);
     document.body.appendChild(p);
-    dice = { panel: p, tray: tray, box: box, head: head, detail: detail, push: push, free: free, label: label, freeA: freeA, freeB: freeB, options: options, set: set, shoot: shoot, melee: melee, thrown: thrown, drive: drive, swap: swap, datalink: datalink, passive: passive, helperButtons: helperButtons, clear: clear, weapons: weapons };
+    dice = { panel: p, tray: tray, box: box, head: head, detail: detail, push: push, again: again, free: free, label: label, freeA: freeA, freeB: freeB, options: options, set: set, shoot: shoot, melee: melee, thrown: thrown, drive: drive, swap: swap, datalink: datalink, passive: passive, helperButtons: helperButtons, clear: clear, weapons: weapons };
     dice.how = how;
     next = newOptions();
     showOptions();
@@ -1194,13 +1196,13 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     rolling = ++rollCount;
     dice.tray.hidden = false;
     dice.options.open = false;
-    dice.push.textContent = "";
+    dice.push.textContent = dice.again.textContent = "";
     say("Rolling", label);
     return rolling;
   }
   function refuse(message) {
     dice.tray.hidden = false;
-    dice.push.textContent = "";
+    dice.push.textContent = dice.again.textContent = "";
     say("Not rolled", message);
   }
   function sentence(parts) {
@@ -1244,6 +1246,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     }
     if (!q.check && q.pride && !r.success) dice.detail.textContent += " Your Pride failed you: remove it, and play a full session before you choose another (p.31).";
     dice.push.textContent = "";
+    showReroll(entry);
     if (canPride(entry)) dice.push.append(prideButton(entry), el("p", "If your Pride fits this moment, roll again with an extra D12, once a session. If it still fails, you lose your Pride."));
     if (!canPush(entry)) return;
     dice.push.appendChild(pushButton(entry, function (pushed, message) {
@@ -1277,12 +1280,50 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     // After a mishap with an item in hand, the player may drop its reliability instead (core p.224).
     return (p ? !p.success : isMishap(entry.result.dice) && !q.gear) ? q.attribute : null;
   }
+  var applied = []; // the boxes the last roll or push set, so a reroll can set them back
   function applyToSheet(entry) {
     if (!link.journal) return;
+    applied = [];
+    function set(key) { sheetBox(key).click(); applied.push({ key: key, on: TSSheet.collect()[key] === true }); }
     var q = entry.request, p = entry.result.push, change = p ? p.styleGained : (entry.result.style || 0) - (q.styleSpent || 0);
-    (change < 0 ? styleBoxes(true).slice(change) : styleBoxes(false).slice(0, change)).forEach(function (key) { sheetBox(key).click(); });
+    (change < 0 ? styleBoxes(true).slice(change) : styleBoxes(false).slice(0, change)).forEach(set);
     var attribute = takesCondition(entry);
-    if (attribute && TSSheet.collect()[attribute + "c"] !== true) sheetBox(attribute + "c").click();
+    if (attribute && TSSheet.collect()[attribute + "c"] !== true) set(attribute + "c");
+  }
+  // ---- Rolling again, solo only (ADR 0014) ----
+  // The Worker takes the roll and its Edge back and rolls again; then the sheet's boxes follow. One the player changed since stays.
+  function showReroll(entry) {
+    dice.again.textContent = "";
+    if (!link.journal) return;
+    var pushed = !!entry.result.push, spent = entry.request.styleSpent || 0;
+    dice.again.append(button(pushed ? "Reroll the push" : "Reroll", warn, "ts-reroll-ask"));
+    function button(text, run, id) { var b = el("button", text, { type: "button", id: id }); b.addEventListener("click", run); return b; }
+    function warn() {
+      var says = applied.map(function (a) { return a.key; }), conditions = says.filter(function (k) { return /c$/.test(k); }).map(function (k) { return CONDITION[k.slice(0, -1)]; });
+      var gained = applied.filter(function (a) { return /^st/.test(a.key) && a.on; }).length;
+      var back = [spent && "you get back the " + spent + " Style spent, and the system loses that Edge", gained && "the " + gained + " Style gained goes", conditions.length && conditions[0] + " is cleared"].filter(Boolean);
+      var tick = el("input", null, { type: "checkbox", id: "ts-reroll-style" }), label = el("label");
+      label.append(tick, "Spend the " + spent + " Style again");
+      dice.again.textContent = "";
+      dice.again.append(el("p", "Playing solo, you should usually go with the dice. A bad result is often where the story turns."), el("p", (back.length ? sentence(["everything goes back to how it was before the " + (pushed ? "push" : "roll") + ": " + back.join(", ")]) + " " : "") + "Anything you marked by hand stays."),
+        spent ? label : "", button("Keep the roll", function () { showReroll(entry); document.getElementById("ts-reroll-ask").focus(); }, "ts-reroll-keep"), button("Reroll", function () { reroll(entry, tick.checked); }, "ts-reroll-go"));
+      document.getElementById("ts-reroll-keep").focus();
+    }
+  }
+  function reroll(entry, style) {
+    if (rolling) return;
+    var id = startRoll(entry.label);
+    api("/api/rolls/" + entry.id + "/reroll", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ style: style }) }).then(function (res) {
+      return res.json().then(function (data) { if (!res.ok) throw new Error(data.error); return data; });
+    }).then(function (fresh) {
+      applied.forEach(function (a) { if ((TSSheet.collect()[a.key] === true) === a.on) sheetBox(a.key).click(); });
+      applyToSheet(fresh);
+      return rolling === id ? land(fresh, id) : null;
+    }).catch(function (e) {
+      if (rolling !== id) return;
+      rolling = 0;
+      showResult(entry, "Not rolled again. " + (e.message || "Try again."));
+    });
   }
   function sendRoll(body) {
     var id = startRoll(body.label);
