@@ -10,6 +10,9 @@ body{margin:0;background:var(--bg);font-family:Orbitron,Eurostile,"Segoe UI",Ari
 .bar{position:sticky;top:0;z-index:5;background:var(--ink);padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .bar button{font:600 11px Orbitron,sans-serif;background:#fff;color:var(--ink);border:0;padding:7px 12px;cursor:pointer;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
 .bar button:hover,.bar button:focus-visible{background:#ccc;outline:0}
+/* More: what is not needed while playing (class mi) shows only while it is open */
+.bar:not(.out) .mi{display:none}.bar .mi,.bar .bn{order:1}#mo::after{content:" +"}.bar.out #mo::after{content:" \2212"}
+@media(max-width:760px){.bar{gap:6px;padding:8px}.bar button{padding:7px 10px}}
 .page{background:#fff;max-width:1000px;margin:12px auto;padding:22px 26px}
 .g{display:grid;gap:2px 22px}
 h2{font:italic 800 14px Orbitron,sans-serif;text-transform:uppercase;margin:16px 0 6px;display:flex;align-items:center;gap:8px;white-space:nowrap}
@@ -131,7 +134,7 @@ body:not(.brief) #p0,body.brief #p1,body.brief #p2{display:none}
 #adv .ks{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px 0}#adv .ks button[aria-pressed=true]{background:var(--ink);color:#fff}#adv .ks small{display:block;font-weight:400;font-size:11px}#adv button.card:disabled{border:2px dashed #999;color:#444;cursor:default}#adv button.card:disabled:hover{border-color:#999}#adv button.card small{display:block;margin-top:3px;font-weight:700;font-size:12px}
 #adv .held{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px 0;font-size:12px}#adv .held b{font-size:22px;margin-right:4px}#adv .held button{min-width:40px;font-size:16px}#adv .held span{flex:1 1 220px}.apb{display:flex;flex-direction:column;align-items:center;gap:6px}.apb .gb{margin:0;white-space:nowrap}
 </style></head><body>
-<div class="bar"><span class="vw" role="group" aria-label="Sheet view"><button data-view="full" aria-pressed="true">Full sheet</button><button data-view="condensed" aria-pressed="false">Condensed</button></span><button id="exp">Save to file</button><button id="imp">Load from file</button><button id="bb">Build character</button><button type="button" data-adv>Spend AP</button><button id="ns">New session</button><button id="nc">New scenario</button><button id="nsq" aria-label="What do New session and New scenario do?" aria-expanded="false" aria-controls="nsh">?</button><button id="ra">Recalculate sheet</button><button onclick="print()">Print / PDF</button><button id="clr">Clear sheet</button><input type="file" id="fi" accept=".json" hidden><input type="file" id="si" accept="image/*" hidden><div class="bn" id="colr" role="status"></div><div class="bn" id="nsh" hidden><b>New session</b>: press it each time you sit down to play. Style goes back to its start, and your credit checks and Pride are ready again.<br><b>New scenario</b>: press it when a new story begins. It rolls your Cost of Living, and each 1 lowers your Cred by a Step for that scenario. If your Rep rose last scenario and you keep the same lifestyle, you may skip the roll: set Cred Steps lost to 0 instead (p.55).</div></div>
+<div class="bar"><span class="vw" role="group" aria-label="Sheet view"><button data-view="full" aria-pressed="true">Full sheet</button><button data-view="condensed" aria-pressed="false">Condensed</button></span><button id="bb">Build character</button><button type="button" data-adv>Spend AP</button><button id="ns">New session</button><button type="button" id="mo" aria-expanded="false">More</button><button id="nc" class="mi">New scenario</button><button id="nsq" class="mi" aria-label="What do New session and New scenario do?" aria-expanded="false" aria-controls="nsh">?</button><button id="exp" class="mi">Save to file</button><button id="imp" class="mi">Load from file</button><button class="mi" onclick="print()">Print / PDF</button><button id="ra" class="mi">Recalculate sheet</button><button id="clr" class="mi">Clear sheet</button><input type="file" id="fi" accept=".json" hidden><input type="file" id="si" accept="image/*" hidden><div class="bn" id="colr" role="status"></div><div class="bn" id="nsh" hidden><b>New session</b>: press it each time you sit down to play. Style goes back to its start, and your credit checks and Pride are ready again.<br><b>New scenario</b>: press it when a new story begins. It rolls your Cost of Living, and each 1 lowers your Cred by a Step for that scenario. If your Rep rose last scenario and you keep the same lifestyle, you may skip the roll: set Cred Steps lost to 0 instead (p.55).</div></div>
 <div class="page" id="p0"></div><div class="page" id="p1"></div><div class="page" id="p2"></div>
 <script>
 const hx=(k,c='')=>`<span class="hx ${c}"><input data-k="${k}"></span>`;
@@ -390,7 +393,7 @@ if(ab==='Thick Skinned'&&!v('arr'))$k('arr').value='D6';
 if(ss){setA('rep',SREP[ss]+(HREP[v('ht')]||0)+(C?C.rep:0)+(v('ct').startsWith('Rockstar')?1:0)+(ab==='Cult of Personality'?2:0)+tl());
 const d=v('co')==='Idol'?0:DMZ[ss];setA('dmz',(d>0?'+':'')+d);repSync()}
 autoDerived()}
-function recalc(){let all=true;const kc=(CONC[v('co')]||{}).key;
+function recalc(){placeBuild();let all=true;const kc=(CONC[v('co')]||{}).key;
 A.forEach(k=>{const d=v(k),on=$k(k+'c').classList.contains('on');all=all&&on;
 document.getElementById(k+'e').textContent=(kc===k?'KEY ATTRIBUTE  ':'')+(on?'Current die: '+stepDown(d)+' (condition)':'');
 [k,k+'m'].forEach(x=>[...$k(x).options].forEach(o=>{if(o.value==='D12')o.disabled=!!kc&&kc!==k}))});
@@ -456,7 +459,12 @@ function newSession(){for(let i=0;i<6;i++)$k('cc'+i).classList.remove('on');$k('
 document.getElementById('ns').onclick=newSession;
 document.getElementById('nsq').onclick=e=>{const h=document.getElementById('nsh');h.hidden=!h.hidden;e.target.setAttribute('aria-expanded',String(!h.hidden))};
 // The bar stays on screen, so its lines go with the first press on the sheet.
-document.addEventListener('click',e=>{if(e.target.closest('.bar'))return;document.getElementById('colr').textContent='';document.getElementById('nsh').hidden=true;document.getElementById('nsq').setAttribute('aria-expanded','false')});
+const more=on=>{document.querySelector('.bar').classList.toggle('out',on);document.getElementById('mo').setAttribute('aria-expanded',String(on))};
+document.getElementById('mo').onclick=e=>more(e.target.getAttribute('aria-expanded')!=='true');
+document.querySelector('.bar').addEventListener('click',e=>{const b=e.target.closest('.mi');if(b&&b.id!=='nsq')more(false)});
+// Building is the first thing to do on a new sheet. Once there is a character, it goes under More.
+function placeBuild(){document.getElementById('bb').classList.toggle('mi',!!(v('name')&&v('co')))}
+document.addEventListener('click',e=>{if(e.target.closest('.bar'))return;more(false);document.getElementById('colr').textContent='';document.getElementById('nsh').hidden=true;document.getElementById('nsq').setAttribute('aria-expanded','false')});
 // Cost of Living (p.55): a credit check on the lifestyle, with the dearest new gear in it. The Steps it costs last for the scenario.
 document.getElementById('nc').onclick=()=>{const say=t=>{document.getElementById('colr').textContent=t};if(v('rep')===''){say('Fill in Rep first.');return}
 const gear=price('sub'),extra=overRep(true)-overRep();$k('cdn').value='';$k('sub').value='';repSync();

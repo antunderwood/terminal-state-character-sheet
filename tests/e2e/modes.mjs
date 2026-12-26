@@ -77,11 +77,11 @@ o.pressed=pressed();o.locks=locks();o.badge=document.getElementById('ts-host-sta
   const edit = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
 document.getElementById('ts-mode-edit').click();await w(200);
-o.pressed=pressed();o.free=free();o.bar=['ns','ra','clr'].map(i=>getComputedStyle(document.getElementById(i)).display);
+document.getElementById('mo').click();o.pressed=pressed();o.free=free();o.bar=['ns','ra','clr'].map(i=>getComputedStyle(document.getElementById(i)).display);
 nm().value='Vex Edited';nm().dispatchEvent(new Event('input',{bubbles:true}));await w(2000);
 o.sent=JSON.stringify(window.__sent);
 document.getElementById('ts-mode-play').click();await w(200);
-o.back=locks();o.barPlay=['ra','clr'].map(i=>getComputedStyle(document.getElementById(i)).display);o.stored=localStorage.getItem('ts-host-mode');
+document.getElementById('mo').click();o.back=locks();o.barPlay=['ra','clr'].map(i=>getComputedStyle(document.getElementById(i)).display);o.stored=localStorage.getItem('ts-host-mode');
 `, { head: "window.__sent=[];var f=window.fetch;window.fetch=function(u,i){window.__sent.push([String(u),i&&i.body,i&&i.headers]);return f.apply(this,arguments)};" });
   check("Edit unlocks every field and Play locks them again", edit.pressed === "Edit" && edit.free.inputs && edit.free.selects && edit.back.inputs && edit.back.selects, edit);
   check("Clear sheet and Recalculate show in Edit and are hidden in Play", edit.bar.every((d) => d !== "none") && edit.barPlay.every((d) => d === "none"), edit);
@@ -91,14 +91,14 @@ o.back=locks();o.barPlay=['ra','clr'].map(i=>getComputedStyle(document.getElemen
   check("edits made in Edit mode autosave", after.body.sheet.name === "Vex Edited", after.body.sheet);
 
   // Nothing is remembered: an existing character always opens in Play, whatever an earlier visit chose.
-  const again = await dump("#edit=" + vex.edit, PRE + "await w(1500);o.pressed=pressed();o.locked=locks();o.bar=['ra','clr'].map(i=>getComputedStyle(document.getElementById(i)).display);", { head: "localStorage.setItem('ts-host-mode','edit')" });
+  const again = await dump("#edit=" + vex.edit, PRE + "await w(1500);document.getElementById('mo').click();o.pressed=pressed();o.locked=locks();o.bar=['ra','clr'].map(i=>getComputedStyle(document.getElementById(i)).display);", { head: "localStorage.setItem('ts-host-mode','edit')" });
   check("an existing character always opens in Play", again.pressed === "Play" && again.locked.inputs && again.locked.selects && again.bar.every((d) => d === "none"), again);
 
   // New session works in Play, after a question (core p.55: Style goes back to its start each session; a Punk starts with 1).
   const punk = await character(gm, { _v: 1, name: "Punk", ss: "Punk", pd: "Never late", pdx: true, st0: true, st1: true, st2: true, cc0: true });
   const session = await dump("#edit=" + punk.edit, PRE + `
 await w(1500);const press=()=>document.getElementById('ns').click(),styles=()=>[...Array(10).keys()].filter(i=>TSSheet.collect()['st'+i]===true).length;
-o.shown=['ns','nc','nsq'].every(i=>document.getElementById(i).offsetParent);o.pressed=pressed();
+o.shown=!!document.getElementById('ns').offsetParent;document.getElementById('mo').click();o.shown=o.shown&&['nc','nsq'].every(i=>document.getElementById(i).offsetParent);document.getElementById('mo').click();o.pressed=pressed();
 window.confirm=q=>{o.asked=q;return false};press();o.no=styles();window.confirm=()=>true;press();o.yes=styles();await w(2000);
 `);
   check("New session is there in Play, asks first, and No changes nothing", session.shown && session.pressed === "Play" && /Start a new session/.test(session.asked) && !/solo/.test(session.asked) && session.no === 3, session);
@@ -131,11 +131,12 @@ o.pressed=pressed();o.rolls=document.querySelectorAll('[data-ts-roll]').length;o
   const small = await dump("", PRE + `
 const f=document.createElement('iframe');f.style.cssText='position:fixed;top:0;left:0;z-index:99;border:0;width:360px;height:740px';document.body.appendChild(f);
 const open=async()=>{f.src='about:blank';await w(100);f.src='/#edit=${vex.edit}';for(let i=0;i<100&&!f.contentDocument.querySelector('[data-ts-roll]');i++)await w(100);await w(300);return f.contentWindow};
-let p=await open();o.first=p.TSSheet.view;o.skill=[...p.document.querySelectorAll('[data-ts-roll="stealth"]')].find(x=>x.offsetParent).getBoundingClientRect().top;o.wide=p.document.documentElement.scrollWidth;
+let p=await open();o.first=p.TSSheet.view;o.bar=p.document.querySelector('.bar').offsetHeight;o.skill=[...p.document.querySelectorAll('[data-ts-roll="stealth"]')].find(x=>x.offsetParent).getBoundingClientRect().top;o.wide=p.document.documentElement.scrollWidth;
 p.document.getElementById('ts-mode-edit').click();o.edit=p.TSSheet.view;p.document.getElementById('ts-mode-play').click();
 p.document.querySelector('[data-view="full"]').click();p=await open();o.chosen=p.TSSheet.view;
 `, { webgl: true });
   check("a phone opens with the skills on the first screen", small.first === "condensed" && small.skill < 740 && small.wide <= 360 && small.edit === "full", small);
+  check("the top bar takes no more than two rows on a phone", small.bar <= 80, small);
   check("a phone keeps the full sheet once the player has chosen it", small.chosen === "full", small);
 
   // Builder and Load from file switch to Edit first.

@@ -218,7 +218,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       });
     }).catch(function (e) {
       saving = false; afterSave = null;
-      if (e.status === 401) showProblem((link.token ? "This link stopped working" : "You were signed out") + " while the character was open, so your latest changes are not saved. Use Save to file to keep a copy, then " +
+      if (e.status === 401) showProblem((link.token ? "This link stopped working" : "You were signed out") + " while the character was open, so your latest changes are not saved. Use Save to file, under More, to keep a copy, then " +
         (link.journal ? "open this sheet again from the journal." : link.kind === "edit" && link.token ? "ask your Referee for a new link." : link.token ? "open the newer Referee link." : "sign in again from the start page."));
       if (conflicted) {
         // A failed overwrite: the banner stays usable (Reload latest, or Overwrite again) and the badge retries it.
