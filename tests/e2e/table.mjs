@@ -33,6 +33,15 @@ document.querySelector('[aria-label="Open the sheet of Moth"]').click();await w(
   const sheet = (await api("GET", "/api/character", vex.edit)).body;
   check("a player's page is told nothing about Edge or the meters", !/edge|surviv/i.test(JSON.stringify(sheet)), sheet);
 
+  const end = await dump("#gm=" + gm, PRE + `
+id('ts-gm-end').click();await w(600);o.crewHidden=!shown('ts-gm-crew');const tick=(k,i,n)=>document.querySelectorAll('#ts-gm-debrief input[data-kind='+k+'][data-row="'+i+'"]')[n].click();
+tick('ap',0,0);tick('ap',1,0);tick('rep',5,0);tick('ap',0,1);o.totals=text('ts-gm-totals');
+document.querySelector('#ts-gm-debrief button.ts-main').click();await w(1200);o.said=text('ts-gm-debrief');o.back=shown('ts-gm-crew');
+id('ts-gm-end').click();await w(600);o.again=text('ts-gm-debrief');[...document.querySelectorAll('#ts-gm-debrief button')].pop().click();o.closed=!shown('ts-gm-debrief');`);
+  check("End session asks the debrief's questions for each character and adds up", end.crewHidden && end.totals === "<b>Vex</b>: AP +2, Rep \u22121. Moth: AP +1, Rep 0.", end);
+  check("finishing puts it on the sheets and says so", /AP \+2/.test(end.said) && end.back && (await api("GET", "/api/character", vex.edit)).body.sheet.ap === "2", end);
+  check("a second debrief of the same session says there was one", /already had its debrief/.test(end.again) && end.closed, end);
+
   const phone = await dump("", `const f=document.createElement('iframe');f.style.cssText='width:320px;height:700px;border:0';f.src='/?p#gm=${gm}';document.body.append(f);await new Promise(r=>setTimeout(r,4000));
 const g=f.contentDocument.getElementById('ts-gm');o.wide=g.scrollWidth;o.table=!f.contentDocument.getElementById('ts-gm-table').hidden;`);
   check("it fits a 320 px phone", phone.table && phone.wide <= 320, phone);

@@ -13,7 +13,7 @@ import { TABLE_DICE, mergeNotes, readRange, tableTotal, type Aid, type Secret, t
 import { SECTORS } from "./sectors";
 import { POINTS, testPointsOn } from "./test-points";
 import { MAX_BACKUP_CHARS, backupOf, readBackup, viewerStory } from "./share";
-import { DEBRIEF, PAY_QUESTION, TRIGGERS, payHint } from "./triggers";
+import { DEBRIEF, PAY_QUESTION, TRIGGERS, earned, payHint } from "./triggers";
 import { ARMED_AT, CONFIDENCES, JOB_DICE, MAX_METER, MAX_SENTIENCE, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, jobName, jobTarget, ownJob, pushDie, readJob, readPush, readQuery, relevantMeter, rollDie, searchKeywords, shortName, stepDown, stepUp, systemSpend, type Confidence, type JobOffer, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
 import { DOWNTIME_EVENTS, SUITS, drawEncounter, type Place } from "./encounters";
 import { DOCTRINES, EDGE_SPENDS, JOB_LIES, PROFILES, type DoctrineTable, type SpendContext } from "./proxie-tables";
@@ -583,14 +583,12 @@ async function debrief(env: Env, adventure: Adventure, job: Job, body: Record<st
   const crew = await listCrew(env, adventure.id);
   const answers = Array.isArray(body.members) ? (body.members as { id?: unknown; ap?: unknown; rep?: unknown }[]) : [];
   if (!answers.length || answers.length > Math.max(crew.length, 1)) return error(400, "members must hold an answer for each character");
-  const yes = (value: unknown, questions: number) => (Array.isArray(value) && new Set(value).size === value.length && value.every((v) => Number.isInteger(v) && v >= 0 && v < questions) ? (value as number[]) : null);
   const members = [];
   for (const answer of answers) {
     const member = crew.find((c) => c.id === answer?.id);
-    const ap = yes(answer?.ap, DEBRIEF.ap.length);
-    const rep = yes(answer?.rep, DEBRIEF.rep.length);
-    if (!ap || !rep || (crew.length && !member)) return error(400, "ap and rep must list the questions answered yes, for characters in the crew");
-    members.push({ id: member?.id, name: member ? crewName(member) : "You", ap: ap.length, rep: rep.reduce((sum, i) => sum + DEBRIEF.rep[i].change, 0), ...(member && { onSheet: true }) });
+    const sums = earned(answer);
+    if (!sums || (crew.length && !member)) return error(400, "ap and rep must list the questions answered yes, for characters in the crew");
+    members.push({ id: member?.id, name: member ? crewName(member) : "You", ...sums, ...(member && { onSheet: true }) });
   }
   // Deferred pay still earns nothing, and stays a thread (p.19).
   const owed = job.offer.payout.roll === 9 && job.taken!.lie.roll !== 4 && !answers.some((a) => (a.rep as number[]).includes(PAY_QUESTION));

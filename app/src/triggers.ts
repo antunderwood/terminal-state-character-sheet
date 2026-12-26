@@ -85,6 +85,13 @@ export const DEBRIEF = {
 } as const;
 export const PAY_QUESTION = 4;
 
+// What one character's yes answers earn: ap and rep list the rows ticked. Null when they are not that.
+export function earned(answer: { ap?: unknown; rep?: unknown } | null | undefined): { ap: number; rep: number } | null {
+  const yes = (value: unknown, questions: number) => Array.isArray(value) && new Set(value).size === value.length && value.every((v) => Number.isInteger(v) && v >= 0 && v < questions);
+  if (!yes(answer?.ap, DEBRIEF.ap.length) || !yes(answer?.rep, DEBRIEF.rep.length)) return null;
+  return { ap: (answer!.ap as number[]).length, rep: (answer!.rep as number[]).reduce((sum, i) => sum + DEBRIEF.rep[i].change, 0) };
+}
+
 // Whether the job's payout beats the Pay Rate (PROXIE p.19). lie 4 is "The payment doesn't exist." A job the player made up has no payout roll.
 export function payHint(payout: number | null, lie: number): string {
   if (lie === 4) return "No: the payment did not exist.";

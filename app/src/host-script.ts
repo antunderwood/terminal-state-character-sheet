@@ -1525,6 +1525,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       ".ts-pc{border:1px solid #111;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.ts-pc b{font-size:15px;overflow-wrap:anywhere}.ts-pc small{color:#444}.ts-pc dl{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0}.ts-pc dt{font-size:10px;color:#444}.ts-pc dd{margin:0;font-weight:800;font-size:16px}.ts-pc dd.ts-out{color:#a00}" +
       ".ts-tags{display:flex;flex-wrap:wrap;gap:6px}.ts-tags span{border:1px solid #111;padding:1px 8px;font-size:12px;font-weight:600}.ts-tags .ts-broken{background:#a00;border-color:#a00;color:#fff}.ts-pc header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}" +
       "#ts-gm #ts-gm-rolls li{display:block;border-left:4px solid transparent;padding:6px 0 6px 8px}#ts-gm #ts-gm-rolls li.ts-new{border-left-color:#00aeef;background:#e3f5fd}#ts-gm-rolls strong{float:right;margin-left:8px}#ts-gm-rolls strong.ts-out{color:#a00}#ts-gm-rolls small{display:block;clear:both;color:#444;font-size:12px}" +
+      "#ts-gm-debrief{border:2px solid #111;padding:12px 16px;margin:12px 0}#ts-gm-debrief h2{margin-top:0}#ts-gm-debrief form{max-width:none}#ts-gm-debrief legend{font-weight:600}#ts-gm-debrief fieldset{border:0;border-bottom:1px solid #ccc;margin:0;padding:0 0 6px}#ts-gm-debrief legend{padding:8px 0 0}#ts-gm-debrief fieldset label{margin:0 20px 0 0;padding:6px 0}#ts-gm-totals{font-weight:600}" +
       "@media(max-width:760px){#ts-gm-live{display:block}.ts-gauge{flex-basis:100%;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:4px 10px}.ts-gauge .ts-gm-row{flex-wrap:nowrap;margin:0}#ts-gm .ts-gauge h2{font-size:13px}.ts-gauge output{min-width:2.5rem;font-size:26px}.ts-gauge p{flex-basis:100%;margin:2px 0!important}}" +
       "#ts-snap-banner{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;gap:12px;align-items:center;background:#a00;color:#fff;font:13px Orbitron,sans-serif;padding:8px 16px}#ts-snap-banner span{flex:1}body.ts-viewing{padding-top:var(--ts-snap,56px)}body.ts-viewing .bar{position:static}@media(max-width:760px){#ts-snap-banner{flex-wrap:wrap;gap:8px;padding:8px 14px;font-size:12px}#ts-snap-banner span{flex-basis:100%}}" +
       "#ts-gm-back{position:fixed;top:4px;left:8px;z-index:30;display:none}@media(max-width:760px){body.ts-gm-open .bar{padding-top:48px}}@media print{#ts-gm,#ts-gm-back,#ts-snap-banner{display:none!important}}");
@@ -1642,6 +1643,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     metersText.prepend(metersBox);
     metersLabel.append(metersText);
     metersBox.addEventListener("change", function () { change({ meters: metersBox.checked }); });
+    var sessionAt = null, debriefed = null; // times, as last told
     var asked = 0; // goes up with each change, so an answer that set out before it is not shown
     function change(body) {
       var mine = ++asked;
@@ -1652,7 +1654,9 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     }
     function showState(state) {
       edge.show(state.edge, "Rises as players spend Style on rolls. Add Style spent on talents, and take off what you spend (core p.257).");
-      since.textContent = state.sessionAt ? "Session started " + new Date(state.sessionAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Press it when you begin: Edge lasts one session.";
+      sessionAt = state.sessionAt;
+      debriefed = state.debriefedAt;
+      since.textContent = debriefed && debriefed > (sessionAt || 0) ? "Session ended. Press Start session when you next play." : sessionAt ? "Session started " + new Date(state.sessionAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Press it when you begin: Edge lasts one session.";
       metersBox.checked = !!state.meters;
       ["surveillance", "survival"].forEach(function (m) {
         meters[m].box.hidden = !state.meters;
@@ -1660,6 +1664,74 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         var n = state.meters[m];
         meters[m].show(n, (n > 5 ? WORST[m] + ": " : LEVEL[m][n] || "") + (n > 2 ? stepsText(Math.min(n - 2, 3)) + " off " + WEIGHS[m] + " rolls" : ""));
       });
+    }
+    // ---- End of session: the core book's debrief (p.274) ----
+    // One question at a time with a tick for each character, as a group talks it through. The questions come from the Worker.
+    var endButton = el("button", "End session", { type: "button", id: "ts-gm-end" }), debriefHost = el("section", null, { id: "ts-gm-debrief" });
+    debriefHost.hidden = true;
+    endButton.addEventListener("click", function () {
+      if (!rosterCharacters.length) { message.textContent = "No characters yet."; return; }
+      endButton.disabled = true;
+      message.textContent = "";
+      api("/api/table/debrief").then(scenarioJson).then(showDebrief, function () { message.textContent = "Could not open the debrief. Check your connection and try again."; })
+        .then(function () { endButton.disabled = false; });
+    });
+    function signed(n) { return !n ? "0" : (n < 0 ? "\u2212" : "+") + Math.abs(n); }
+    function showDebrief(questions) {
+      var form = el("form"), who = rosterCharacters.slice(), last = debriefed;
+      var totals = el("p", "", { role: "status", id: "ts-gm-totals" }), problem = el("p", "", { role: "alert" });
+      function ask(kind, i, text, gives) {
+        var set = el("fieldset");
+        set.append(el("legend", text + " (" + gives + ")"));
+        who.forEach(function (c) {
+          var label = el("label", " " + characterLabel(c));
+          label.prepend(el("input", null, { type: "checkbox", "data-kind": kind, "data-row": i, "data-id": c.id }));
+          set.append(label);
+        });
+        return set;
+      }
+      function rows(kind, id) { return [].map.call(form.querySelectorAll('input[data-kind="' + kind + '"][data-id="' + id + '"]:checked'), function (b) { return Number(b.dataset.row); }); }
+      function add() {
+        totals.textContent = who.map(function (c) {
+          return characterLabel(c) + ": AP " + signed(rows("ap", c.id).length) + ", Rep " + signed(rows("rep", c.id).reduce(function (sum, i) { return sum + questions.rep[i].change; }, 0));
+        }).join(". ") + ".";
+      }
+      form.append(el("h2", "Debrief"), el("p", "Talk through the session together, and tick who can answer yes. The AP and Rep go on the sheets when you finish. You have the last say: to give more, open the sheet afterwards (core p.274)."));
+      if (last && last > (sessionAt || 0)) form.append(el("p", "This session already had its debrief, at " + whenText(last) + ". What you tick now is added to that."));
+      form.append(el("h3", "Advancement Points"));
+      questions.ap.forEach(function (q, i) { form.append(ask("ap", i, q, "AP +1")); });
+      form.append(el("h3", "Reputation"));
+      questions.rep.forEach(function (q, i) { form.append(ask("rep", i, q.text, "Rep " + signed(q.change))); });
+      var give = el("button", "Finish: put AP and Rep on the sheets", { type: "submit", "class": "ts-main" }), cancel = el("button", "Not yet", { type: "button" });
+      cancel.addEventListener("click", function () { close(); });
+      form.append(totals, problem, give, cancel);
+      form.addEventListener("change", add);
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        give.disabled = true;
+        problem.textContent = "";
+        api("/api/table/debrief", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ last: last, members: who.map(function (c) { return { id: c.id, ap: rows("ap", c.id), rep: rows("rep", c.id) }; }) }) }).then(lifecycleJson).then(function (done) {
+          asked++;
+          showState(done);
+          close(done.members);
+          refresh();
+        }, function (err) {
+          give.disabled = false;
+          problem.textContent = err.reason ? err.reason + ". Reload this page to see the sheets as they are." : "Not saved. Check your connection and try again. If a character was deleted meanwhile, press Not yet and start again.";
+        });
+      });
+      function close(members) {
+        debriefHost.replaceChildren();
+        liveHost.hidden = scenariosHost.hidden = false;
+        debriefHost.hidden = !members;
+        if (members) debriefHost.append(el("h2", "Session over"), el("p", "Now on the sheets: " + members.map(function (m) { return characterLabel(m) + ", AP " + signed(m.ap) + " and Rep " + signed(m.rep); }).join("; ") + ". Your players can press Spend AP on their sheets. Edge is back to 0."));
+        endButton.focus();
+      }
+      add();
+      debriefHost.replaceChildren(form);
+      debriefHost.hidden = false;
+      liveHost.hidden = scenariosHost.hidden = true; // one thing at a time
+      form.querySelector("input").focus();
     }
     // Replaces what is in host, and puts the keyboard back on the same button.
     function redraw(host, items) {
@@ -1717,8 +1789,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     crewSide.append(el("h2", "Characters"), crewHost);
     rollSide.append(el("h2", "Rolls"), rollsHost);
     liveHost.append(crewSide, rollSide);
-    sessionRow.append(session, since);
-    table.append(live, sessionRow, gauges, metersLabel, liveHost, scenariosHost);
+    sessionRow.append(session, endButton, since);
+    table.append(live, sessionRow, debriefHost, gauges, metersLabel, liveHost, scenariosHost);
     openTab("table");
     inner.append(el("a", "Start page", { id: "ts-gm-home", href: "/" }), heading, message, tabs, table, setup);
     var back = el("button", "Back to Roster", { type: "button", id: "ts-gm-back" });
@@ -2175,6 +2247,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       setStatus("Starting the session...", "saving");
       api("/api/table/session", { method: "POST" }).then(scenarioJson).then(function (state) {
         asked++;
+        debriefHost.hidden = true;
         showState(state);
         return all.reduce(function (before, c) {
           return before.then(function () { return resetForSession(c.id, 3); }).catch(function () { failed.push(characterLabel(c)); });
