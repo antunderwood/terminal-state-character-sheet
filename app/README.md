@@ -178,7 +178,9 @@ In the browser the host script exposes `window.TSHost` (`link`, `api(path, init)
 - Two people on one character: in Play mode, with nothing unsaved, an open sheet takes changes made elsewhere every 30 seconds and when its tab is opened again.
 - Conflicts: if the character changed elsewhere since it was loaded, the save is refused (409), the badge shows Conflict and a banner offers Reload latest (discards the local edits, loads the newer version) or Overwrite with mine (resends as an overwrite). Until one is chosen, local edits stay on the sheet and autosave is paused. If the network fails during Overwrite with mine, the banner buttons come back and the badge ("Overwrite failed, click to retry") resends the overwrite.
 
-Export: the sheet's own Save to file button works unchanged in the app (it downloads the sheet state, which is exactly what the app stores, with no revision, id or link), for Edit link and GM-opened characters alike. Its Load from file also works and autosaves. The Roster Export button downloads the same file for any character. `tests/sheet/files.js` checks in headless Chrome that exported files, with or without `_v`, load in the sheet.
+The sheet's top bar keeps the view switch, Spend AP and New session in sight. More opens the rest (class `mi` in the sheet's HTML).
+
+Export: the sheet's own Save to file button, under More, works unchanged in the app (it downloads the sheet state, which is exactly what the app stores, with no revision, id or link), for Edit link and GM-opened characters alike. Its Load from file also works and autosaves. The Roster Export button downloads the same file for any character. `tests/sheet/files.js` checks in headless Chrome that exported files, with or without `_v`, load in the sheet.
 
 ## Browser checks
 
