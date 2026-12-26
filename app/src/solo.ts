@@ -14,6 +14,7 @@ import { SECTORS } from "./sectors";
 import { MAX_BACKUP_CHARS, backupOf, readBackup, viewerStory } from "./share";
 import { DEBRIEF, PAY_QUESTION, TRIGGERS, payHint } from "./triggers";
 import { ARMED_AT, CONFIDENCES, JOB_DICE, MAX_METER, MAX_SENTIENCE, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, jobName, jobTarget, ownJob, pushDie, readJob, readPush, readQuery, relevantMeter, rollDie, searchKeywords, shortName, stepDown, stepUp, systemSpend, type Confidence, type JobOffer, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
+import { DOWNTIME_EVENTS, SUITS, drawEncounter, type Place } from "./encounters";
 import { DOCTRINES, EDGE_SPENDS, JOB_LIES, PROFILES, type DoctrineTable, type SpendContext } from "./proxie-tables";
 import type { DieSize, RollRequest, RollResult } from "./roll";
 import { random, rollAgain, type RollCaller } from "./rolls";
@@ -33,7 +34,7 @@ const MAX_EDGE = 99;
 const LOG_LIMIT = 2000; // the page shows this many events; Markdown has them all
 
 type Adventure = Meters & { id: string; name: string; openEventId: string | null; seq: number; edge: number; spendDue: number; viewToken: string | null; ask?: Ask }; // ask: the request being answered, if its roll can be made again
-const EVENT_KINDS = ["query", "push", "accept", "meters", "keywords", "scene", "edge", "spend", "style", "roll", "job", "decline", "take", "surface", "finish", "doctrine", "close", "debrief", "secret", "track", "table"] as const;
+const EVENT_KINDS = ["query", "push", "accept", "meters", "keywords", "scene", "edge", "spend", "style", "roll", "job", "decline", "take", "surface", "finish", "doctrine", "close", "debrief", "secret", "track", "table", "downtime"] as const;
 type EventKind = (typeof EVENT_KINDS)[number];
 type Who = { id: string; name: string };
 type Query = QueryRoll & { question: string; confidence: Confidence; judged: Confidence; meter: Meter; typed: boolean; open: boolean; twist: TwistRoll | null; check?: true; by?: Who; styled?: true; edge?: number; twistSpends?: true };
@@ -423,13 +424,23 @@ async function spend(env: Env, adventure: Adventure, body: Record<string, unknow
   if (!adventure.spendDue) return error(409, "The system has nothing to spend now");
   const context = body.context as SpendContext;
   if (!Object.hasOwn(EDGE_SPENDS, String(context))) return error(400, "context must be sprawl, combat or system");
+  const place = (context === "system" ? "net" : (body.place ?? "terminals")) as Place; // which deck an encounter comes from
+  if (!Object.hasOwn(SUITS, String(place))) return error(400, `place must be one of ${Object.keys(SUITS).join(", ")}`);
   const sentience = context === "system" ? body.sentience : 0;
   if (!Number.isInteger(sentience) || (sentience as number) < 0 || (sentience as number) > MAX_SENTIENCE) return error(400, `sentience must be the AI's level now, 0 to ${MAX_SENTIENCE}`);
   const values = rollOrTyped([10], body.typed);
   if (values instanceof Response) return values;
   const spent = systemSpend(context, values[0], adventure.edge, sentience as number);
   const edge = adventure.edge - spent.cost;
-  return record(env, adventure, "spend", { ...spent, typed: body.typed != null, from: adventure.edge, to: edge }, { edge, spends: false });
+  const data = { ...spent, typed: body.typed != null, from: adventure.edge, to: edge };
+  if (!EDGE_SPENDS[context][spent.roll - 1].draws) return record(env, adventure, "spend", data, { edge, spends: false });
+  // Always at random (p.13), and the card moves the meters by what is printed on it (core p.268).
+  const { results } = await env.DB.prepare("SELECT json_extract(data, '$.encounter.card') AS card FROM solo_event WHERE campaign_id = ? AND kind = 'spend' AND removed_by IS NULL AND json_extract(data, '$.encounter.card') IS NOT NULL ORDER BY seq").bind(adventure.id).all<{ card: string }>();
+  const { text, surveillance, survival, ...encounter } = drawEncounter(place, results.map((r) => r.card), Math.max(1, (await listCrew(env, adventure.id)).length), random);
+  const was = { surveillance: adventure.surveillance, survival: adventure.survival };
+  const within = (level: number) => Math.min(MAX_METER, Math.max(0, level));
+  const meters = { surveillance: within(was.surveillance + surveillance), survival: within(was.survival + survival) };
+  return record(env, adventure, "spend", { ...data, text, encounter: { ...encounter, place }, meters: { from: was, to: meters } }, { edge, meters, spends: false });
 }
 
 // 1 Style spent on anything the app does not roll, such as a concept talent. The system gains 1 Edge (p.12).
@@ -610,6 +621,17 @@ async function closeScene(env: Env, adventure: Adventure, body: Record<string, u
   const empties = !!job && job.kind === "finish" && adventure.edge > 0;
   const data = { triggers: picked, from: { surveillance: adventure.surveillance, survival: adventure.survival }, to, ...(empties && { emptied: adventure.edge }) };
   return record(env, adventure, "close", data, { meters: to, ...(empties && { edge: 0 }) });
+}
+
+// What the quiet looks like (p.18): a D10 on the core book's Downtime Events. It changes nothing by itself.
+async function downtimeEvent(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
+  const stop = blocked(adventure);
+  if (stop) return stop;
+  const scene = await lastScene(env, adventure.id);
+  if (!scene?.downtime || scene.closed) return error(409, "This is for a downtime scene");
+  const values = rollOrTyped([10], body.typed);
+  if (values instanceof Response) return values;
+  return record(env, adventure, "downtime", { ...DOWNTIME_EVENTS[values[0] - 1], roll: values[0], typed: body.typed != null });
 }
 
 // How an enemy fights (p.21): rolled on the table for where the scene is, one of the printed profiles, or the player's own three lines (pp.21 and 22).
@@ -913,6 +935,7 @@ async function act(request: Request, env: Env, adventure: Adventure, asked: Ask)
     "POST jobs": (body) => offerJob(env, adventure, body),
     ...Object.fromEntries((["target", "take", "decline", "surface", "finish", "debrief"] as const).map((v) => [`POST jobs/id/${v}`, (body: Record<string, unknown>) => changeJob(env, adventure, id, v, body)])),
     "POST doctrines": (body) => setDoctrine(env, adventure, body),
+    "POST downtimes": (body) => downtimeEvent(env, adventure, body),
     "POST closes": (body) => closeScene(env, adventure, body),
     "POST aids": (body) => addAid(env, adventure, body),
     "PATCH aids/id": (body) => changeAid(env, adventure, id, body),

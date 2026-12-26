@@ -24,7 +24,7 @@ function changesOf({ kind, data: d }: StoryEvent): Change[] {
   if (kind === "close") return [...meters(d.from, d.to), ...(d.emptied ? [{ level: "edge" as const, from: d.emptied, to: 0 }] : [])];
   if (kind === "take") return d.meters ? meters(d.from, d.meters) : [];
   if (kind === "push") return d.raised ? [{ level: d.meter, by: 1 }] : [];
-  if (kind === "edge" || kind === "spend") return d.from === d.to ? [] : [{ level: "edge", from: d.from, to: d.to }];
+  if (kind === "edge" || kind === "spend") return [...(d.from === d.to ? [] : [{ level: "edge" as const, from: d.from, to: d.to }]), ...(d.meters ? meters(d.meters.from, d.meters.to) : [])];
   if (kind === "style" || (kind === "query" && d.styled)) return [{ level: "edge", to: d.edge, by: 1 }];
   if (kind === "roll") {
     const spent = (d.also as string[]).map((line) => /^(\d+) Style spent/.exec(line)?.[1]).find(Boolean);

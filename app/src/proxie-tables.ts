@@ -52,9 +52,9 @@ export const SUBJECTS: readonly (readonly string[])[] = [
 // D10 (p.12), a column for what is going on. cost is what the system pays: 1-3 is always paid as 3, at full
 // severity. AI Sentience has no fixed cost: it is the new level (proxie.ts). Text: core p.257.
 export type SpendContext = "sprawl" | "combat" | "system";
-export type Effect = { name: string; text: string; cost: number | "sentience" };
-const ENCOUNTER: Effect = { name: "ENCOUNTER", cost: 1, text: "Roll or draw a random encounter card (core p.268 to 273)." };
-const NET_ENCOUNTER: Effect = { name: "OVERNET/DEEP WEB ENCOUNTER", cost: 1, text: "Roll or draw a random Overnet or Deep Web encounter (core p.268 to 273)." };
+export type Effect = { name: string; text: string; cost: number | "sentience"; draws?: true }; // draws: an encounter card, whose text takes the place of this one (encounters.ts)
+const ENCOUNTER: Effect = { name: "ENCOUNTER", cost: 1, draws: true, text: "" };
+const NET_ENCOUNTER: Effect = { name: "OVERNET/DEEP WEB ENCOUNTER", cost: 1, draws: true, text: "" };
 const EMPTY_CLIP: Effect = { name: "EMPTY CLIP", cost: 1, text: "A PC who is shooting runs out of ammo. The attack is not affected, but the weapon must be reloaded after." };
 const HAZARD: Effect = { name: "ENVIRONMENTAL HAZARD", cost: 3, text: "Something dangerous in the PCs’ surroundings suddenly affects them. It could be a traffic accident or a landslide. The nature of the hazard depends on the environment. It is as severe as it can be." };
 const INITIATIVE: Effect = { name: "TAKE THE INITIATIVE", cost: 1, text: "An NPC breaks the initiative order and acts earlier in the round." };

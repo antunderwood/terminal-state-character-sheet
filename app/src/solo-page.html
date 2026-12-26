@@ -83,7 +83,7 @@ button.tw{display:inline;font:inherit;letter-spacing:inherit;color:inherit;backg
 #tools svg{width:18px;height:18px;fill:currentColor}#saved{flex:1;min-width:0;text-align:right;padding:0 6px;font:400 11px/1.25 var(--mono);letter-spacing:0}
 .clash{border:2px solid var(--red);padding:12px 14px;display:flex;flex-direction:column;gap:10px;margin-top:10px;cursor:default}.clash .note{background:var(--grey);padding:10px}
 #next{border:1px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:12px}#spend-now{background:var(--ink);color:#fff;padding:16px;display:flex;flex-direction:column;gap:12px}#spend-now .pick>div{display:flex;gap:3px}#spend-now .pick label{flex:1 1 0;justify-content:center;background:#fff;color:var(--ink);margin:0;min-height:44px}#spend-now .pick label:has(:checked){background:var(--cyan)}#spend-now legend{color:#fff}#spend-now select{width:auto}
-#check-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}#check-now p{flex:1 1 260px}
+#quiet{background:var(--pale);padding:14px 16px}#quiet[hidden]{display:none}#check-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}#check-now p{flex:1 1 260px}
 #setup{border:1px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:12px}#setup ul{list-style:none;margin:0;padding:0}#setup li{border-top:1px solid #ccc;padding:12px 0;display:flex;flex-direction:column;gap:8px}#setup li:last-child{padding-bottom:0}#setup li>b{font-size:14px}#setup li.done>b::after{content:" \2713" / " (done)"}#setup li p{overflow-wrap:anywhere}#setup li p a{color:inherit}#setup .row{gap:6px}#setup button{min-height:40px}
 #closing ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0}
 /* Taking things out of the story: the button beside each entry, the question, and the list of what is out */
@@ -132,7 +132,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
 #view{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;max-width:1180px;margin:0 auto;align-items:start}#view aside{display:flex;flex-direction:column;gap:14px;position:sticky;top:calc(var(--bar) + 16px);max-height:calc(100vh - var(--bar) - 32px);overflow-y:auto}
 #view #view-story{gap:14px;padding:20px 28px 28px}#view aside ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0;overflow-wrap:anywhere}#view .finished{color:#555;text-decoration:line-through}
 @media(max-width:800px){#view{display:flex;flex-direction:column;align-items:stretch;gap:8px}#view #view-story{padding:16px}#view aside{position:static;max-height:none}}
-@media print{#view{display:block}.next,.q-tip,.tt,.reroll{display:none!important}.tw{border-bottom:0!important}header,.side,#left,#tools,#steps,#setup,#next,#check-now,#closing,#lie-now,#spend-now,#phone,.gap,#notice,.take-out,.scene-out,.written>div:last-child{display:none!important}.entry>.card,.entry>.move{padding-right:16px}#play{display:block}}
+@media print{#view{display:block}.next,.q-tip,.tt,.reroll{display:none!important}.tw{border-bottom:0!important}header,.side,#left,#tools,#steps,#setup,#next,#check-now,#quiet,#closing,#lie-now,#spend-now,#phone,.gap,#notice,.take-out,.scene-out,.written>div:last-child{display:none!important}.entry>.card,.entry>.move{padding-right:16px}#play{display:block}}
 </style>
 </head>
 <body>
@@ -192,10 +192,12 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     <div id="tools" role="toolbar" aria-label="Formatting"><button type="button" data-format="heading" title="Heading" aria-label="Heading">H</button><button type="button" data-format="bold" title="Bold" aria-label="Bold" style="font-weight:800">B</button><button type="button" data-format="italic" title="Italic" aria-label="Italic" style="font-style:italic">I</button><button type="button" data-format="bullets" title="Bulleted list" aria-label="Bulleted list"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="3" cy="4" r="2.4"/><circle cx="3" cy="14" r="2.4"/><path d="M8 3h10v2H8zM8 13h10v2H8z"/></svg></button><button type="button" data-format="numbers" title="Numbered list" aria-label="Numbered list"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 0h2v8H2V2.4L.6 3V1zM0 10h5v4.2H2V16h3v2H0v-5.2h3V12H0zM8 3h10v2H8zM8 13h10v2H8z"/></svg></button><button type="button" data-format="quote" title="Quote" aria-label="Quote"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 3h7v7l-3 5H2l2-5H1zM10 3h7v7l-3 5h-3l2-5h-3z"/></svg></button><span id="saved" role="status"></span></div>
     <div id="log"></div>
     <div id="check-now" hidden><p class="plain"><b>Next, the Check:</b> does the scene start the way you expect? It is the one roll every scene needs.</p><button type="button" id="check" class="main">Make the Check</button></div>
+    <form id="quiet" class="stack" style="gap:12px" hidden><p class="plain"><b>What does the quiet look like?</b> Roll a downtime event for some color. It changes no numbers.</p><div class="row"><button class="main" id="quiet-go">Roll a downtime event</button><span id="quiet-typed"></span></div></form>
     <div id="lie-now" hidden><p class="plain"><b id="strains">The job strains.</b> <span id="strains-ask"></span></p><button type="button" id="lie-out" class="main">The lie surfaces</button><button type="button" data-open="scenario" id="secrets-look">Look at your secrets</button><button type="button" id="lie-wait">Not yet</button></div>
     <form id="spend-now" hidden>
       <p class="plain"><b>The system is armed, and it spends now.</b> One roll, paid from its <span id="spend-pool"></span> Edge.</p>
       <fieldset class="pick"><legend>What is going on?</legend><div><label>Anything else<input type="radio" name="context" value="sprawl" checked></label><label>Combat<input type="radio" name="context" value="combat"></label><label>Hacking<input type="radio" name="context" value="system"></label></div></fieldset>
+      <div class="row" id="place-line"><label for="place">Where are you? It picks the deck for an encounter</label><select id="place"><option value="terminals">Terminal or arcoplex, such as the Hub</option><option value="stations">Orbital station or the NOR</option><option value="net">Mesh, Overnet or Deep Web</option><option value="zones">Zones or wastelands</option></select></div>
       <div class="row" id="sentience-line" hidden><label for="sentience">AI sentience now</label><select id="sentience"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
       <div class="row"><button class="main" id="spend">Roll what it spends</button><span id="spend-typed"></span></div>
     </form>
@@ -787,7 +789,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   function showTyped() {
     var own = $("own").checked;
     $("typed").hidden = !own;
-    [["typed", rolled()[2]], ["spend-typed", [10]], ["table-typed", TABLE_DICE[$("table-die").value]], ["doctrine-typed", doctrineRolls() ? [10] : []], ["job-typed", !state.job || state.job.finished ? JOB_DICE : state.job.taken ? [] : [10]]].forEach(function (t) {
+    [["typed", rolled()[2]], ["spend-typed", [10]], ["quiet-typed", [10]], ["table-typed", TABLE_DICE[$("table-die").value]], ["doctrine-typed", doctrineRolls() ? [10] : []], ["job-typed", !state.job || state.job.finished ? JOB_DICE : state.job.taken ? [] : [10]]].forEach(function (t) {
       var sizes = own ? t[1].join() : "";
       if ($(t[0]).dataset.sizes === sizes) return;
       $(t[0]).dataset.sizes = sizes;
@@ -796,7 +798,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   }
   function lock() {
     $("go").disabled = $("close-scene").disabled = $("check").disabled = busy || !!state.openEventId || state.spendDue;
-    $("keywords").disabled = $("search-now").disabled = busy; $("spend").disabled = busy || !!state.openEventId;
+    $("keywords").disabled = $("search-now").disabled = busy; $("spend").disabled = busy || !!state.openEventId; $("quiet-go").disabled = busy;
     $("owed").hidden = !state.spendDue || openAsked;
     document.querySelectorAll("[data-m],[data-edge],#edge-empty,#sector-form button,#next button.main,#setup-offer,#setup-own,#own-job .main").forEach(function (b) { b.disabled = busy; });
   }
@@ -879,7 +881,10 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (event.kind === "keywords") parts.push(el("p", "D66 = " + d.action.dice.join("") + " and " + d.subject.dice.join("") + (d.rerollOf ? ". Second and last search." : "."), { "class": "dice" }));
     if (event.kind === "keywords" && newest(event)) parts.push(advice("Take the first meaning that causes a problem."));
     if (event.kind === "query") parts.push(diceLine(d, [d.styled ? "1 Style spent: one step up, no push. The system gains 1 Edge" + (d.edge ? ", now " + d.edge + (d.edge >= 3 ? ": armed" : "") : "") : "", stranger(d) ? "One die lower for a stranger" : ""].filter(Boolean)));
-    if (event.kind === "spend") parts.push(el("p", d.text, { "class": "say" }), el("p", "D10 = " + d.roll + (d.typed ? " (your die)" : "") + ". Edge " + d.from + " to " + d.to + (d.sentience ? ". AI sentience is now " + d.sentience : "") + ".", { "class": "dice" }));
+    if (event.kind === "spend") parts.push(el("p", d.text, { "class": "say" }), el("p", "D10 = " + d.roll + (d.typed ? " (your die)" : "") + ". Edge " + d.from + " to " + d.to + (d.sentience ? ". AI sentience is now " + d.sentience : "") + "." + (d.meters ? METERS.filter(function (m) { return d.meters.from[m] !== d.meters.to[m]; }).map(function (m) { return " " + METER[m] + " " + d.meters.from[m] + " to " + d.meters.to[m] + "."; }).join("") : ""), { "class": "dice" }));
+    if (d.encounter) parts.push(el("p", d.encounter.card + ". " + d.encounter.about, { "class": "dice" }));
+    if (event.kind === "downtime") parts.push(el("p", d.text, { "class": "say" }), el("p", "D10 = " + d.roll + (d.typed ? " (your die)" : "") + ".", { "class": "dice" }));
+    if (event.kind === "downtime" && newest(event)) parts.push(advice("Write the scene from this. Anyone you meet and name can join the Cast."));
     if (event.kind === "push") parts.push(diceLine(d, d.raised ? [METER[d.meter] + " +1"] : []));
     if (d.answer && ANSWER[d.answer][1]) parts.unshift(el("p", ANSWER[d.answer][1], { "class": "say" }));
     if (newest(event) && checkAdvice(event)) parts.push(advice(checkAdvice(event)));
@@ -899,7 +904,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (event.kind === "secret") return "A secret surfaces";
     if (event.kind === "table") return String(d.total);
     if (event.kind === "doctrine") return d.name;
-    if (event.kind === "spend") return d.held ? d.name + ": it holds" : d.name;
+    if (event.kind === "spend") return d.held ? d.name + ": it holds" : d.name + (d.encounter ? ": " + d.encounter.name : "");
+    if (event.kind === "downtime") return d.name;
     if (event.kind === "keywords") return d.action.word + " / " + d.subject.word;
     return d.answer ? ANSWER[d.answer][0] : "NO stands";
   }
@@ -917,6 +923,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   function card(event) {
     var d = event.data, body = el("div"), face = "//", meta = "Keyword search";
     if (event.kind === "spend") { face = d.roll; meta = "The system spends // " + { sprawl: "Sprawl", combat: "Combat", system: "Hacking" }[d.context]; }
+    if (event.kind === "downtime") { face = d.roll; meta = "Downtime event"; }
     if (event.kind === "job") meta = d.own ? "A job of your own" : "A job offer";
     if (event.kind === "doctrine") { meta = "Doctrine // " + (d.from === "own" ? "Your own" : $("doctrine-from").querySelector("[value=" + d.from + "]").textContent); face = d.roll || "//"; }
     if (event.kind === "surface") meta = "The job";
@@ -1034,7 +1041,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (event.kind === "job") return (event.data.own ? "Your own job: " : "Job offer: ") + headline(event);
     if (event.kind === "query") return "Question: " + shorter(d.question);
     if (event.kind === "keywords") return "Keywords: " + shorter(d.question) + " " + headline(event);
-    if (["spend", "surface", "secret", "doctrine"].indexOf(event.kind) >= 0) return headline(event);
+    if (["spend", "downtime", "surface", "secret", "doctrine"].indexOf(event.kind) >= 0) return headline(event);
     return shorter(entry(event).textContent);
   }
   function nameOfNote(doc) { return "Writing: " + shorter(noteView(doc).innerText.trim().replace(/\s+/g, " ")); }
@@ -1102,6 +1109,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     }));
     $("check-now").hidden = at !== 1;
     $("spend-now").hidden = !state.spendDue || !!state.openEventId;
+    $("quiet").hidden = at !== 3 || !now.data.downtime || !!state.openEventId || state.events.some(function (e) { return e.seq > now.seq && e.kind === "downtime"; });
     $("close-scene").hidden = !now || closing || shut; $("remove-scene").hidden = !now || closing;
     $("next").hidden = !!now && !shut;
     $("closing").hidden = !closing;
@@ -1282,7 +1290,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   }
   function diceOf(event) {
     var d = event.data;
-    if (event.kind === "spend") return [{ size: 10, value: d.roll, kind: "base" }];
+    if (event.kind === "spend" || event.kind === "downtime") return [{ size: 10, value: d.roll, kind: "base" }];
     if (event.kind === "take") return [{ size: 10, value: d.lie.roll, kind: "base" }];
     if (event.kind === "job" && d.own) return [];
     if (event.kind === "job") return [[10, d.client.roll], [10, d.ask.roll], [6, d.target.dice[0]], [6, d.target.dice[1]], [6, d.location.dice[0]], [6, d.location.dice[1]], [10, d.payout.roll]].map(function (x) { return { size: x[0], value: x[1], kind: "base" }; });
@@ -1292,7 +1300,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     return d.twist ? base.concat({ size: 10, value: d.twist.roll, kind: base.length ? "twist" : "base" }) : base;
   }
   function openRoll(event) {
-    var asked = ({ spend: "The system spends", job: "A job offer", take: "The job is yours. One more roll", doctrine: "How they fight", table: event.data.name })[event.kind] || event.data.question || eventOf(event.data.queryId).data.question;
+    var asked = ({ spend: "The system spends", downtime: "What the quiet looks like", job: "A job offer", take: "The job is yours. One more roll", doctrine: "How they fight", table: event.data.name })[event.kind] || event.data.question || eventOf(event.data.queryId).data.question;
     $("roll-question").textContent = asked;
     $("said").textContent = "Rolling";
     $("told").replaceChildren(); $("choice").hidden = $("continue").hidden = $("roll-again").hidden = true;
@@ -1353,6 +1361,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       writeAt(lastSeq());
       showItems();
       showAids();
+      var met = data.events.filter(function (e) { return e.kind === "spend" && e.data.encounter && e.data.context === "sprawl"; }).pop();
+      if (met) $("place").value = met.data.encounter.place;
     });
   }
   // Puts a recorded event in the story, and a fresh writing place after it.
@@ -1587,14 +1597,21 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     b.addEventListener("click", function () { state.edge = Math.max(0, Math.min(99, state.edge + Number(b.dataset.edge))); showEdge(); moveSoon("edge"); });
   });
   $("edge-empty").addEventListener("click", function () { state.edge = 0; showEdge(); moved.edge = true; saveMeters(); });
-  document.querySelectorAll("[name=context]").forEach(function (r) { r.addEventListener("change", function () { $("sentience-line").hidden = r.value !== "system"; }); });
+  document.querySelectorAll("[name=context]").forEach(function (r) { r.addEventListener("change", function () { $("sentience-line").hidden = r.value !== "system"; $("place-line").hidden = r.value !== "sprawl"; }); });
   $("spend-now").addEventListener("submit", function (e) {
     e.preventDefault();
     if (busy) return;
     var body = { context: document.querySelector("[name=context]:checked").value }, mine = $("spend-typed").querySelector("input");
+    if (body.context === "sprawl") body.place = $("place").value;
     if (body.context === "system") body.sentience = Number($("sentience").value);
     if (mine) body.typed = [Number(mine.value)];
     saveMeters().then(function () { return run(api("POST", "/api/solo/spends", body)); });
+  });
+  $("quiet").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var body = myDice("quiet-typed");
+    if (busy || !body) return;
+    saveMeters().then(function () { return run(api("POST", "/api/solo/downtimes", body)); });
   });
   $("doctrine-from").addEventListener("change", showDoctrineForm);
   $("doctrine").addEventListener("submit", function (e) {
