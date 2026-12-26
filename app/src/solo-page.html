@@ -572,7 +572,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   // ---- The debrief, once per job (p.19) ----
   function debriefForm(job) {
     var form = el("form", null, { "class": "stack", style: "gap:10px" });
-    form.append(el("p", "Debrief: tick each yes, for each character. Next, you mark the AP and Rep on each sheet.", { "class": "hint" }));
+    form.append(el("p", "Debrief: tick each yes, for each character. The AP and Rep go on each sheet when you press Debrief done.", { "class": "hint" }));
     (state.crew.length ? state.crew : [{ name: "Your character" }]).forEach(function (c) {
       var box = el("details", null, { "class": "ticks" }), sum = el("summary", memberName(c));
       box.dataset.id = c.id || "";
@@ -595,24 +595,26 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     }, { "class": "main", "data-job": "debrief" }));
     return form;
   }
-  // The debrief just done, until the story goes on: what it earned still has to go on the sheets (core p.274).
+  // The debrief just done, until the story goes on: what it earned can now be spent on advances (core p.274).
   function toMark() { return state.events.filter(function (e) { return e.kind === "debrief" || e.kind === "job" || e.kind === "scene"; }).slice(-1).filter(function (e) { return e.kind === "debrief"; })[0]; }
   function earned(m) { return "AP " + signed(m.ap) + ", Rep " + signed(m.rep); }
   // Debriefs from before they kept ids are matched by name. Nothing for a character who has left the crew.
   function sheetLink(m, text, look) {
     var c = state.crew.filter(function (c) { return m.id ? c.id === m.id : memberName(c) === m.name; })[0];
-    return c && !viewing ? el("a", text, Object.assign({ href: "/" + location.hash + "&character=" + c.id, "aria-label": "Open the sheet of " + memberName(c) }, look)) : "";
+    return c && !viewing ? el("a", text, Object.assign({ href: "/" + location.hash + "&character=" + c.id + "&advance", "aria-label": "Spend the AP of " + memberName(c) }, look)) : "";
   }
   function advancement(event) {
-    var box = el("div", null, { "class": "stack advance" });
-    box.append(el("strong", "Next: advancement"), el("p", "Open each sheet, add the AP to Advancement points and change Rep.", { "class": "plain" }));
+    var box = el("div", null, { "class": "stack advance" }), added = event.data.members.some(function (m) { return m.onSheet; });
+    // Debriefs from before the app did it were marked by hand, or not at all.
+    box.append(el("strong", "Next: advancement"), el("p", added ? "The AP and Rep are now on the sheet. Spend AP on better skills, talents and attributes." : "This debrief was not added to the sheet. Open it, add the AP there, and press Edit to change Rep.", { "class": "plain" }));
     event.data.members.forEach(function (m) {
       var row = el("div"), who = el("div");
-      who.append(el("b", m.name), earned(m));
-      row.append(who, sheetLink(m, "Open sheet", { "class": "open" }));
+      var c = m.id && state.crew.filter(function (c) { return c.id === m.id; })[0];
+      who.append(el("b", m.name), earned(m) + (c ? ". Has " + c.ap + " AP" : ""));
+      row.append(who, sheetLink(m, "Spend AP", { "class": "open" }));
       box.append(row);
     });
-    box.append(el("p", "5 AP buys one advance: a skill level (up to 5), a new skill, or a new general or professional talent. Attributes and concept abilities cost more (core p.274). You can also save AP.", { "class": "hint" }));
+    box.append(el("p", "5 AP buys one advance: a Step in a skill (up to D12), or a new general or professional talent. Attributes and concept abilities cost more (core p.274). You can also save AP.", { "class": "hint" }));
     return box;
   }
   // ---- The job (pp.14 to 16) ----
@@ -991,7 +993,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     if (event.kind === "close") return el("p", "The scene closes. " + (METERS.filter(function (m) { return d.from[m] !== d.to[m]; }).map(function (m) { return METER[m] + " " + d.from[m] + " to " + d.to[m]; }).concat(d.emptied ? "System Edge " + d.emptied + " to 0, the job is behind you" : []).join(", ") || "The meters stay as they are") + "." + (d.triggers.length ? " " + d.triggers.map(function (t) { return t.text + " (" + signed(t.change) + ")"; }).join(". ") + "." : ""), { "class": "move" });
     if (event.kind === "debrief") {
       var told = el("p", "Debrief. " + d.members.map(function (m) { return m.name + ": " + earned(m); }).join(". ") + ".", { "class": "move" }), links = d.members.map(function (m) { return sheetLink(m, m.name); }).filter(Boolean);
-      if (links.length) told.append(" Mark it on the sheet: ");
+      if (links.length) told.append(d.members.some(function (m) { return m.onSheet; }) ? " Now on the sheet. Spend AP: " : " Mark it on the sheet: ");
       links.forEach(function (a, i) { told.append(i ? ", " : "", a); });
       return told;
     }
@@ -1195,7 +1197,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     $("asking-key").textContent = !now ? "once a scene starts" : state.spendDue ? "the system goes first" : "between scenes";
     $("threads-key").textContent = open ? open + " open" : "none open";
     $("people-key").textContent = state.items.filter(function (i) { return i.list === "cast"; }).length || "nobody yet";
-    $("job-key").textContent = !job ? toMark() ? "AP and Rep to mark" : "none" : job.finished ? "debrief to do" : (job.taken ? "" : "offer: ") + (job.offer.own ? jobName(job.offer) : job.offer.ask.name.toLowerCase() + ", " + job.offer.location.name);
+    $("job-key").textContent = !job ? toMark() ? "AP to spend" : "none" : job.finished ? "debrief to do" : (job.taken ? "" : "offer: ") + (job.offer.own ? jobName(job.offer) : job.offer.ask.name.toLowerCase() + ", " + job.offer.location.name);
     $("opposition-key").textContent = foes.map(function (e) { return e.data.name; }).join(", ") || "none here";
     var held = state.aids.filter(function (a) { return a.kind === "secret" && !a.surfaced; }).length, tracks = state.aids.filter(function (a) { return a.kind === "track"; });
     $("scenario-key").textContent = tracks.map(function (t) { return t.name + " " + t.at; }).concat(held ? held + (held === 1 ? " secret" : " secrets") : []).join(", ") || "none";

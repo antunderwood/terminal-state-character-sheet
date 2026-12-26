@@ -41,6 +41,10 @@ Add gear, in the Gear section of the full sheet and the Equipment block of the c
 
 Each weapon block has an Edit weapon button (Choose weapon while it is empty), on both views. Its window fits and takes off upgrades, changes the weapon, or removes it with its Gear row. An upgrade changes the numbers it names, and changes them back when it comes off. More upgrades than the size allows (p.87) are pointed out, not blocked. Changing to a weapon already in the Gear rows puts the old one back there, and its upgrades, nickname and damage return with it. The × beside a Gear row removes the item and empties its own block. Every one of these has an Undo and works in Play. Costs are shown, but credit is never rolled and Cred never changes.
 
+## Spending AP
+
+Spend AP, in the top bar, beside Advancement points and in the condensed view's Equipment block, lists every advance with its cost, and why one can't be bought. It works in Edit and in Play. A pick changes the sheet at once and takes its AP off; Undo takes back the last one. + and - set the AP a Referee gives. Costs are from p.274: a skill Step, professional talent or general talent 5 AP, an attribute Step 3 AP for each side of the new die, a concept ability 5 AP for each one held, the new one included. Advances are kept when the builder is opened again.
+
 ## Data needed
 
 Humanity bands, Neo type bands, names (2D10 by Humanity), age, appearance and chassis tables, Origin D66, Crew D12, Concept 2D10, per Concept Pride, Problem, Purpose suggestions and relationship prompts, per Concept starting kit table, per profession suggested augments.
@@ -52,6 +56,9 @@ Humanity bands, Neo type bands, names (2D10 by Humanity), age, appearance and ch
 - Ringer forced attribute drop versus the voluntary drop. D6 is the floor, so they must differ.
 - Cred as a die versus a number. The sheet stores the die.
 - The Neo "Cred bonus" wording (p.16).
+
+- "Never raise a skill level above 5" (p.274), while skills run D6 to D12 (p.58). D12 is the top.
+- An attribute Step to D12 by AP (p.274), while only the key attribute can be D12 (p.51). Kept to the key attribute.
 
 ## Out of scope
 
