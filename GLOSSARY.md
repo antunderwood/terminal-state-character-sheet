@@ -279,7 +279,7 @@ A roll on the core book's table for what a Downtime scene looks like. Colour onl
 A random card from the core book, drawn when the system spends its Edge on one. Four decks, one for each kind of place. Its printed meter changes happen at once.
 
 **Debrief**:
-The questions asked after a finished Job. Each yes is AP or a change of Rep, which the player marks on the sheet.
+The questions asked after a finished Job. Each yes is AP or a change of Rep, which the player marks on the sheet. It leads to each character's sheet, where 5 AP buys an advance.
 
 **Held secret**:
 Something from a scenario that the player knows and the story does not yet, held like a Lie until it surfaces.

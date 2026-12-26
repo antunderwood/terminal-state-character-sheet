@@ -108,6 +108,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}legend,.label{padding:0;font-si
 #job>.stack{gap:12px}.ticks{border:1px solid var(--ink);padding:0 12px}.ticks summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:12px;font-weight:600}.ticks summary::before{content:"+";width:20px;flex:none}.ticks[open] summary::before{content:"-"}.ticks .tick{padding:6px 0;border-top:1px solid #ddd;font:400 14px/1.4 var(--mono);letter-spacing:0}.ticks .tick>span{flex:1;min-width:0}.ticks .tick>b{flex:none;font-size:12px}.ticks .tick select{flex:none;width:auto;min-height:32px}
 #lie-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}#lie-now p{flex:1 1 260px}
 #own-job textarea,#own-doctrine textarea{min-height:44px;field-sizing:content}#own-doctrine[hidden]{display:none}#own-doctrine .label{margin:4px 0 0}#own-job #own-ask{min-height:90px}.offer.own{grid-template-columns:minmax(0,1fr);gap:0}.offer.own dd{white-space:pre-line;margin-bottom:8px}
+.advance{gap:10px;padding:12px;border:2px solid var(--ink)}.advance>div{display:flex;gap:8px;align-items:center;justify-content:space-between}.advance>div>div{min-width:0;overflow-wrap:anywhere}.advance b{display:block;font-size:16px;font-weight:800}.advance .open{background:var(--cyan);border-color:var(--cyan)}.advance .open:hover{background:#4cc8f7}
 #foes .offer{padding:10px 0;border-bottom:1px solid #ccc}#foes .offer strong{grid-column:1/-1;font:700 14px/1.4 var(--mono)}
 .add{display:flex;gap:6px}.add button{flex:none}.add.wrap{flex-wrap:wrap;align-items:center}.add.wrap input[type=text]{flex:1 0 100%}.add.wrap select{width:auto}.add.wrap label{font-size:12px}.add.wrap input[type=number]{width:64px}.add.wrap button{margin-left:auto}#scenario h3{margin:6px 0 -6px}.track{border-bottom:1px solid #ccc;padding-bottom:10px;display:flex;flex-direction:column;gap:6px}.track>div:first-child{display:flex;align-items:center;gap:6px}.track strong{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}.track output{min-width:34px;text-align:center;font-size:17px;font-weight:800}.track>div button{min-width:40px;padding:0;font-size:16px}.track details label{display:flex;align-items:center;gap:8px;font-size:12px}.track details label b{width:30px;flex:none;text-align:right}.track summary{cursor:pointer;font-size:12px;min-height:28px}.track details input[type=text]{font-size:14px;padding:6px 8px;min-height:36px}.ticks>p{margin:0 0 10px;font:400 14px/1.45 var(--mono);letter-spacing:0;overflow-wrap:anywhere}.ticks>.row{padding-bottom:12px}.add.cast{display:grid;grid-template-columns:minmax(0,1fr) auto}.add.cast input:not(:last-of-type){grid-column:1/-1}
 #sheet-close,#phone,#menu{display:none}#phone-levels{font:600 12px/1.5 var(--mono);letter-spacing:0;text-align:center}
@@ -568,7 +569,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   // ---- The debrief, once per job (p.19) ----
   function debriefForm(job) {
     var form = el("form", null, { "class": "stack", style: "gap:10px" });
-    form.append(el("p", "Debrief: tick each yes, for each character. Then mark the AP and Rep on the sheet yourself.", { "class": "hint" }));
+    form.append(el("p", "Debrief: tick each yes, for each character. Next, you mark the AP and Rep on each sheet.", { "class": "hint" }));
     (state.crew.length ? state.crew : [{ name: "Your character" }]).forEach(function (c) {
       var box = el("details", null, { "class": "ticks" }), sum = el("summary", memberName(c));
       box.dataset.id = c.id || "";
@@ -587,9 +588,29 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       jobDo("debrief", { members: [].map.call(form.querySelectorAll("details"), function (box) {
         function yes(kind) { return [].map.call(box.querySelectorAll("[data-kind=" + kind + "]:checked"), function (i) { return Number(i.dataset.row); }); }
         return Object.assign({ ap: yes("ap"), rep: yes("rep") }, box.dataset.id && { id: box.dataset.id });
-      }) });
+      }) }).then(function (done) { if (done) openPanel("job"); });
     }, { "class": "main", "data-job": "debrief" }));
     return form;
+  }
+  // The debrief just done, until the story goes on: what it earned still has to go on the sheets (core p.274).
+  function toMark() { return state.events.filter(function (e) { return e.kind === "debrief" || e.kind === "job" || e.kind === "scene"; }).slice(-1).filter(function (e) { return e.kind === "debrief"; })[0]; }
+  function earned(m) { return "AP " + signed(m.ap) + ", Rep " + signed(m.rep); }
+  // Debriefs from before they kept ids are matched by name. Nothing for a character who has left the crew.
+  function sheetLink(m, text, look) {
+    var c = state.crew.filter(function (c) { return m.id ? c.id === m.id : memberName(c) === m.name; })[0];
+    return c && !viewing ? el("a", text, Object.assign({ href: "/" + location.hash + "&character=" + c.id, "aria-label": "Open the sheet of " + memberName(c) }, look)) : "";
+  }
+  function advancement(event) {
+    var box = el("div", null, { "class": "stack advance" });
+    box.append(el("strong", "Next: advancement"), el("p", "Open each sheet, add the AP to Advancement points and change Rep.", { "class": "plain" }));
+    event.data.members.forEach(function (m) {
+      var row = el("div"), who = el("div");
+      who.append(el("b", m.name), earned(m));
+      row.append(who, sheetLink(m, "Open sheet", { "class": "open" }));
+      box.append(row);
+    });
+    box.append(el("p", "5 AP buys one advance: a skill level (up to 5), a new skill, or a new general or professional talent. Attributes and concept abilities cost more (core p.274). You can also save AP.", { "class": "hint" }));
+    return box;
   }
   // ---- The job (pp.14 to 16) ----
   var TABLE_DICE = { d6: [6], d8: [8], d10: [10], d12: [12], "2d6": [6, 6], "2d10": [10, 10], d66: [6, 6] };
@@ -665,7 +686,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       body.dataset.debrief = job.id;
     } else delete body.dataset.debrief;
     if (job && job.finished) { /* shown above */ }
-    else if (!job) body.replaceChildren(el("p", "No job now. PROXIE can roll one: who is paying, for what, where, and for how much. You can turn it down. Or make up your own.", { "class": "hint" }), button("Roll a job offer", function () { jobDo("", myDice("job-typed")); }, { "data-job": "offer" }), ownButton("Make up your own"));
+    else if (!job) body.replaceChildren(toMark() ? advancement(toMark()) : "", el("p", "No job now. PROXIE can roll one: who is paying, for what, where, and for how much. You can turn it down. Or make up your own.", { "class": "hint" }), button("Roll a job offer", function () { jobDo("", myDice("job-typed")); }, { "data-job": "offer" }), ownButton("Make up your own"));
     else if (!job.taken) body.replaceChildren(offerList(job.offer), offerChoices());
     else {
       var lie = el("details");
@@ -965,7 +986,12 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     }
     if (event.kind === "roll") return rollCard(event);
     if (event.kind === "close") return el("p", "The scene closes. " + (METERS.filter(function (m) { return d.from[m] !== d.to[m]; }).map(function (m) { return METER[m] + " " + d.from[m] + " to " + d.to[m]; }).concat(d.emptied ? "System Edge " + d.emptied + " to 0, the job is behind you" : []).join(", ") || "The meters stay as they are") + "." + (d.triggers.length ? " " + d.triggers.map(function (t) { return t.text + " (" + signed(t.change) + ")"; }).join(". ") + "." : ""), { "class": "move" });
-    if (event.kind === "debrief") return el("p", "Debrief. " + d.members.map(function (m) { return m.name + ": AP " + signed(m.ap) + ", Rep " + signed(m.rep); }).join(". ") + ". Mark it on the sheet.", { "class": "move" });
+    if (event.kind === "debrief") {
+      var told = el("p", "Debrief. " + d.members.map(function (m) { return m.name + ": " + earned(m); }).join(". ") + ".", { "class": "move" }), links = d.members.map(function (m) { return sheetLink(m, m.name); }).filter(Boolean);
+      if (links.length) told.append(" Mark it on the sheet: ");
+      links.forEach(function (a, i) { told.append(i ? ", " : "", a); });
+      return told;
+    }
     if (event.kind === "take") return el("p", "The job is taken, and its lie is held." + (d.meters ? " Meters set for " + jobPlace(d.jobId) + (d.meters.surveillance || d.meters.survival ? ": " : ". This sector starts at ") + "Surveillance " + d.meters.surveillance + ", Survival " + d.meters.survival + "." : ""), { "class": "move" });
     if (event.kind === "decline" || event.kind === "finish") return el("p", "Job " + (event.kind === "finish" ? "finished" : "turned down") + ": " + [d.ask, d.place].filter(Boolean).join(", ") + ".", { "class": "move" });
     if (event.kind === "style") return el("p", d.by.name + " spends 1 Style. System Edge " + d.edge + ".", { "class": "move" });
@@ -1157,7 +1183,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     var all = scenes(), now = all[all.length - 1], job = state.job, open = state.items.filter(function (i) { return i.list === "thread" && !i.done; }).length;
     var shut = !!now && state.events.some(function (e) { return e.kind === "close" && e.seq > now.seq; }), foes = state.events.filter(function (e) { return e.kind === "doctrine" && now && e.seq > now.seq; });
     var asks = state.openEventId || now && !shut && !closing && !state.spendDue;
-    var need = { threads: closing, people: closing, job: !!job && (!job.taken || !!job.finished), asking: !!asks };
+    var need = { threads: closing, people: closing, job: job ? !job.taken || !!job.finished : !!toMark(), asking: !!asks };
     FOLDS.forEach(function (id) {
       if (needed[id] === !!need[id]) return;
       needed[id] = !!need[id];
@@ -1166,7 +1192,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     $("asking-key").textContent = !now ? "once a scene starts" : state.spendDue ? "the system goes first" : "between scenes";
     $("threads-key").textContent = open ? open + " open" : "none open";
     $("people-key").textContent = state.items.filter(function (i) { return i.list === "cast"; }).length || "nobody yet";
-    $("job-key").textContent = !job ? "none" : job.finished ? "debrief to do" : (job.taken ? "" : "offer: ") + (job.offer.own ? jobName(job.offer) : job.offer.ask.name.toLowerCase() + ", " + job.offer.location.name);
+    $("job-key").textContent = !job ? toMark() ? "AP and Rep to mark" : "none" : job.finished ? "debrief to do" : (job.taken ? "" : "offer: ") + (job.offer.own ? jobName(job.offer) : job.offer.ask.name.toLowerCase() + ", " + job.offer.location.name);
     $("opposition-key").textContent = foes.map(function (e) { return e.data.name; }).join(", ") || "none here";
     var held = state.aids.filter(function (a) { return a.kind === "secret" && !a.surfaced; }).length, tracks = state.aids.filter(function (a) { return a.kind === "track"; });
     $("scenario-key").textContent = tracks.map(function (t) { return t.name + " " + t.at; }).concat(held ? held + (held === 1 ? " secret" : " secrets") : []).join(", ") || "none";

@@ -41,6 +41,7 @@ function renameIds(event: Told, to: (id: string) => string): Told {
   const data = { ...event.data };
   for (const key of ["queryId", "rerollOf", "jobId"]) if (typeof data[key] === "string") data[key] = to(data[key]);
   if (typeof data.by?.id === "string") data.by = { ...data.by, id: to(data.by.id) };
+  if (Array.isArray(data.members)) data.members = data.members.map((m: any) => (typeof m?.id === "string" ? { ...m, id: to(m.id) } : m));
   return { id: to(event.id), seq: event.seq, kind: event.kind, data, createdAt: event.createdAt, ...(event.removedBy && { removedBy: to(event.removedBy) }) };
 }
 

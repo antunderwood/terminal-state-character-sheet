@@ -311,6 +311,13 @@ describe("the debrief (p.19, core p.274)", () => {
     expect((await api("GET", "/markdown")).body.markdown).toContain("> **Debrief.** You: AP +3, Rep +1.");
   });
 
+  it("keeps whose answers they are, so the story can lead to each sheet", async () => {
+    const { api, id } = await finished();
+    const [reyes, okoro] = [(await api("POST", "/crew", { sheet: { _v: 1, name: "Reyes" } })).body.id, (await api("POST", "/crew", { sheet: { _v: 1, name: "Okoro" } })).body.id];
+    const { body } = await api("POST", `/jobs/${id}/debrief`, { members: [{ id: okoro, ap: [0], rep: [] }, { id: reyes, ap: [], rep: [7] }] });
+    expect(body.event.data.members).toEqual([{ id: okoro, name: "Okoro", ap: 1, rep: 0 }, { id: reyes, name: "Reyes", ap: 0, rep: -1 }]);
+  });
+
   it("only after the job, and only with real questions", async () => {
     const { api, id } = await finished();
     for (const members of [undefined, [], [{ ap: [7], rep: [] }], [{ ap: [0, 0], rep: [] }], [{ ap: [], rep: [-1] }], [null], [{ ap: [], rep: [] }, { ap: [], rep: [] }]]) expect((await api("POST", `/jobs/${id}/debrief`, { members })).status).toBe(400);
