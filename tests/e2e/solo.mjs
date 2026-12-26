@@ -266,7 +266,10 @@ o.secret=!/bait/.test(id('log').textContent);o.quiet=id('lie-now').hidden;
 if(!id('edge-empty').hidden){id('edge-empty').click();await w(800)}
 id('scene-name').value='The gate';id('close-scene').click();id('close-done').click();await w(800);document.querySelector('#next button.main').click();await w(800);id('check').click();await ask(id('question').value,'even',4);await act('accept');if(id('roll').open)id('roll').close();
 o.strain=!id('lie-now').hidden;id('lie-wait').click();o.waits=id('lie-now').hidden;await jobDo('job','surface');o.out=newest();await jobDo('job','finish');o.done=newest();o.again=!!id('job').querySelector('[data-job="offer"]');o.pay=id('job').textContent;const f=id('job').querySelector('form');f.querySelectorAll('details')[0].querySelectorAll('[data-kind="ap"]').forEach((x,i)=>{if(i<2)x.click()});f.querySelector('[data-kind="rep"][data-row="7"]').click();await jobDo('job','debrief');o.debrief=newest();
-const next=id('job').querySelector('.advance');o.next=next.offsetParent&&next.innerText.replace(/\\s+/g,' ');o.focus=id('job').contains(document.activeElement);const to=x=>[...x.querySelectorAll('a')].map(a=>new URL(a.href).hash.split('character=')[1]).join();o.sheets=to(next);o.links=to(cards().at(-1));o.crew=(await server('GET','')).crew.map(c=>c.id).join();`, page);
+const next=id('job').querySelector('.advance');o.next=next.offsetParent&&next.innerText.replace(/\\s+/g,' ');o.focus=id('job').contains(document.activeElement);const to=x=>[...x.querySelectorAll('a')].map(a=>new URL(a.href).hash.split('character=')[1].replace('&advance','')).join();o.sheets=to(next);o.links=to(cards().at(-1));o.crew=(await server('GET','')).crew.map(c=>c.id).join();o.href=new URL(next.querySelector('a').href).hash;`, page);
+  const spend = await dump(job.href, SHEET + `await w(1500);const d=id('adv');o.open=d.open;o.held=d.querySelector('.held b').textContent;o.play=document.querySelector('[data-k=ap]').readOnly;o.hash=location.hash;
+for(let i=0;i<3;i++)d.querySelector('[data-v=more]').click();const was=document.querySelector('[data-k=fix]').value;d.querySelector('[data-a=buy][data-p=fix]').click();o.said=d.querySelector('.gm').textContent;await w(2500);o.saved=id('ts-host-status').textContent;o.changed=was!==document.querySelector('[data-k=fix]').value;`);
+  const spent = await dump(job.href.replace('&advance', ''), SHEET + "await w(1500);o.ap=document.querySelector('[data-k=ap]').value;o.fix=document.querySelector('[data-k=fix]').value;o.shut=!id('adv').open;");
   const marking = await dump(made.hash, PRE + "o.next=!!id('job').querySelector('.advance')?.offsetParent;o.key=id('job-key').textContent;", page);
   check("a job offer is rolled, and its target once more", job.asks === 7 && job.offer === "INFILTRATE / LIABILITY" && /The Hollows/.test(job.told) && job.once, job);
   check("taking the job rolls the lie, sets the meters and notes the client", /The job is bait/.test(job.lie) && job.meters === "02" && /Meters set for The Hollows: Surveillance 0, Survival 2\./.test(job.taken) && job.cast, job);
@@ -275,8 +278,10 @@ const next=id('job').querySelector('.advance');o.next=next.offsetParent&&next.in
 
   check("the debrief counts each character's yes answers", /It is not Creds, so ask PROXIE/.test(job.pay) && /<b>Vesper<\/b>: AP \+2, Rep -1\. Okoro: AP 0, Rep 0/.test(job.debrief), job);
 
-  check("the debrief leads to every sheet, with what to mark there and what AP buys", /Next: advancement/i.test(job.next) && /<b>Vesper<\/b> AP \+2, Rep -1 Open sheet Okoro AP 0, Rep 0 Open sheet/i.test(job.next) && /5 AP buys one advance/.test(job.next) && job.focus && job.crew.includes(",") && job.sheets === job.crew && job.links === job.crew, job);
-  check("it is still there on coming back from a sheet", marking.next && marking.key === "AP and Rep to mark", marking);
+  check("the debrief leads to every sheet, with what to mark there and what AP buys", /Next: advancement/i.test(job.next) && /<b>Vesper<\/b> AP \+2, Rep -1\. Has 2 AP Spend AP Okoro AP 0, Rep 0\. Has 0 AP Spend AP/i.test(job.next) && /5 AP buys one advance/.test(job.next) && /now on the sheet/.test(job.next) && job.focus && job.crew.includes(",") && job.sheets === job.crew && job.links === job.crew, job);
+  check("it is still there on coming back from a sheet", marking.next && marking.key === "AP to spend", marking);
+  check("Spend AP opens the sheet at its advances, with the AP there, and nothing to unlock", spend.open && spend.held === "2 AP" && spend.play && !/advance/.test(spend.hash), spend);
+  check("an advance bought there is saved", /^FIX is now D\d+, for 5 AP/.test(spend.said) && spend.changed && spent.ap === "0" && spent.shut && spend.said.includes(spent.fix), { spend, spent });
 
   // Closing: what happened moves the meters. Then a downtime scene brings one down, and empties the Edge.
   const close = await dump(made.hash, PRE + `

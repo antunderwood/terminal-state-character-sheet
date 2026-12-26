@@ -5,12 +5,12 @@ import { hashToken, newToken } from "./tokens";
 const MAX_CREW = 20;
 const MAX_STYLE = 10; // the sheet's Style boxes, st0 to st9
 
-export type CrewMember = { id: string; name: string | null; concept: string | null; profession: string | null; health: number | null; resolve: number | null; firewall: number | null; style: number; rev: number };
+export type CrewMember = { id: string; name: string | null; concept: string | null; profession: string | null; health: number | null; resolve: number | null; firewall: number | null; style: number; ap: number; rev: number };
 
 const error = (status: number, message: string) => Response.json({ error: message }, { status });
 const STYLE_BOXES = Array.from({ length: MAX_STYLE }, (_, i) => `$.st${i}`);
 const STYLE = STYLE_BOXES.map((box) => `(COALESCE(json_extract(sheet, '${box}'), 0) = 1)`).join(" + ");
-const COLUMNS = `id, name, concept, profession, health, resolve, firewall, ${STYLE} AS style, rev`;
+const COLUMNS = `id, name, concept, profession, health, resolve, firewall, ${STYLE} AS style, CAST(COALESCE(json_extract(sheet, '$.ap'), 0) AS INTEGER) AS ap, rev`;
 
 export async function listCrew(env: Env, campaignId: string): Promise<CrewMember[]> {
   const { results } = await env.DB.prepare(`SELECT ${COLUMNS} FROM character WHERE campaign_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid`).bind(campaignId).all<CrewMember>();
@@ -48,5 +48,22 @@ export async function setRemoved(env: Env, campaignId: string, id: string, remov
 export function setStyle(env: Env, id: string, style: number) {
   const boxes = STYLE_BOXES.map((box, i) => `'${box}', json('${i < style}')`).join(", ");
   return env.DB.prepare(`UPDATE character SET sheet = json_set(sheet, ${boxes}), rev = rev + 1, updated_at = ? WHERE id = ?`).bind(Date.now(), id);
+}
+// D1 binds numbers as REAL, hence the casts.
+// Adds a debrief's AP and Rep to a sheet (core p.274). In SQL, so a save made at the same moment is not lost. Rep never goes
+// below 0, and stays empty on a character who has none yet. It now differs from what the background gives, so it is marked as
+// changed by hand (_ov), and _cred asks the sheet to work out Cred again when it opens.
+export function addAdvancement(env: Env, id: string, ap: number, rep: number) {
+  const number = (key: string, by: string) => `CAST(MAX(0, CAST(COALESCE(json_extract(sheet, '$.${key}'), 0) AS INTEGER) + ${by}) AS TEXT)`;
+  const statements = [env.DB.prepare(`UPDATE character SET sheet = json_set(sheet, '$.ap', ${number("ap", "CAST(?1 AS INTEGER)")}), rev = rev + 1, updated_at = ?2 WHERE id = ?3`).bind(ap, Date.now(), id)];
+  if (rep)
+    statements.push(
+      env.DB.prepare(
+        `UPDATE character SET rep = MAX(0, COALESCE(rep, 0) + CAST(?1 AS INTEGER)), sheet = json_set(sheet, '$.rep', ${number("rep", "CAST(?1 AS INTEGER)")}, '$._cred', json('true'), '$._ov', ` +
+          "json(IIF(EXISTS (SELECT 1 FROM json_each(sheet, '$._ov') WHERE value = 'rep'), json_extract(sheet, '$._ov'), json_insert(COALESCE(json_extract(sheet, '$._ov'), '[]'), '$[#]', 'rep')))) " +
+          "WHERE id = ?2 AND COALESCE(json_extract(sheet, '$.rep'), '') <> ''",
+      ).bind(rep, id),
+    );
+  return statements;
 }
 export const gained = (style: number) => Math.min(MAX_STYLE, style + 1);

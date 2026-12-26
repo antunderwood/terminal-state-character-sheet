@@ -3,7 +3,7 @@
 // secret link opens it, or signing in with that address.
 import { ACCOUNT_SCRIPT } from "./account-script";
 import { insertCharacter } from "./characters";
-import { addToCrew, crewMember, crewName, gained, listCrew, setRemoved, setStyle, type CrewMember } from "./crew";
+import { addAdvancement, addToCrew, crewMember, crewName, gained, listCrew, setRemoved, setStyle, type CrewMember } from "./crew";
 import { isJournalDoc, rollStory, storyMarkdown, type DocNode, type Item } from "./journal";
 import { joinNotes, levelsAgain, levelsWithout, planRemoval, type LoggedEvent, type Note, type Removal } from "./removal";
 import { canRepeat, findReroll, levelsOf, newestRolls, takeBack, type Ask, type Levels, type Reroll, type Undo } from "./reroll";
@@ -570,7 +570,7 @@ async function changeJob(env: Env, adventure: Adventure, id: string, verb: "targ
   return jobEvent(env, adventure, verb, data, verb === "decline" ? { also: [insertItem(env, adventure, crypto.randomUUID(), "thread", `Turned down: ${jobName(job.offer)}. The client remembers.`)] } : {});
 }
 
-// Once per job: the core book's questions, answered by the player, for each character (p.19). The result goes on the sheet by hand, so each answer keeps its character's id for the way there.
+// Once per job: the core book's questions, answered by the player, for each character (p.19). The AP and Rep go on the sheets with the story entry. onSheet: they did, which older debriefs left to the player.
 async function debrief(env: Env, adventure: Adventure, job: Job, body: Record<string, unknown>): Promise<Response> {
   const crew = await listCrew(env, adventure.id);
   const answers = Array.isArray(body.members) ? (body.members as { id?: unknown; ap?: unknown; rep?: unknown }[]) : [];
@@ -582,11 +582,14 @@ async function debrief(env: Env, adventure: Adventure, job: Job, body: Record<st
     const ap = yes(answer?.ap, DEBRIEF.ap.length);
     const rep = yes(answer?.rep, DEBRIEF.rep.length);
     if (!ap || !rep || (crew.length && !member)) return error(400, "ap and rep must list the questions answered yes, for characters in the crew");
-    members.push({ id: member?.id, name: member ? crewName(member) : "You", ap: ap.length, rep: rep.reduce((sum, i) => sum + DEBRIEF.rep[i].change, 0) });
+    members.push({ id: member?.id, name: member ? crewName(member) : "You", ap: ap.length, rep: rep.reduce((sum, i) => sum + DEBRIEF.rep[i].change, 0), ...(member && { onSheet: true }) });
   }
   // Deferred pay still earns nothing, and stays a thread (p.19).
   const owed = job.offer.payout.roll === 9 && job.taken!.lie.roll !== 4 && !answers.some((a) => (a.rep as number[]).includes(PAY_QUESTION));
-  return jobEvent(env, adventure, "debrief", { jobId: job.id, members }, owed ? { also: [insertItem(env, adventure, crypto.randomUUID(), "thread", `Deferred pay for ${jobName(job.offer)}. When it arrives: Rep +1.`)] } : {});
+  const also = members.flatMap((m) => (m.id ? addAdvancement(env, m.id, m.ap, m.rep) : []));
+  if (owed) also.push(insertItem(env, adventure, crypto.randomUUID(), "thread", `Deferred pay for ${jobName(job.offer)}. When it arrives: Rep +1.`));
+  const response = await jobEvent(env, adventure, "debrief", { jobId: job.id, members }, { also });
+  return response.ok ? Response.json({ ...((await response.json()) as object), crew: await listCrew(env, adventure.id) }, { status: 201 }) : response;
 }
 
 type LastScene = { seq: number; downtime: boolean; closed: boolean };

@@ -445,7 +445,7 @@ describe("the crew", () => {
     const sheet = sheetWith("Vesper", 3, { notes: "Owes Ilse", portrait: "data:image/png;base64,AAAA" });
     const { status, body } = await api("POST", "/crew", { sheet });
     expect(status).toBe(201);
-    expect(body.crew).toEqual([{ id: body.id, name: "Vesper", concept: "Ghost", profession: "Courier", health: 5, resolve: 3, firewall: 5, style: 3, rev: 1 }]);
+    expect(body.crew).toEqual([{ id: body.id, name: "Vesper", concept: "Ghost", profession: "Courier", health: 5, resolve: 3, firewall: 5, style: 3, ap: 0, rev: 1 }]);
     const opened = await call("GET", "/api/character", { "x-link-token": token, "x-character": body.id });
     expect(opened.body.sheet).toEqual(sheet);
   });

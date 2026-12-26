@@ -148,7 +148,7 @@ function eventMarkdown(event: StoryEvent, events: StoryEvent[]): string {
     const moves = ["surveillance", "survival"].filter((m) => d.from[m] !== d.to[m]).map((m) => `${METER[m]} ${d.from[m]} to ${d.to[m]}`).concat(d.emptied ? [`System Edge ${d.emptied} to 0`] : []);
     return quote([`**The scene closes.** ${moves.length ? moves.join(", ") + "." : "The meters stay as they are."}`, d.triggers.map((t: any) => `- ${plainMarkdown(t.text)}: ${METER[t.meter]} ${signed(t.change)}`).join("\n")]);
   }
-  if (event.kind === "debrief") return quote([`**Debrief.** ${d.members.map((m: any) => `${plainMarkdown(m.name)}: AP ${signed(m.ap)}, Rep ${signed(m.rep)}`).join(". ")}.`]);
+  if (event.kind === "debrief") return quote([`**Debrief.** ${d.members.map((m: any) => `${plainMarkdown(m.name)}: AP ${signed(m.ap)}, Rep ${signed(m.rep)}`).join(". ")}.${d.members.some((m: any) => m.onSheet) ? ` Now on the ${d.members.length > 1 ? "sheets" : "sheet"}.` : ""}`]);
   if (event.kind === "secret") return quote([`**A secret surfaces.** ${plainMarkdown(d.text)}`]);
   if (event.kind === "track") return quote([`**${plainMarkdown(d.name)}, ${d.from} to ${d.to}.**${d.note ? " " + plainMarkdown(d.note) : ""}`]);
   if (event.kind === "table") return quote([`**${plainMarkdown(d.name)}: ${d.total}.** (${diceText(d.dice)})`]);
