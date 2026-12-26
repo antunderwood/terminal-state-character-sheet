@@ -57,6 +57,10 @@ id('check').click();await ask(id('question').value,'near-certain',12,9);id('cont
   check("closing a scene offers Job finished, and only a tick finishes the job", /^Job finished: .+\. The debrief comes next\.$/.test(fresh.canEnd) && fresh.unticked && fresh.stillOn, fresh);
   check("ticked, it closes the scene, finishes the job and brings up the debrief", /The scene closes.* \| Job finished: /.test(fresh.story) && fresh.debrief && fresh.next, fresh);
   check("between scenes, after a job and in downtime the box asks what fits", /Where are you now, and what is next/.test(fresh.closed) && /How did the job end/.test(fresh.finished) && /^Where are you, who is present/.test(fresh.restFrame) && /What does the quiet look like/.test(fresh.rest), fresh);
+  const order = await dump(fresh.hash, PRE + `
+const read=()=>[...document.querySelectorAll('#story .scene.past,#story .scene.wide,#title,#steps,#writer')].filter(x=>x.offsetParent).sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).map(x=>x.id==='title'?x.textContent:x.id==='steps'||x.id==='writer'?x.id:x.querySelector('span').textContent).join(' | ');
+o.shut=read();id('scene-0').parentNode.querySelectorAll('.scene.past')[1].querySelector('button').click();o.open=read();o.read=/The scene closes/.test(id('earlier').textContent);`, page);
+  check("earlier scenes come first, in order, then the scene being played, also with an earlier one open", order.shut === "Before the first scene | Scene 1: The unit | Scene 2: The street | Scene 3: The bathhouse | steps | writer" && order.open === order.shut && order.read, order);
 
   // The player's own job, from the start of an adventure to its debrief, then one with only its ask and the player's own die.
   const ownJob = await dump("", PRE + `

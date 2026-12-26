@@ -59,7 +59,7 @@ main{padding:16px}#edge-up{position:fixed;inset:calc(var(--bar) + 12px) 12px aut
 /* Story */
 #story{padding:20px 28px 28px}
 #steps{list-style:none;margin:0;padding:0;display:flex;gap:4px}#steps li{flex:1;text-align:center;padding:9px 4px;font-weight:600;font-size:12px;background:var(--grey);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}#steps li.done{background:#ccc}#steps li[aria-current]{background:var(--ink);color:#fff}
-#log{display:flex;flex-direction:column;gap:14px}
+#log,#earlier{display:flex;flex-direction:column;gap:14px}#earlier:empty{display:none}
 .scene{font-size:19px;font-weight:800;font-style:italic;text-transform:uppercase;border-bottom:2px solid var(--ink);padding:14px 0 6px;overflow-wrap:anywhere}
 .card{background:var(--pale);padding:14px 16px;display:flex;gap:14px;align-items:flex-start}.card>div:not(.die){flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}
 .die{flex:none;width:46px;height:53px;background:var(--cyan);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:grid;place-items:center;font-size:18px;font-weight:800}
@@ -187,6 +187,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     <button type="button" id="table-close">Back to the story</button>
   </div>
   <section class="panel" id="story" aria-label="Journal">
+    <div id="earlier"></div>
     <h1 id="title"></h1>
     <ol id="steps" aria-label="Where you are in this scene"></ol>
     <div id="tools" role="toolbar" aria-label="Formatting"><button type="button" data-format="heading" title="Heading" aria-label="Heading">H</button><button type="button" data-format="bold" title="Bold" aria-label="Bold" style="font-weight:800">B</button><button type="button" data-format="italic" title="Italic" aria-label="Italic" style="font-style:italic">I</button><button type="button" data-format="bullets" title="Bulleted list" aria-label="Bulleted list"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="3" cy="4" r="2.4"/><circle cx="3" cy="14" r="2.4"/><path d="M8 3h10v2H8zM8 13h10v2H8z"/></svg></button><button type="button" data-format="numbers" title="Numbered list" aria-label="Numbered list"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 0h2v8H2V2.4L.6 3V1zM0 10h5v4.2H2V16h3v2H0v-5.2h3V12H0zM8 3h10v2H8zM8 13h10v2H8z"/></svg></button><button type="button" data-format="quote" title="Quote" aria-label="Quote"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 3h7v7l-3 5H2l2-5H1zM10 3h7v7l-3 5h-3l2-5h-3z"/></svg></button><span id="saved" role="status"></span></div>
@@ -949,7 +950,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   function canSearchAgain(event) { return !viewing && !event.data.rerollOf && !state.events.some(function (e) { return e.kind === "keywords" && e.data.rerollOf === event.id; }); }
   // A job's offer may have been removed from the story, or left out of what a viewer gets.
   function jobPlace(id) { var offer = eventOf(id); return offer && offer.data.location ? offer.data.location.name : "the job"; }
-  // The title above names the scene being played. It is named again only below an earlier one that is open.
+  // The title names the scene being played, so its own heading there is out of sight.
   function entry(event, apart) {
     var d = event.data;
     if (event.kind === "scene") {
@@ -979,7 +980,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     return head;
   }
   function showLog() {
-    var focused = editor.hasFocus(), out = [], events = state.events;
+    var focused = editor.hasFocus(), out = [], earlier = [], events = state.events;
     // A push or an accepted NO is told in its question's card, so nothing goes between them.
     function folded(e) { return e && (e.kind === "push" || e.kind === "accept"); }
     // A removed entry is only a place: it shows what is written there, and offers no place of its own beside the one before it.
@@ -1007,11 +1008,13 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     }
     events.forEach(function (e, i) {
       if (e.kind === "removed") { if (!empty(e) && shown(e.seq)) after(e.seq, nextOf(i)); return; }
+      if (e.seq === last) { earlier = out; out = []; } // the title comes between them
       if (e.kind === "scene" && e.seq !== last) out.push(sceneHead(sceneName(e), e.seq, shown(e.seq)));
       else if (!shown(e.seq)) return;
-      else if (!folded(e)) out.push(removable(e, entry(e, e.kind === "scene" && (printing || shown(0) || starts.some(function (s) { return s.seq !== last && shown(s.seq); })))));
+      else if (!folded(e)) out.push(removable(e, entry(e)));
       if (shown(e.seq)) after(e.seq, nextOf(i));
     });
+    $("earlier").replaceChildren.apply($("earlier"), earlier);
     $("log").replaceChildren.apply($("log"), out);
     if (focused) editor.refocus();
     showScenes();
@@ -1705,7 +1708,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       if (at[e.seq]) story.push(at[e.seq]);
     });
     if (story.length === 1) story.push(el("p", "Nothing has happened yet.", { "class": "plain" }));
-    $("log").replaceChildren(); // its scenes have the same ids
+    $("earlier").replaceChildren(); $("log").replaceChildren(); // their scenes have the same ids
     $("view-story").replaceChildren.apply($("view-story"), story);
     function list(title, lines, none) {
       var ul = el("ul");
