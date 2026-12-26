@@ -1,5 +1,5 @@
 // What moves the Game Meters (core T.14.4.2 and T.14.4.3, pp.258 and 259), and the debrief (core p.274), word for word.
-// Publisher's text: send only to a valid adventure link, never in a public page or file.
+// Publisher's text: send only to a valid adventure or Referee link, never in a public page or file.
 import type { Meter } from "./proxie";
 
 // changes: what the table allows, lowest first. "+1-2" is a choice of 1 or 2.
