@@ -9,7 +9,7 @@ export type CrewMember = { id: string; name: string | null; concept: string | nu
 
 const error = (status: number, message: string) => Response.json({ error: message }, { status });
 const STYLE_BOXES = Array.from({ length: MAX_STYLE }, (_, i) => `$.st${i}`);
-const STYLE = STYLE_BOXES.map((box) => `(COALESCE(json_extract(sheet, '${box}'), 0) = 1)`).join(" + ");
+export const STYLE = STYLE_BOXES.map((box) => `(COALESCE(json_extract(sheet, '${box}'), 0) = 1)`).join(" + ");
 const COLUMNS = `id, name, concept, profession, health, resolve, firewall, ${STYLE} AS style, CAST(COALESCE(json_extract(sheet, '$.ap'), 0) AS INTEGER) AS ap, rev`;
 
 export async function listCrew(env: Env, campaignId: string): Promise<CrewMember[]> {

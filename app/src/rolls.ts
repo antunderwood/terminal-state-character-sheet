@@ -2,6 +2,7 @@
 // every query is scoped to that caller's Campaign. Responses never carry sheet data: only the
 // roller's name, the label, the request and the result.
 import { ATTACKS, CHECKS, DIE_SIZES, MAX_FIREWALL, MAX_HELPERS, MAX_STEPS, MAX_STYLE_SPEND, cryptoRandom, pressureOn, push, pushRefusal, roll, rollCheck, type Attack, type Attribute, type Check, type DieSize, type Random, type RollRequest, type RollResult } from "./roll";
+import { addEdge } from "./table";
 import { UNLUCKY, UNLUCKY_DICE, testPointsOn } from "./test-points";
 
 const MAX_BODY_CHARS = 4096;
@@ -72,6 +73,7 @@ async function createRoll(request: Request, env: Env, caller: RollCaller): Promi
   if (reliabilityDie != null && !DIE_SIZES.includes(reliabilityDie as DieSize)) return error(400, "reliabilityDie must be 6, 8, 10 or 12");
 
   let rollerId: string | null = null;
+  let meters = caller.kind === "edit" ? caller.meters : undefined;
   let roller = "Referee";
   if (caller.kind === "edit") {
     if (characterId != null && characterId !== caller.characterId) return error(403, "This link can only roll as its own character");
@@ -80,10 +82,11 @@ async function createRoll(request: Request, env: Env, caller: RollCaller): Promi
     rollerId = characterId;
   }
   if (rollerId !== null) {
-    const row = await env.DB.prepare("SELECT name FROM character WHERE id = ? AND campaign_id = ? AND deleted_at IS NULL")
+    const row = await env.DB.prepare("SELECT character.name AS name, meters_on AS metersOn, table_surveillance AS surveillance, table_survival AS survival FROM character JOIN campaign ON campaign.id = campaign_id WHERE character.id = ? AND campaign_id = ? AND character.deleted_at IS NULL")
       .bind(rollerId, caller.campaignId)
-      .first<{ name: string | null }>();
+      .first<{ name: string | null; metersOn: number; surveillance: number; survival: number }>();
     if (!row) return error(404, "Not found");
+    if (row.metersOn) meters = row; // a group whose Referee uses them (core p.258)
     roller = row.name?.trim() || "(unnamed)";
   }
 
@@ -94,7 +97,7 @@ async function createRoll(request: Request, env: Env, caller: RollCaller): Promi
     if (passive === true) rollRequest.passive = true;
     if (fabricantLowSkill === true) rollRequest.fabricantLowSkill = true;
     if (attribute != null) rollRequest.attribute = attribute as Attribute;
-    const pressure = attribute != null && caller.kind === "edit" && caller.meters && pressureOn(attribute as Attribute, caller.meters);
+    const pressure = attribute != null && meters && pressureOn(attribute as Attribute, meters);
     if (pressure) rollRequest.pressure = pressure;
     if (attack != null) rollRequest.attack = attack as Attack;
     if (ammoDie != null) rollRequest.ammoDie = ammoDie as DieSize;
@@ -112,20 +115,23 @@ async function createRoll(request: Request, env: Env, caller: RollCaller): Promi
   const result = rollRequest.check ? rollCheck(rollRequest.check, rollRequest.dice, source) : roll(rollRequest, from);
   const id = crypto.randomUUID();
   const createdAt = Date.now();
-  await env.DB.prepare(
+  const insert = env.DB.prepare(
     "INSERT INTO roll (id, campaign_id, character_id, roller, label, request, result, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
   )
-    .bind(id, caller.campaignId, rollerId, roller, label, JSON.stringify(rollRequest), JSON.stringify(result), createdAt)
-    .run();
+    .bind(id, caller.campaignId, rollerId, roller, label, JSON.stringify(rollRequest), JSON.stringify(result), createdAt);
+  // A solo adventure's Edge is the system's, which tellRoll adds to. The Referee's own free rolls earn none.
+  const solo = caller.kind === "edit" && caller.meters;
+  await env.DB.batch([insert, ...(rollRequest.styleSpent && rollerId !== null && !solo ? [addEdge(env, caller.campaignId, rollRequest.styleSpent)] : [])]);
   return Response.json({ id, roller, label, request: rollRequest, result, createdAt }, { status: 201 });
 }
 
-async function listRolls(env: Env, caller: RollCaller): Promise<Response> {
+// Newest first, from a time on.
+export async function recentRolls(env: Env, campaignId: string, limit: number, since = 0) {
   const { results } = await env.DB.prepare(
     "SELECT id, roller, label, request, result, created_at AS createdAt FROM roll " +
-      "WHERE campaign_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
+      "WHERE campaign_id = ? AND created_at >= ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
   )
-    .bind(caller.campaignId, LOG_LIMIT)
+    .bind(campaignId, since, limit)
     .all<{ id: string; roller: string; label: string; request: string; result: string; createdAt: number }>();
   // A row that does not parse is skipped, so one bad row cannot break the log.
   const rolls = [];
@@ -136,7 +142,7 @@ async function listRolls(env: Env, caller: RollCaller): Promise<Response> {
       continue;
     }
   }
-  return Response.json({ rolls });
+  return rolls;
 }
 
 // POST /api/rolls/:id/push: the roll's own Edit link or a GM link of the Campaign. The outcome is
@@ -211,7 +217,7 @@ export async function purgeRolls(env: Env, now: number, retentionMs: number): Pr
 
 export async function handleRolls(request: Request, env: Env, caller: RollCaller): Promise<Response> {
   if (request.method === "POST") return createRoll(request, env, caller);
-  if (request.method === "GET") return listRolls(env, caller);
+  if (request.method === "GET") return Response.json({ rolls: await recentRolls(env, caller.campaignId, LOG_LIMIT) });
   if (request.method === "DELETE") return clearRolls(env, caller);
   return error(405, "Method not allowed");
 }

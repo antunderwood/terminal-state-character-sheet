@@ -61,7 +61,7 @@ export interface RollRequest {
   pride?: true; // the once-a-session re-roll of a failed roll, with an extra D12 (core p.31)
   gear?: boolean; // an item is used: a push 1 is a jam, and a failed push rolls its reliability
   reliabilityDie?: DieSize; // the item's reliability die
-  pressure?: Pressure; // solo only: the Steps a Game Meter takes off, on top of modifier
+  pressure?: Pressure; // the Steps a Game Meter takes off, solo or in a group that uses them, on top of modifier
   passive?: boolean; // a passive roll cannot be pushed
   fabricantLowSkill?: boolean; // a Fabricant's skill below D8, which cannot be pushed (core p.58)
 }

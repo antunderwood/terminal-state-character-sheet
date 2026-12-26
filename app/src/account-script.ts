@@ -224,6 +224,29 @@ export const START_SCRIPT = `
         item("Use the sheet on its own", "Fill in, save to a file or print. Nothing is stored online.", sheet)
       ]);
     }
+    // Ready-made Campaigns, on staging only (ADR 0015). Each step is what a Referee's or player's page would send.
+    function testPoints() {
+      if (!window.TSGroupPoints) return [];
+      return list("Test points (staging only)", window.TSGroupPoints.map(function (point) {
+        var make = el("button", "Make it", { type: "button", "aria-label": "Make " + point.name });
+        make.addEventListener("click", function () {
+          var links = {}, added = 0, campaign, name = "Test: " + point.name;
+          make.disabled = true;
+          accountCall("POST", "campaigns", {}, { name: name }).then(function (c) {
+            campaign = c;
+            links.gm = c.gmLink;
+            return point.steps.reduce(function (before, step) {
+              return before.then(function () { return accountCall(step[1], step[2].replace("/api/", ""), { "x-link-token": links[step[0]].split("=").pop() }, step[3]); }).then(function (made) {
+                if (!made.editLink) return;
+                links[added++] = made.editLink;
+                rememberLink({ key: "edit:" + made.id, kind: "edit", name: step[3].sheet.name, campaign: name, campaignId: c.id, url: location.origin + "/" + new URL(made.editLink).hash });
+              });
+            }, Promise.resolve());
+          }).then(function () { location.href = "/" + new URL(campaign.gmLink).hash; }, function (e) { make.disabled = false; say(e.message + "."); });
+        });
+        return item(point.name, point.try, make);
+      }));
+    }
     // Asks the server, then shows the page afresh with a line saying what happened.
     function setState(c, state, done) {
       page.querySelectorAll("#ts-campaigns button").forEach(function (b) { b.disabled = true; });
@@ -376,7 +399,7 @@ export const START_SCRIPT = `
       }
       var signIn = s.email || !s.available ? [] : [el("h2", "Sign in"), el("p", "For Referees and solo players: open what you have saved, on any device. There is no password. New here? The same link sets you up."), signInForm()];
       var player = el("p", "Joining someone's Campaign? Open the link your Referee sent you. You do not need to sign in.");
-      main.replaceChildren.apply(main, [said].concat(s.email ? [] : player, recent(), savedList(s), characters(s), signIn, starters(s)));
+      main.replaceChildren.apply(main, [said].concat(s.email ? [] : player, recent(), savedList(s), characters(s), signIn, starters(s), testPoints()));
     }
     accountCall("GET", "session").then(show, function () {
       said.hidden = false;
