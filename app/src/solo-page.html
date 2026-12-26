@@ -98,7 +98,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}legend,.label{padding:0;font-si
 .pick label:hover{background:var(--pale)}.pick input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;min-height:0;cursor:pointer}
 .pick label:has(:checked){background:var(--ink);color:#fff}.pick label:has(:focus-visible){outline:3px solid var(--cyan);outline-offset:1px;z-index:1}
 #meter{display:flex;gap:3px}#meter small{display:block;font-size:10px;font-weight:400}#meter label{flex:1 1 0;justify-content:center;text-align:center;min-height:46px;padding:4px;line-height:1.25;margin:0}
-label.tick{display:flex;gap:10px;align-items:center;min-height:32px;font-size:12px}
+#ended-line{font:600 14px/1.45 var(--mono);letter-spacing:0;overflow-wrap:anywhere}#ended-line span{min-width:0}label.tick{display:flex;gap:10px;align-items:center;min-height:32px;font-size:12px}
 #open-question{background:var(--pale);padding:14px;display:flex;flex-direction:column;gap:10px}
 #go{flex:2;min-height:48px}#keywords{flex:1.4;min-height:48px;padding:0 10px}
 .items{list-style:none;margin:0;padding:0}.items li{display:flex;align-items:center;gap:8px;border-bottom:1px solid #ccc}.items textarea{background:transparent;border:0;font-size:14px;padding:11px 0;min-width:0;min-height:0;resize:none;field-sizing:content}.items textarea:focus{background:var(--grey)}
@@ -206,6 +206,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       <div id="closing-triggers" class="stack" style="gap:8px"></div>
       <p class="plain" id="closing-sum" role="status"></p>
       <ul id="close-list"><li>Tick off finished <button type="button" data-open="threads">Threads</button> and add new ones.</li><li>Add anyone new to the <button type="button" data-open="people">Cast</button></li></ul>
+      <label class="tick" id="ended-line" hidden><input type="checkbox" id="ended"><span></span></label>
       <div class="row"><button class="main" id="close-done">Scene closed</button><button type="button" id="next-cancel">Not yet</button></div>
     </form>
     <section id="setup" aria-labelledby="setup-title" hidden>
@@ -545,6 +546,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     box.replaceChildren.apply(box, [group(rest ? "What the rest did: one entry" : "What lowered a meter: one entry", rows(METERS, true), true)].concat(METERS.map(function (m) { return group("What raised " + METER[m].toLowerCase(), rows([m], false)); })));
     box.firstChild.append(none); box.firstChild.open = rest;
     $("closing-how").textContent = rest ? "A downtime scene brings a meter down by one entry. Even rest can go sideways, so tick what raised one too." : "Tick what happened in this scene (core p.258 and 259). One entry can also lower a meter, such as a bribe or a hacked log. Where there is a choice, take the lower if it was contained, and the higher if it was loud, public or severe.";
+    $("ended").checked = false;
     showClosingSum();
   }
   function pickedTriggers() {
@@ -672,6 +674,9 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       body.replaceChildren(offerList(job.offer), lie, row);
     }
     body.querySelectorAll("button").forEach(function (b) { b.disabled = busy || !!state.openEventId || state.spendDue; });
+    // Closing a scene offers it too, while there is a job to finish.
+    $("ended-line").hidden = !jobOn();
+    $("ended-line").querySelector("span").textContent = jobOn() ? "Job finished: " + jobName(job.offer) + ". The debrief comes next." : "";
     $("lie-out").hidden = !lieHeld();
     $("secrets-look").hidden = holding().length === (lieHeld() ? 1 : 0);
     $("strains").textContent = lieHeld() ? "The job strains." : "The story strains.";
@@ -711,6 +716,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     $("doctrine-go").textContent = doctrineRolls() ? "Roll their doctrine" : "Use this doctrine";
     showTyped();
   }
+  function jobOn() { return !!state.job && !!state.job.taken && !state.job.finished; }
   function lieHeld() { var job = state.job; return !!job && !!job.taken && !job.finished && !job.taken.surfaced; }
   // What the player knows and the story does not: the job's Lie and a scenario's secrets, held the same way (p.34).
   function holding() { return state.aids.filter(function (a) { return a.kind === "secret" && !a.surfaced; }).concat(lieHeld() ? state.job.taken : []); }
@@ -1535,7 +1541,13 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   $("closing").addEventListener("submit", function (e) {
     e.preventDefault();
     if (busy) return;
-    saveMeters().then(function () { return run(api("POST", "/api/solo/closes", { triggers: pickedTriggers() })); }).then(function (done) { if (done) { closing = false; showScenes(); $("next").scrollIntoView({ block: "nearest" }); } else notice($("again").textContent); });
+    var ended = jobOn() && $("ended").checked;
+    saveMeters().then(function () { return run(api("POST", "/api/solo/closes", { triggers: pickedTriggers() })); }).then(function (done) {
+      if (!done) { notice($("again").textContent); return; }
+      closing = false; showScenes(); $("next").scrollIntoView({ block: "nearest" });
+      // The scene first, so the writing box then asks how the job ended. Its debrief is in the panel.
+      if (ended) jobDo("finish", {}).then(function (finished) { if (finished) openPanel("job"); });
+    });
   });
   $("next-cancel").addEventListener("click", function () { closing = false; showScenes(); });
   $("next").addEventListener("submit", function (e) { e.preventDefault(); startScene($("scene-name").value); });

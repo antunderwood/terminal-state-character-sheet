@@ -42,8 +42,11 @@ id('setup-offer').click();await w(50);await settled();o.offerHint=hint();o.offer
 o.takenHint=hint();o.unset=ticks();id('sector').value='0';document.querySelector('#sector-form button').click();await w(800);o.meters=line('meters');o.set=ticks();
 type('Reyes needs rent');await w(1200);await meter('survival',1,1);o.byHand=line('meters');
 id('scene-name').value='The unit';document.querySelector('#next button.main').click();await w(800);o.scene=hint();o.gone=id('setup').hidden&&!id('steps').hidden;
-id('close-scene').click();id('close-done').click();await w(800);o.closed=hint();
-id('job').querySelector('[data-job="finish"]').click();await w(800);o.finished=hint();
+id('close-scene').click();o.canEnd=!!id('ended').offsetParent&&!id('ended').checked&&id('ended-line').textContent;id('ended').click();id('next-cancel').click();
+id('close-scene').click();o.unticked=!id('ended').checked;id('close-done').click();await w(800);o.closed=hint();o.stillOn=!!id('job').querySelector('[data-job="finish"]');
+id('scene-name').value='The street';document.querySelector('#next button.main').click();await w(800);
+id('close-scene').click();id('ended').click();id('close-done').click();await w(1600);o.finished=hint();o.story=cards().slice(-2).map(x=>x.textContent).join(' | ');
+o.debrief=!!id('job').querySelector('[data-job="debrief"]').offsetParent&&id('job').contains(document.activeElement);o.next=!!id('next').offsetParent;
 id('scene-name').value='The bathhouse';id('downtime').click();document.querySelector('#next button.main').click();await w(800);o.restFrame=hint();type('A bathhouse');await w(1200);
 id('check').click();await ask(id('question').value,'near-certain',12,9);id('continue').click();o.rest=hint();`, page);
   check("a new adventure asks who you are, not what happens next, and shows the setup in place of the scene steps", /^Who are you/.test(fresh.hint) && fresh.setup && fresh.ticks === "", fresh);
@@ -51,6 +54,8 @@ id('check').click();await ask(id('question').value,'near-certain',12,9);id('cont
   check("each setup line shows what is settled, and where the meters came from", fresh.crew === "<b>Reyes</b>" && /&character=/.test(fresh.sheet) && /^On offer: /.test(fresh.offer) && fresh.unset === "crew,job" && fresh.set === "crew,job,meters" && /^Surveillance \d, Survival \d, from ./.test(fresh.meters) && /set by hand/.test(fresh.byHand), fresh);
   check("the writing box asks about the job, without the lie", /make of the offer/.test(fresh.offerHint) && /as the client tells it/.test(fresh.takenHint), fresh);
   check("the first scene takes over from the setup and asks for its frame", fresh.gone && /^Where are you, who is present/.test(fresh.scene), fresh);
+  check("closing a scene offers Job finished, and only a tick finishes the job", /^Job finished: .+\. The debrief comes next\.$/.test(fresh.canEnd) && fresh.unticked && fresh.stillOn, fresh);
+  check("ticked, it closes the scene, finishes the job and brings up the debrief", /The scene closes.* \| Job finished: /.test(fresh.story) && fresh.debrief && fresh.next, fresh);
   check("between scenes, after a job and in downtime the box asks what fits", /Where are you now, and what is next/.test(fresh.closed) && /How did the job end/.test(fresh.finished) && /^Where are you, who is present/.test(fresh.restFrame) && /What does the quiet look like/.test(fresh.rest), fresh);
 
   // The player's own job, from the start of an adventure to its debrief, then one with only its ask and the player's own die.
@@ -266,11 +271,11 @@ o.strain=!id('lie-now').hidden;id('lie-wait').click();o.waits=id('lie-now').hidd
 
   // Closing: what happened moves the meters. Then a downtime scene brings one down, and empties the Edge.
   const close = await dump(made.hash, PRE + `
-id('close-scene').click();o.oneDrop=id('closing-triggers').textContent.includes('Laying low')&&!id('closing-triggers').firstChild.open;const box=(m,r)=>id('closing-triggers').querySelector('[data-meter="'+m+'"][data-row="'+r+'"]');box('surveillance',2).click();o.sum=id('closing-sum').textContent;id('close-done').click();await w(800);o.closed=newest();o.step=document.querySelector('[aria-current]').textContent;
+id('close-scene').click();o.noJob=id('ended-line').hidden;o.oneDrop=id('closing-triggers').textContent.includes('Laying low')&&!id('closing-triggers').firstChild.open;const box=(m,r)=>id('closing-triggers').querySelector('[data-meter="'+m+'"][data-row="'+r+'"]');box('surveillance',2).click();o.sum=id('closing-sum').textContent;id('close-done').click();await w(800);o.closed=newest();o.step=document.querySelector('[aria-current]').textContent;
 document.querySelector('[data-edge="1"]').click();await w(1500);
 id('scene-name').value='The bathhouse';id('downtime').click();document.querySelector('#next button.main').click();await w(800);o.title=newest();
 id('close-scene').click();box('surveillance',22).click();box('survival',18).click();id('close-done').click();await w(800);o.rest=newest();o.edge=id('edge').textContent;`, page);
-  check("closing a scene moves the meters by what happened", close.oneDrop && /Surveillance 0 to 2/.test(close.sum) && /Violence with witnesses or cameras \(\+2\)/.test(close.closed) && close.step === "5 Close", close);
+  check("closing a scene moves the meters by what happened, and offers no Job finished without a job", close.noJob && close.oneDrop && /Surveillance 0 to 2/.test(close.sum) && /Violence with witnesses or cameras \(\+2\)/.test(close.closed) && close.step === "5 Close", close);
   check("a downtime scene takes one recovery and empties the Edge after a job", /downtime/.test(close.title) && /Survival 2 to 1/.test(close.rest) && !/Surveillance/.test(close.rest) && close.edge === "0", close);
 
   // How an enemy fights: rolled on a table, then a printed profile. The panel keeps this scene's enemies.
