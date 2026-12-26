@@ -230,15 +230,15 @@ scrollTo(0,9999);await w(100);o.stays=document.elementFromPoint(r.left+r.width/2
   // The sheet keeps itself: what a roll spends, gains and costs is ticked. Random is fixed in the page's answers, not the Worker.
   const auto = await dump(crew.links[1].slice(1), SHEET + `
 await w(1500);const real=window.fetch,on=k=>document.querySelector('[data-k="'+k+'"]').classList.contains('on'),st=()=>[...Array(10).keys()].filter(i=>on('st'+i)).length;
-id('ts-dice-style-up').click();document.querySelector('[data-ts-roll="melee"]').click();await w(300);o.none=id('ts-dice-detail').textContent;id('ts-dice-style-down').click();
+id('ts-dice-style-up').click();o.none=id('ts-dice-style').textContent+id('ts-dice-style-note').textContent;
 const die=v=>({size:8,value:v,kind:'base'}),base={id:'x',label:'MELEE',request:{dice:[8,8],modifier:0,attribute:'body',pressure:{meter:'survival',level:4,steps:2}},result:{dice:[die(3),die(2)],successes:0,style:0}};
 const push={...base,result:{...base.result,push:{after:[die(2),die(3)],successes:0,success:false,condition:'physical',styleGained:1}}};
 window.fetch=(u,x)=>/api\\/rolls/.test(u)?Promise.resolve(new Response(JSON.stringify(/push/.test(u)?push:base))):real(u,x);
 document.querySelector('[data-ts-roll="melee"]').click();await w(1500);o.why=id('ts-dice-detail').textContent;const b=id('ts-roll-push-slot').querySelector('button'),r=b.getBoundingClientRect();o.covered=document.elementFromPoint(r.right-3,r.top+3)!==b;
-b.click();await w(2500);o.told=id('ts-dice-detail').textContent;o.style=st();o.wounded=on('bodyc');`);
-  check("a sheet refuses Style the character does not have", /no Style to spend/.test(auto.none), auto);
+b.click();await w(2500);o.told=id('ts-dice-detail').textContent;o.style=st();o.wounded=on('bodyc');o.canSpend=!id('ts-dice-style-up').disabled;`);
+  check("a sheet offers no Style the character does not have", /^0.*no Style to spend/.test(auto.none), auto);
   check("a meter's Steps are said with the roll, and Push is not covered", /Survival 4 takes 2 Steps off/.test(auto.why) && !auto.covered, auto);
-  check("a failed push ticks its Condition and its Style on the sheet", /Wounded and 1 Style, now on the sheet/.test(auto.told) && auto.style === 1 && auto.wounded, auto);
+  check("a failed push ticks its Condition and its Style on the sheet", /Wounded and 1 Style, now on the sheet/.test(auto.told) && auto.style === 1 && auto.wounded && auto.canSpend, auto);
   const second = await dump(crew.links[1].slice(1), SHEET + "await w(1500);o.name=document.querySelector('[data-k=name]').value;");
   check("so does the second character", second.name === "Okoro", second);
   // The builder is only shown here, not started: starting it would clear the character.

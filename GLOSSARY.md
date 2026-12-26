@@ -169,7 +169,7 @@ Another character who helps a Roll. Each helper rolls only their skill die, thei
 A Roll marked passive, such as one made without actively acting. It cannot be Pushed.
 
 **Dice panel**:
-The small panel in the corner of the sheet, in Play mode, that shows the dice landing in 3D and the result in words. Style to spend on the next Roll is always in view there. Its folded "Next roll" line holds what else one Roll adds: Steps, how a weapon is used, a Datalink die and helpers. The Worker decides every Roll; the 3D dice only show it.
+The small panel in the corner of the sheet, in Play mode, that shows the dice landing in 3D and the result in words. Style to spend on the next Roll is always in view there, up to what the sheet has left and never more than 3. Its folded "Next roll" line holds what else one Roll adds: Steps, how a weapon is used, a Datalink die and helpers. The Worker decides every Roll; the 3D dice only show it.
 _Avoid_: Roll panel
 
 **Check**:

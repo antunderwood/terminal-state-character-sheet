@@ -283,6 +283,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       return res.json();
     }).then(function (body) {
       TSSheet.apply(body.sheet); // does not fire onChange
+      showStyle();
       rev = body.rev;
       hideConflict();
       setStatus("Saved", "saved");
@@ -331,6 +332,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     api(path).then(function (res) { return res.ok ? res.json() : null; }).then(function (body) {
       if (!body || !idle() || loadedPath !== path || rev !== was || body.rev === was) return;
       TSSheet.apply(body.sheet); // does not fire onChange
+      showStyle();
       rev = body.rev;
       nameTab(body.sheet.name);
       applyLock();
@@ -1111,16 +1113,22 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     // Always in view, outside the folded options: players looked for it when about to press a skill.
     var style = stepper("Style", "style", 0, MAX_STYLE_SPEND);
     style.id = "ts-dice-style-line";
-    style.append(el("span", "Set before rolling: 1 success each, but no push."));
+    style.append(el("span", null, { id: "ts-dice-style-note" }));
     p.append(tray, how, free, style, options);
     document.body.appendChild(p);
     dice = { panel: p, tray: tray, box: box, head: head, detail: detail, push: push, again: again, free: free, label: label, freeA: freeA, freeB: freeB, options: options, set: set, shoot: shoot, melee: melee, thrown: thrown, drive: drive, swap: swap, datalink: datalink, passive: passive, helperButtons: helperButtons, clear: clear, weapons: weapons };
     dice.how = how;
     next = newOptions();
     showOptions();
+    TSSheet.onChange(showStyle);
   }
+  // Style can be set up to what the sheet has left, so this follows every change to the sheet. The GM's free roll has no sheet.
+  function showStyle() { if (dice) showOptions(); }
   function showOptions() {
-    var set = [];
+    var has = freeRoll ? MAX_STYLE_SPEND : styleBoxes(true).length, set = [];
+    next.style = Math.min(next.style, has);
+    document.getElementById("ts-dice-style-up").disabled = next.style >= Math.min(has, MAX_STYLE_SPEND);
+    document.getElementById("ts-dice-style-note").textContent = !has ? "This character has no Style to spend." : next.style === has && has < MAX_STYLE_SPEND ? "That is all the Style you have: 1 success each, but no push." : "Set before rolling: 1 success each, but no push.";
     if (next.steps) set.push((next.steps > 0 ? "+" : "") + next.steps + (Math.abs(next.steps) === 1 ? " Step" : " Steps"));
     if (!freeRoll) {
       dice.shoot.value = next.shoot; dice.melee.value = next.melee; dice.datalink.value = next.datalink;
@@ -1382,8 +1390,6 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       // Carbines and PDWs fire bursts without the ammo roll (core p.88).
       if (ammo && !(attack === "burst" && /carbine|pdw/i.test(sheet.rwn + " " + sheet.rwt))) body.ammoDie = ammo;
     }
-    var has = styleBoxes(true).length;
-    if (link.journal && next.style > has) { refuse(has ? "This character has only " + has + " Style." : "This character has no Style to spend."); return; }
     if (next.datalink && (skill === "datamine" || skill === "persuade" || skill === "mv")) body.datalinkDie = Number(next.datalink);
     // Steps that always apply. A Targeting Eye does nothing for a quick shot (core p.80).
     var always = (skill && perks.up[skill] || []).concat(base.att && perks.up[base.att] || []).filter(function (p) { return !(attack === "quick" && p.name === "Targeting Eye"); });
@@ -1459,7 +1465,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     rollerOn = true;
     applyTargets();
     barButton("ts-roll-log-btn", "Roll log", showRollLog);
-    if (link.kind === "gm") barButton("ts-roll-free-btn", "Free roll", function () { resetDice(); freeRoll = true; showDice(); dice.label.focus(); });
+    if (link.kind === "gm") barButton("ts-roll-free-btn", "Free roll", function () { resetDice(); freeRoll = true; showDice(); showOptions(); dice.label.focus(); });
   }
 
   // ---- GM dashboard ----

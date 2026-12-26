@@ -12,7 +12,7 @@ await start();
 try {
   const { gm, join } = await campaign("E2E rolls");
   // BODY D10 with Wounded on rolls as D8; MELEE D10. Weapon and armor dice are typed by hand on the sheet.
-  const vex = await character(gm, { _v: 1, name: "<b>Vex</b>", body: "D10", bodyc: true, melee: "D10", mwa: "D8", rwa: "d10", rwam: "8", arr: "D8", fw: "4", fwt0: true, cred: "D6" });
+  const vex = await character(gm, { _v: 1, name: "<b>Vex</b>", body: "D10", bodyc: true, melee: "D10", mwa: "D8", rwa: "d10", rwam: "8", arr: "D8", fw: "4", fwt0: true, cred: "D6", st0: true, st1: true });
   const log = async () => (await api("GET", "/api/rolls", gm)).body.rolls;
 
   const page = await dump("#edit=" + vex.edit, PRE + `
@@ -55,6 +55,18 @@ o.right=Math.max(...[...document.querySelectorAll('.page')].map(p=>p.getBounding
 await w(1500);
 document.querySelector('select[data-k="endure"]').selectedIndex=-1;await roll('endure');`);
   check("an empty skill sends the attribute die only", JSON.stringify((await log())[0].request.dice) === "[8]", (await log())[0]);
+
+  // Style can be set only up to what the sheet has left, and follows the sheet.
+  const style = await dump("#edit=" + vex.edit, PRE + `
+await w(1500);
+const up=id('ts-dice-style-up'),box=k=>document.querySelector('[data-k="'+k+'"]').click(),now=()=>id('ts-dice-style').textContent+(up.disabled?' full: ':' open: ')+id('ts-dice-style-note').textContent;
+o.start=now();up.click();up.click();up.click();o.two=now();o.tall=id('ts-dice').offsetHeight;
+box('st0');o.one=now();box('st1');o.none=now();
+for(const k of ['st0','st1','st2','st3'])box(k);for(let i=0;i<5;i++)up.click();o.cap=now();
+for(const k of ['st2','st3'])box(k);id('ts-dice-style-down').click();id('ts-dice-style-down').click();await w(2000);`);
+  check("Style stops at what the character has left, says so, and stays small", /^0 open: Set before/.test(style.start) && /^2 full: That is all/.test(style.two) && style.tall < 140, style);
+  check("unticking Style on the sheet lowers it, down to none to spend", /^1 full/.test(style.one) && /^0 full: This character has no Style/.test(style.none), style);
+  check("with more than 3 Style, 3 is still the most", /^3 full: Set before/.test(style.cap), style);
 
   // Every option under "Next roll", and that options for one roll are used up by it.
   const options = await dump("#edit=" + vex.edit, PRE + `
@@ -130,6 +142,7 @@ document.querySelector('[data-k="vMnvr"]').value='';row('mv').click();await w(20
   const free = await dump("#gm=" + gm, PRE + `
 await w(1500);
 id('ts-roll-free-btn').click();await w(300);
+o.style=!id('ts-dice-style-up').disabled;
 id('ts-roll-free-a').value='8';
 id('ts-roll-go').click();await w(300);
 o.needsLabel=id('ts-dice-detail').textContent;
@@ -138,7 +151,7 @@ id('ts-roll-go').click();await w(100);await done();
 o.result=id('ts-dice-detail').textContent;
 id('ts-roll-free-close').click();o.closed=id('ts-dice').hidden;
 `);
-  check("a free roll needs a label, then rolls as Referee", /needs a label/.test(free.needsLabel) && /^Security door: D8 = \d+/.test(free.result) && free.closed && (await log())[0].roller === "Referee", free);
+  check("a free roll needs a label, then rolls as Referee", /needs a label/.test(free.needsLabel) && /^Security door: D8 = \d+/.test(free.result) && free.closed && free.style && (await log())[0].roller === "Referee", free);
 
   // Rolls logged before the mishap rule was corrected stored a mishap for any 1.
   const old = await dump("#edit=" + vex.edit, PRE + `
