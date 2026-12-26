@@ -14,19 +14,14 @@ export const testPointsOn = (env: { TEST_POINTS?: string }) => env.TEST_POINTS =
 export const UNLUCKY = "Unlucky (first roll always fails)";
 export const UNLUCKY_DICE = () => 0.2; // a 2 on a D6 and D8, a 3 on a D10 and D12
 
-const crew = (name: string, style: number, more: object = {}): Step => [
-  "POST",
-  "/crew",
-  {
-    sheet: {
-      _v: 1, name, co: "Ghost", pr: "Courier", ht: "Ringer", pd: "I never leave a job half done", ap: "0", rep: "1", cred: "D6", hp: "5", rs: "4", fw: "5",
-      bodym: "D8", body: "D8", endure: "D8", force: "D6", melee: "D6", flexm: "D10", flex: "D10", agility: "D8", shoot: "D8", stealth: "D10",
-      techm: "D8", tech: "D8", datamine: "D6", fix: "D6", heal: "D6", coolm: "D8", cool: "D8", observe: "D6", persuade: "D6", street: "D8",
-      ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`st${i}`, i < style])),
-      ...more,
-    },
-  },
-];
+const sheet = (name: string, style: number, more: object = {}) => ({
+  _v: 1, name, co: "Ghost", pr: "Courier", ht: "Ringer", pd: "I never leave a job half done", ap: "0", rep: "1", cred: "D6", hp: "5", rs: "4", fw: "5",
+  bodym: "D8", body: "D8", endure: "D8", force: "D6", melee: "D6", flexm: "D10", flex: "D10", agility: "D8", shoot: "D8", stealth: "D10",
+  techm: "D8", tech: "D8", datamine: "D6", fix: "D6", heal: "D6", coolm: "D8", cool: "D8", observe: "D6", persuade: "D6", street: "D8",
+  ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`st${i}`, i < style])),
+  ...more,
+});
+const crew = (name: string, style: number, more: object = {}): Step => ["POST", "/crew", { sheet: sheet(name, style, more) }];
 const vex = crew("Vex", 3);
 const scene = (title: string): Step => ["POST", "/scenes", { title }];
 const ask = (question: string, face: number, more: object = {}): Step => ["POST", "/queries", { question, confidence: "even", meter: "survival", by: "{crew}", typed: [face], ...more }];
@@ -57,4 +52,28 @@ export const POINTS: TestPoint[] = [
     steps: [crew("Vex", 3, { ap: "12" }), ...finished.slice(1), ["POST", "/jobs/{job}/debrief", { members: [{ id: "{crew}", ap: [0, 1, 6], rep: [0] }] }]],
   },
   { name: "Downtime scene", try: "Roll a Downtime Event, recover, then close it to empty the system's Edge.", steps: [...finished, ["PUT", "/edge", { edge: 2 }], ["POST", "/scenes", { title: "The bathhouse", downtime: true }]] },
+];
+
+// Group Campaigns, on staging's start page. Each step is sent with the Referee's link or that of the nth character, counting
+// the characters as they are added. A group's dice cannot be typed, so what a point promises must not depend on them.
+export type GroupStep = [who: "gm" | number, method: "POST" | "PUT" | "PATCH", path: string, body?: object];
+export type GroupPoint = { name: string; try: string; steps: GroupStep[] };
+const player = (name: string, style: number, more: object = {}): GroupStep => ["gm", "POST", "/api/roster/characters", { sheet: sheet(name, style, more) }];
+const rolls = (who: number, label: string, attribute: string, more: object = {}): GroupStep => [who, "POST", "/api/rolls", { label, dice: [8, 8], modifier: 0, attribute, ...more }];
+
+export const GROUP_POINTS: GroupPoint[] = [
+  {
+    name: "Three players at the table",
+    try: "The Referee's view in mid-session, with 3 Edge. Then open one of the three from the start page in a second window and roll: the roll, the Style and the Edge show up at the table.",
+    steps: [
+      player("Vex", 2),
+      player("Juno", 4, { co: "Hacker", pr: "Black Hat", hpt0: true, hpt1: true, bodyc: true, rst0: true }),
+      player("Moth", 0, { co: "Tank", pr: "Bodyguard", rst0: true, rst1: true, rst2: true, rst3: true, coolc: true, flexc: true }),
+      ["gm", "POST", "/api/table/session"],
+      rolls(0, "STEALTH", "flex", { styleSpent: 1 }),
+      rolls(1, "DATAMINE", "tech", { styleSpent: 2 }),
+      rolls(2, "ENDURE", "body"),
+      [0, "POST", "/api/rolls", { label: "Armor", check: "armor", dice: [8, 8], modifier: 0 }],
+    ],
+  },
 ];

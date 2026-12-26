@@ -70,6 +70,14 @@ The app's sheet mode in which the text, number, select and dice fields are locke
 The one-page view of the Character sheet for use in play: identity, attributes and skills, Health, Resolve, Firewall, armor, Style, talents, augments and equipment. Switched by the Full sheet | Condensed toggle and drawn from the full sheet, which holds the data. On a phone, Play mode opens in it until the player has chosen one. Health, Resolve and Firewall show what is left, not the maximum, and an attribute with a Condition shows its stepped-down die.
 _Avoid_: Compact sheet, summary, second sheet
 
+**Table** (the Referee's):
+The tab of the Referee's page for running the game: Edge, the Game Meters if used, each character's Health, Resolve, Firewall, Style and Conditions, and Rolls as they are made. Everything else is on the Setup tab. Players never see it.
+_Avoid_: Dashboard (the whole page), party
+
+**Edge**:
+The Referee's pool of points in a group (core p.257). Every Style a player spends on a Roll adds 1; the Referee adds what is spent on talents and takes off what they spend. Start session sets it to 0.
+_Avoid_: System Edge (PROXIE's, solo only)
+
 **Roster**:
 The Referee's list of a Campaign's characters with a summary row each.
 
@@ -231,7 +239,7 @@ A session resource, from 0 up to a maximum of 10.
 The combined cost of the chosen lifestyle level, dress code and accommodation. If it exceeds Rep, Cred drops one step per point over.
 
 **Session**:
-One play session. Resets Credit checks and Pride, and puts Style back to its start. Begun by New session on one sheet, or by the Referee's Start session for every character of a Campaign. Never automatic.
+One play session. Resets Credit checks and Pride, and puts Style back to its start. Begun by New session on one sheet, or by the Referee's Start session for every character of a Campaign, which also empties Edge. Never automatic.
 
 **Adventure**:
 A solo game run with PROXIE: a campaign row with both Game Meters and its own log, opened by one secret link. It has a Crew, but no Referee and no Join link.
@@ -313,4 +321,4 @@ A Query on which 1 Style was spent: one Step up, and no push.
 An event from the relevant Game Meter's D10 table, when the die read for the final answer is equal to or under that meter.
 
 **Game Meters**:
-Surveillance and survival, from 0. PROXIE reads them for Twists. From 3 they also take Steps off an Adventure's sheet rolls: surveillance off TECH and COOL, survival off BODY and FLEX.
+Surveillance and survival, from 0. PROXIE reads them for Twists. In a Campaign they are optional: the Referee turns them on and moves them. From 3 they also take Steps off the characters' sheet rolls: surveillance off TECH and COOL, survival off BODY and FLEX.

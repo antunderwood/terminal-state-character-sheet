@@ -7,6 +7,8 @@ import { handlePush, handleRolls, purgeRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
 import { handleSolo, isSoloPath, rerollOnSheet, serveSoloPage, soloCharacter, tellRoll } from "./solo";
 import { handleAccount, purgeSignIn, savedCampaignId, saveStatement, sessionEmail } from "./account";
+import { handleTable, isTablePath, listCharacters } from "./table";
+import { GROUP_POINTS, testPointsOn } from "./test-points";
 import { hashToken, newToken } from "./tokens";
 import { DAY_MS, RETENTION_DAYS, handleTrash, isTrashRoute, purgeTrash } from "./trash";
 
@@ -239,14 +241,7 @@ async function saveCharacter(request: Request, env: Env): Promise<Response> {
 async function listRoster(request: Request, env: Env): Promise<Response> {
   const caller = await authorise(request, env, "gm");
   if (caller instanceof Response) return caller;
-  const { results } = await env.DB.prepare(
-    "SELECT id, name, concept, profession, humanity_type AS humanityType, social_status AS socialStatus, " +
-      "health, resolve, firewall, rep, cred, updated_at AS updatedAt FROM character " +
-      "WHERE campaign_id = ? AND deleted_at IS NULL ORDER BY created_at, id",
-  )
-    .bind(caller.campaignId)
-    .all();
-  return Response.json({ characters: results });
+  return Response.json({ characters: await listCharacters(env, caller.campaignId) });
 }
 
 async function addCharacter(request: Request, env: Env): Promise<Response> {
@@ -362,7 +357,8 @@ const PREVIEW =
   '<meta property="og:site_name" content="Terminal State"><meta property="og:title" content="Terminal State RPG">' +
   '<meta property="og:description" content="Open this link to join your group, run your Campaign or play your character. No account needed.">';
 
-function servePage(): Response {
+function servePage(env: Env): Response {
+  const points = testPointsOn(env) ? `<script>window.TSGroupPoints=${JSON.stringify(GROUP_POINTS)}</script>` : "";
   return new HTMLRewriter()
     .on("head", {
       element(head) {
@@ -371,7 +367,7 @@ function servePage(): Response {
     })
     .on("body", {
       element(body) {
-        body.append(HOST_SCRIPT, { html: true });
+        body.append(points + HOST_SCRIPT, { html: true });
       },
     })
     .transform(
@@ -389,7 +385,7 @@ function servePage(): Response {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
-    if (pathname === "/" && request.method === "GET") return servePage();
+    if (pathname === "/" && request.method === "GET") return servePage(env);
     if (pathname === "/solo" && request.method === "GET") return serveSoloPage(env);
     if (isSoloPath(pathname)) return handleSolo(request, env, pathname);
     const account = await handleAccount(request, env, pathname);
@@ -415,6 +411,10 @@ export default {
       if (caller instanceof Response) return caller;
       const response = await handleTrash(request, env, caller.campaignId, pathname);
       if (response) return response;
+    }
+    if (isTablePath(pathname)) {
+      const caller = await authorise(request, env, "gm");
+      return caller instanceof Response ? caller : handleTable(request, env, caller.campaignId, pathname);
     }
     if (isScenarioPath(pathname)) {
       const caller = await authorise(request, env, "gm");

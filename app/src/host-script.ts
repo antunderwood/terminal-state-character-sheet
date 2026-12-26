@@ -30,7 +30,7 @@
 //
 // This is thin page code: the Worker tests cover the API; tests/e2e drives this script in a real browser.
 // Written with plain string concatenation because it lives in a template literal.
-import { ARMED_AT } from "./proxie";
+import { ARMED_AT, MAX_METER } from "./proxie";
 import { ACCOUNT_SCRIPT, START_SCRIPT } from "./account-script";
 import { RECENT_SCRIPT } from "./recent-script";
 import { CONDITIONS, DIE_SIZES, MAX_FIREWALL, MAX_HELPERS, MAX_STEPS, MAX_STYLE_SPEND } from "./roll";
@@ -1492,10 +1492,10 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   }
 
   // ---- GM dashboard ----
-  // #ts-gm covers the sheet and holds, top to bottom: the Campaign's name, #ts-gm-invite
-  // (the Join link), the Roster with #ts-gm-tools, Scenarios, the trash and
-  // #ts-gm-links (what replaces a link or clears the log). Opening a character hides it and shows #ts-gm-back. All text
-  // goes in with textContent, because names are player input.
+  // #ts-gm covers the sheet and holds the Campaign's name and two tabs. #ts-gm-table is for play (ADR 0017): Edge, the
+  // Game Meters, each character's state, rolls as they are made, Scenarios. #ts-gm-setup is for the rest: #ts-gm-invite
+  // (the Join link), the Roster with #ts-gm-tools, the trash and #ts-gm-links (what replaces a link or clears the log).
+  // Opening a character hides it all and shows #ts-gm-back. All text goes in with textContent, because names are player input.
   function el(tag, text, attrs) {
     var e = document.createElement(tag);
     if (text != null) e.textContent = text;
@@ -1519,6 +1519,13 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       // On a phone each character is a card: the labels come from the cells, as the heading row is hidden.
       "@media(max-width:760px){#ts-gm-page{padding-left:14px;padding-right:14px}#ts-gm li span{flex-basis:100%}#ts-gm button{min-height:40px}#ts-gm tr:first-child{display:none}#ts-gm tr{display:flex;flex-wrap:wrap;gap:0 16px;padding:10px 0;border-bottom:1px solid #111}" +
       "#ts-gm td,#ts-gm td.num,#ts-gm td:last-child{border:0;padding:2px 0;text-align:left;white-space:normal}#ts-gm td:empty{display:none}#ts-gm td:first-child,#ts-gm td:last-child{flex-basis:100%;font-weight:600}#ts-gm td:last-child button{margin-top:6px}#ts-gm td[data-label]:not(:first-child)::before{content:attr(data-label) ' ';color:#555;font-size:11px}}" +
+      "#ts-gm-tabs{display:flex;margin:16px 0;border-bottom:2px solid #111}#ts-gm #ts-gm-tabs button{min-height:44px;min-width:7rem;border-bottom:0}#ts-gm #ts-gm-tabs [aria-pressed=true]{background:#111;color:#fff}" +
+      "#ts-gm-gauges{display:flex;flex-wrap:wrap;gap:12px}.ts-gauge{flex:1 1 17rem;border:2px solid #111;padding:10px 14px}.ts-gauge h2{margin:0!important}.ts-gauge p{font-size:12px}.ts-gauge .ts-gm-row{margin:4px 0}.ts-gauge output{font:800 32px/1 Orbitron,sans-serif;min-width:3.5rem;text-align:center}#ts-gm .ts-gauge button{min-width:44px;font-size:16px}" +
+      "#ts-gm-live{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 24px}#ts-gm-crew{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr));gap:12px}" +
+      ".ts-pc{border:1px solid #111;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.ts-pc b{font-size:15px;overflow-wrap:anywhere}.ts-pc small{color:#444}.ts-pc dl{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0}.ts-pc dt{font-size:10px;color:#444}.ts-pc dd{margin:0;font-weight:800;font-size:16px}.ts-pc dd.ts-out{color:#a00}" +
+      ".ts-tags{display:flex;flex-wrap:wrap;gap:6px}.ts-tags span{border:1px solid #111;padding:1px 8px;font-size:12px;font-weight:600}.ts-tags .ts-broken{background:#a00;border-color:#a00;color:#fff}.ts-pc header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}" +
+      "#ts-gm #ts-gm-rolls li{display:block;border-left:4px solid transparent;padding:6px 0 6px 8px}#ts-gm #ts-gm-rolls li.ts-new{border-left-color:#00aeef;background:#e3f5fd}#ts-gm-rolls strong{float:right;margin-left:8px}#ts-gm-rolls strong.ts-out{color:#a00}#ts-gm-rolls small{display:block;clear:both;color:#444;font-size:12px}" +
+      "@media(max-width:760px){#ts-gm-live{display:block}.ts-gauge{flex-basis:100%;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:4px 10px}.ts-gauge .ts-gm-row{flex-wrap:nowrap;margin:0}#ts-gm .ts-gauge h2{font-size:13px}.ts-gauge output{min-width:2.5rem;font-size:26px}.ts-gauge p{flex-basis:100%;margin:2px 0!important}}" +
       "#ts-snap-banner{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;gap:12px;align-items:center;background:#a00;color:#fff;font:13px Orbitron,sans-serif;padding:8px 16px}#ts-snap-banner span{flex:1}body.ts-viewing{padding-top:var(--ts-snap,56px)}body.ts-viewing .bar{position:static}@media(max-width:760px){#ts-snap-banner{flex-wrap:wrap;gap:8px;padding:8px 14px;font-size:12px}#ts-snap-banner span{flex-basis:100%}}" +
       "#ts-gm-back{position:fixed;top:4px;left:8px;z-index:30;display:none}@media(max-width:760px){body.ts-gm-open .bar{padding-top:48px}}@media print{#ts-gm,#ts-gm-back,#ts-snap-banner{display:none!important}}");
     document.head.appendChild(gmStyle);
@@ -1546,7 +1553,6 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var newJoin = el("button", "Replace Join link", { type: "button" });
     var session = el("button", "Start session", { type: "button", id: "ts-gm-session" });
     session.addEventListener("click", startSession);
-    tools.prepend(session);
     var clearLog = el("button", "Clear roll log", { type: "button", id: "ts-gm-clear-rolls" });
     clearLog.addEventListener("click", function () {
       if (!window.confirm("Clear the roll log? Every roll in this Campaign is deleted for everyone. This cannot be undone.")) return;
@@ -1612,7 +1618,109 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var trashHost = el("section", null, { id: "ts-gm-trash" });
     var keep = link.token ? "Bookmark this page: its address is your Referee link. Keep it to yourself, because anyone who has it runs this Campaign."
       : "You opened it by signing in. Next time, sign in on the start page and open it from your list.";
-    inner.append(el("a", "Start page", { id: "ts-gm-home", href: "/" }), heading, el("p", "Referee dashboard. " + keep), editName, message, invite, el("h2", "Roster"), tools, tableHost, scenariosHost, trashHost, linksHost, saveBox("Campaign", linkHeaders));
+    var setup = el("div", null, { id: "ts-gm-setup" });
+    setup.append(el("p", "Referee dashboard. " + keep), editName, invite, el("h2", "Roster"), tools, tableHost, trashHost, linksHost, saveBox("Campaign", linkHeaders));
+
+    // ---- The table (ADR 0017) ----
+    var table = el("div", null, { id: "ts-gm-table" }), gauges = el("div", null, { id: "ts-gm-gauges" });
+    var crewHost = el("div", null, { id: "ts-gm-crew" }), rollsHost = el("ul", null, { id: "ts-gm-rolls", role: "log", "aria-label": "Rolls" });
+    var live = el("p", "", { role: "status", id: "ts-gm-state" });
+    // A number with a button each side. The change is sent, not the total, so nothing that arrives meanwhile is lost.
+    function gauge(key, title, most) {
+      var box = el("section", null, { "class": "ts-gauge", id: "ts-gm-" + key }), row = el("div", null, { "class": "ts-gm-row" }), out = el("output", "0"), about = el("p");
+      var less = el("button", "\u2212", { type: "button", "aria-label": title + " down 1" }), more = el("button", "+", { type: "button", "aria-label": title + " up 1" });
+      less.addEventListener("click", function () { var by = {}; by[key] = -1; change(by); });
+      more.addEventListener("click", function () { var by = {}; by[key] = 1; change(by); });
+      row.append(less, out, more);
+      box.append(el("h2", title), row, about);
+      gauges.append(box);
+      return { box: box, show: function (n, text) { out.textContent = n; about.textContent = text; less.disabled = n <= 0; more.disabled = n >= most; } };
+    }
+    var edge = gauge("edge", "Edge", 99), meters = { surveillance: gauge("surveillance", "Surveillance", ${MAX_METER}), survival: gauge("survival", "Survival", ${MAX_METER}) };
+    var LEVEL = { surveillance: ["Watch", "Warning", "Alert"], survival: ["Moderate", "Stressful", "Harsh"] }, WORST = { surveillance: "Lockdown", survival: "Collapse" }, WEIGHS = { surveillance: "TECH and COOL", survival: "BODY and FLEX" };
+    var metersLabel = el("p"), metersText = el("label", " Use Surveillance and Survival (optional, core p.258). From level 3 they take Steps off your players' rolls."), metersBox = el("input", null, { type: "checkbox", id: "ts-gm-meters" });
+    metersText.prepend(metersBox);
+    metersLabel.append(metersText);
+    metersBox.addEventListener("change", function () { change({ meters: metersBox.checked }); });
+    var asked = 0; // goes up with each change, so an answer that set out before it is not shown
+    function change(body) {
+      var mine = ++asked;
+      api("/api/table", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(scenarioJson).then(function (state) {
+        message.textContent = "";
+        if (mine === asked) showState(state);
+      }).catch(function () { message.textContent = "Not changed. Check your connection and try again."; refresh(); });
+    }
+    function showState(state) {
+      edge.show(state.edge, "Rises as players spend Style on rolls. Add Style spent on talents, and take off what you spend (core p.257).");
+      since.textContent = state.sessionAt ? "Session started " + new Date(state.sessionAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Press it when you begin: Edge lasts one session.";
+      metersBox.checked = !!state.meters;
+      ["surveillance", "survival"].forEach(function (m) {
+        meters[m].box.hidden = !state.meters;
+        if (!state.meters) return;
+        var n = state.meters[m];
+        meters[m].show(n, (n > 5 ? WORST[m] + ": " : LEVEL[m][n] || "") + (n > 2 ? stepsText(Math.min(n - 2, 3)) + " off " + WEIGHS[m] + " rolls" : ""));
+      });
+    }
+    // Replaces what is in host, and puts the keyboard back on the same button.
+    function redraw(host, items) {
+      var on = host.contains(document.activeElement) && document.activeElement.getAttribute("aria-label");
+      host.replaceChildren.apply(host, items);
+      if (on) [].forEach.call(host.querySelectorAll("button"), function (b) { if (b.getAttribute("aria-label") === on) b.focus(); });
+    }
+    function showCrew(characters) {
+      redraw(crewHost, characters.length ? characters.map(function (c) {
+        var card = el("section", null, { "class": "ts-pc" }), stats = el("dl"), tags = el("div", null, { "class": "ts-tags" });
+        [["Health", c.health, c.healthMax], ["Resolve", c.resolve, c.resolveMax], ["Firewall", c.firewall, c.firewallMax], ["Style", c.style]].forEach(function (s) {
+          var pair = el("div");
+          pair.append(el("dt", s[0]), el("dd", s[1] == null ? "none" : s[1] + (s[2] ? "/" + s[2] : ""), s[1] === 0 && s[0] !== "Style" ? { "class": "ts-out" } : {}));
+          stats.append(pair);
+        });
+        if (c.health === 0 || c.resolve === 0 || c.conditions.length === 4) tags.append(el("span", "Broken", { "class": "ts-broken" }));
+        c.conditions.forEach(function (a) { tags.append(el("span", CONDITION[a])); });
+        var open = el("button", "Open", { type: "button", "aria-label": "Open the sheet of " + (c.name || "unnamed character") });
+        open.addEventListener("click", function () { openCharacter(c.id); });
+        var top = el("header"), who = el("div");
+        who.append(el("b", characterLabel(c)), el("br"), el("small", [c.concept, c.profession].filter(Boolean).join(" / ")));
+        top.append(who, open);
+        card.append(top, stats);
+        if (tags.childNodes.length) card.append(tags);
+        return card;
+      }) : [el("p", "No characters yet. Send your players the Join link, under Setup.", { "class": "empty" })]);
+    }
+    var seen = null; // the rolls already shown, by id, so that new ones stand out
+    function showRolls(rolls) {
+      var before = seen;
+      seen = {};
+      redraw(rollsHost, rolls.length ? rolls.map(function (entry) {
+        var r = entry.result, n = (r.push || r).successes, start = entry.roller + ", " + entry.label + ": ";
+        var outcome = entry.request.check ? checkOutcome(entry)[0] : n ? n + (n === 1 ? " success" : " successes") : !r.push && isMishap(r.dice) ? "Mishap" : "Failed";
+        var li = el("li", null, before && before[entry.id] !== (r.push ? 2 : 1) ? { "class": "ts-new" } : {});
+        seen[entry.id] = r.push ? 2 : 1;
+        li.append(el("strong", outcome, !entry.request.check && !n ? { "class": "ts-out" } : {}), el("b", entry.roller), " " + entry.label, el("small", new Date(entry.createdAt).toLocaleTimeString() + " " + describeRoll(entry).slice(start.length)));
+        return li;
+      }) : [el("li", "No rolls yet this session. They appear here as your players make them.", { "class": "empty" })]);
+    }
+
+    var tabs = el("div", null, { id: "ts-gm-tabs" }), tabButtons = {}, tab = null;
+    function openTab(name) {
+      tab = name;
+      table.hidden = name !== "table";
+      setup.hidden = name !== "setup";
+      Object.keys(tabButtons).forEach(function (k) { tabButtons[k].setAttribute("aria-pressed", String(k === name)); });
+    }
+    [["table", "Table"], ["setup", "Setup"]].forEach(function (t) {
+      tabButtons[t[0]] = el("button", t[1], { type: "button", id: "ts-gm-tab-" + t[0] });
+      tabButtons[t[0]].addEventListener("click", function () { openTab(t[0]); });
+      tabs.append(tabButtons[t[0]]);
+    });
+    var liveHost = el("div", null, { id: "ts-gm-live" }), crewSide = el("section"), rollSide = el("section"), sessionRow = el("div", null, { "class": "ts-gm-row" }), since = el("span");
+    crewSide.append(el("h2", "Characters"), crewHost);
+    rollSide.append(el("h2", "Rolls"), rollsHost);
+    liveHost.append(crewSide, rollSide);
+    sessionRow.append(session, since);
+    table.append(live, sessionRow, gauges, metersLabel, liveHost, scenariosHost);
+    openTab("table");
+    inner.append(el("a", "Start page", { id: "ts-gm-home", href: "/" }), heading, message, tabs, table, setup);
     var back = el("button", "Back to Roster", { type: "button", id: "ts-gm-back" });
     document.body.append(page, back);
 
@@ -1864,7 +1972,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       msg.textContent = "Restoring...";
       api("/api/snapshots/" + encodeURIComponent(snap.id) + "/restore", { method: "POST" }).then(scenarioJson).then(function (body) {
         msg.textContent = "Restored " + label + " from the " + word.toLowerCase() + " Snapshot (now revision " + body.rev + ").";
-        return api("/api/roster").then(scenarioJson).then(function (r) { renderRoster(r.characters); });
+        return readTable();
       }).catch(function () { msg.textContent = "Could not restore " + label + "."; })
         .then(function () { button.disabled = false; });
     }
@@ -1985,12 +2093,9 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       retryLoad = showRoster;
       setStatus("Loading Roster...", "saving");
       loadCampaign();
-      api("/api/roster").then(function (res) {
-        if (!res.ok) throw httpError(res);
-        return res.json();
-      }).then(function (body) {
-        shown = JSON.stringify(body.characters);
-        renderRoster(body.characters);
+      readTable().then(function (body) {
+        if (!opened) openTab(body.characters.length ? "table" : "setup"); // nobody to watch yet: invite them first
+        opened = true;
         setStatus("Roster loaded");
         showScenarios();
         showTrash();
@@ -2000,21 +2105,35 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         setStatus("Could not load the Roster, click to retry", "failed");
       });
     }
-    // Players join and change while the GM watches: keep the Roster current without a reload.
-    var shown = "";
-    whenBack(function () {
-      if (document.hidden || page.style.display === "none" || !shown) return;
-      api("/api/roster").then(function (res) { return res.ok ? res.json() : null; }).then(function (body) {
-        if (!body || page.style.display === "none") return;
-        var now = JSON.stringify(body.characters);
-        if (now === shown) return;
-        var known = rosterCharacters.map(function (c) { return c.id; });
+    // Players join, roll and change while the Referee watches: ask for the table every few seconds, less often once
+    // nothing has happened for a while, and never from a hidden tab (ADR 0017).
+    var opened = false, shown = "", shownRolls = "", changedAt = Date.now(), asking = false, ticks = 0;
+    function readTable() {
+      var mine = asked;
+      return api("/api/table").then(function (res) {
+        if (!res.ok) throw httpError(res);
+        return res.json();
+      }).then(function (body) {
+        if (mine === asked) showState(body);
+        var now = JSON.stringify(body.characters), rolls = JSON.stringify(body.rolls);
+        if (now !== shown || rolls !== shownRolls) changedAt = Date.now();
+        if (now !== shown) { shown = now; renderRoster(body.characters); showCrew(body.characters); }
+        if (rolls !== shownRolls) { shownRolls = rolls; showRolls(body.rolls); }
+        live.textContent = "";
+        return body;
+      });
+    }
+    function refresh() {
+      if (document.hidden || page.style.display === "none" || !opened || asking) return;
+      var known = rosterCharacters.map(function (c) { return c.id; });
+      asking = true;
+      readTable().then(function (body) {
         var joined = body.characters.filter(function (c) { return known.indexOf(c.id) < 0; });
-        shown = now;
-        renderRoster(body.characters);
-        if (joined.length) setStatus(joined.length === 1 ? (joined[0].name || "A new character") + " joined" : joined.length + " characters joined");
-      }).catch(function () { /* try again next time */ });
-    }, 15000);
+        if (joined.length && page.style.display !== "none") setStatus(joined.length === 1 ? (joined[0].name || "A new character") + " joined" : joined.length + " characters joined");
+      }).catch(function () { live.textContent = "Not up to date: the connection was lost. Trying again."; }).then(function () { asking = false; });
+    }
+    setInterval(function () { if (Date.now() - changedAt < 600000 || ++ticks % 5 === 0) refresh(); }, 3000);
+    document.addEventListener("visibilitychange", refresh);
 
     function openCharacter(id) {
       characterPath = "/api/roster/characters/" + encodeURIComponent(id);
@@ -2051,15 +2170,24 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     function startSession() {
       var all = rosterCharacters.slice(), failed = [];
       if (!all.length) { message.textContent = "No characters yet."; return; }
-      if (!window.confirm("Start a new session for " + (all.length === 1 ? characterLabel(all[0]) : "all " + all.length + " characters") + "? Style goes back to its start, and credit checks and Pride are ready again.")) return;
+      if (!window.confirm("Start a new session for " + (all.length === 1 ? characterLabel(all[0]) : "all " + all.length + " characters") + "? Style goes back to its start, credit checks and Pride are ready again, and your Edge goes to 0.")) return;
       page.inert = true; // the sheets go through the page one by one, so nothing may be opened meanwhile
       setStatus("Starting the session...", "saving");
-      all.reduce(function (before, c) {
-        return before.then(function () { return resetForSession(c.id, 3); }).catch(function () { failed.push(characterLabel(c)); });
-      }, Promise.resolve()).then(function () {
+      api("/api/table/session", { method: "POST" }).then(scenarioJson).then(function (state) {
+        asked++;
+        showState(state);
+        return all.reduce(function (before, c) {
+          return before.then(function () { return resetForSession(c.id, 3); }).catch(function () { failed.push(characterLabel(c)); });
+        }, Promise.resolve());
+      }).then(function () {
         page.inert = false;
+        refresh();
         message.textContent = failed.length ? "Not reset: " + failed.join(", ") + ". Press Start session again, or New session on their sheet." : "";
         setStatus(failed.length ? "Session started, but not for everyone" : "Session started", failed.length ? undefined : "saved");
+      }, function () {
+        page.inert = false;
+        message.textContent = "The session was not started. Check your connection and try again.";
+        setStatus("Session not started", "");
       });
     }
 

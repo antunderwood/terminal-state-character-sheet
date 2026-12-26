@@ -1,0 +1,42 @@
+// Browser checks for the Referee's Table tab (ADR 0017): node tests/e2e/table.mjs (needs Chrome and npm install in app/).
+import { start, stop, dump, api, campaign, character, check, finish } from "./lib.mjs";
+
+const PRE = `const w=ms=>new Promise(r=>setTimeout(r,ms));const id=x=>document.getElementById(x);const text=x=>id(x).textContent;const shown=x=>id(x).getClientRects().length>0;
+const edge=()=>document.querySelector('#ts-gm-edge output').textContent;window.confirm=()=>true;`;
+
+await start();
+try {
+  const { gm } = await campaign("E2E table");
+  const empty = await dump("#gm=" + gm, PRE + `o.setup=shown('ts-gm-setup');o.table=shown('ts-gm-table');id('ts-gm-tab-table').click();o.text=text('ts-gm-crew')+text('ts-gm-rolls');`);
+  check("with nobody in it, the page opens on Setup, and Table says so", empty.setup && !empty.table && /No characters yet/.test(empty.text) && /No rolls yet/.test(empty.text), empty);
+
+  const vex = await character(gm, { _v: 1, name: "<b>Vex</b>", co: "Hacker", hp: "5", hpt0: true, rs: "4", fw: "3", st0: true, st1: true, techc: true });
+  await character(gm, { _v: 1, name: "Moth", hp: "5", rs: "2", rst0: true, rst1: true });
+  // The page does the player's part itself, with the player's link, and is then left to notice.
+  const player = `const asVex=(m,p,b)=>fetch(p,{method:m,headers:{'x-link-token':'${vex.edit}','content-type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());`;
+  const live = await dump("#gm=" + gm, PRE + player + `
+o.table=shown('ts-gm-table');o.setup=shown('ts-gm-setup');o.crew=text('ts-gm-crew');o.html=id('ts-gm-crew').innerHTML;o.edge=edge();
+await asVex('POST','/api/rolls',{label:'DATAMINE',dice:[8,8],modifier:0,attribute:'tech',styleSpent:2});
+const s=(await asVex('GET','/api/character')).sheet;s.st0=s.st1=false;await asVex('PUT','/api/character',{sheet:s,overwrite:true});
+await w(4000);o.edgeAfter=edge();o.rolls=text('ts-gm-rolls');o.fresh=document.querySelectorAll('#ts-gm-rolls .ts-new').length;o.crewAfter=text('ts-gm-crew');
+document.querySelector('[aria-label="Edge down 1"]').click();await w(600);o.spent=edge();
+o.metersHidden=!shown('ts-gm-survival');id('ts-gm-meters').click();await w(600);o.metersShown=shown('ts-gm-survival');
+for(let i=0;i<3;i++){document.querySelector('[aria-label="Survival up 1"]').click();await w(400)}o.survival=text('ts-gm-survival');
+id('ts-gm-session').click();await w(3000);o.edgeReset=edge();o.rollsReset=text('ts-gm-rolls');o.status=text('ts-host-status');
+document.querySelector('[aria-label="Open the sheet of Moth"]').click();await w(1200);o.opened=document.querySelector('[data-k=name]').value;id('ts-gm-back').click();await w(1500);o.back=shown('ts-gm-table');`);
+  check("with characters it opens on Table, with their state as text", live.table && !live.setup && /Health4\/5/.test(live.crew) && /Style2/.test(live.crew) && /Confused/.test(live.crew) && /Broken/.test(live.crew) && !/<b>Vex/.test(live.html), live);
+  check("a player's roll, Style and Edge arrive by themselves", live.edge === "0" && live.edgeAfter === "2" && /DATAMINE/.test(live.rolls) && live.fresh === 1 && /Style0/.test(live.crewAfter), live);
+  check("Edge is spent with a button", live.spent === "1", live);
+  check("the meters show only when used, and say what they do", live.metersHidden && live.metersShown && /1 Step off BODY and FLEX/.test(live.survival), live);
+  check("Start session empties Edge and the rolls", live.edgeReset === "0" && /No rolls yet/.test(live.rollsReset) && live.status === "Session started", live);
+  check("a sheet opens from the table and leads back to it", live.opened === "Moth" && live.back, live);
+  const sheet = (await api("GET", "/api/character", vex.edit)).body;
+  check("a player's page is told nothing about Edge or the meters", !/edge|surviv/i.test(JSON.stringify(sheet)), sheet);
+
+  const phone = await dump("", `const f=document.createElement('iframe');f.style.cssText='width:320px;height:700px;border:0';f.src='/?p#gm=${gm}';document.body.append(f);await new Promise(r=>setTimeout(r,4000));
+const g=f.contentDocument.getElementById('ts-gm');o.wide=g.scrollWidth;o.table=!f.contentDocument.getElementById('ts-gm-table').hidden;`);
+  check("it fits a 320 px phone", phone.table && phone.wide <= 320, phone);
+} finally {
+  stop();
+}
+process.exit(finish() ? 0 : 1);
