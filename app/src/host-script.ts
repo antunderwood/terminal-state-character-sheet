@@ -51,8 +51,8 @@ export const HOST_SCRIPT = `<script>
     m = /^#mine=([A-Za-z0-9-]+)(&build)?$/.exec(readHash());
     if (m) return Object.assign({ kind: "edit", token: null, character: m[1], mine: true }, m[2] ? { build: true } : {});
     // A character of a solo adventure, opened from its journal (ADR 0006): by the adventure's link, or signed in.
-    m = /^#(adventure|id)=([A-Za-z0-9_-]+)&character=([A-Za-z0-9-]+)$/.exec(readHash());
-    return m ? { kind: "edit", token: m[1] === "id" ? null : m[2], campaign: m[2], character: m[3], journal: "/solo#" + m[1] + "=" + m[2] } : null;
+    m = /^#(adventure|id)=([A-Za-z0-9_-]+)&character=([A-Za-z0-9-]+)(&advance)?$/.exec(readHash());
+    return m ? { kind: "edit", token: m[1] === "id" ? null : m[2], campaign: m[2], character: m[3], journal: "/solo#" + m[1] + "=" + m[2], advance: !!m[4] } : null; // advance: straight to spending AP, from a debrief
   }
   // How the Worker knows this page: its link, or the Campaign it opened while signed in.
   function linkHeaders() {
@@ -321,6 +321,11 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       history.replaceState(null, "", location.pathname + location.search + "#mine=" + link.character); // a reload should not start again
       link = readLink();
       if (!Object.keys(body.sheet).length) startBuilder();
+    }
+    if (link.advance) {
+      history.replaceState(null, "", location.href.replace(/&advance.*$/, "")); // a reload should not open it again
+      link = readLink();
+      TSSheet.spendAp();
     }
   }
   // The GM and the Player often have the same character open. In Play mode, with nothing unsaved, take the other's

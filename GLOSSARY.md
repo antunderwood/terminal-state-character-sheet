@@ -279,7 +279,10 @@ A roll on the core book's table for what a Downtime scene looks like. Colour onl
 A random card from the core book, drawn when the system spends its Edge on one. Four decks, one for each kind of place. Its printed meter changes happen at once.
 
 **Debrief**:
-The questions asked after a finished Job. Each yes is AP or a change of Rep, which the player marks on the sheet. It leads to each character's sheet, where 5 AP buys an advance.
+The questions asked after a finished Job. Each yes is AP or a change of Rep, added to the character's sheet. It leads to each sheet, where AP buys Advances.
+
+**Advance**:
+What AP buys (core p.274): a Step in a skill or an attribute, a talent or a concept ability. Bought on the sheet with Spend AP.
 
 **Held secret**:
 Something from a scenario that the player knows and the story does not yet, held like a Lie until it surfaces.

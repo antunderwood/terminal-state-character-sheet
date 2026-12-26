@@ -113,6 +113,7 @@ export function planRemoval(story: Story, what: { id: string } | { note: number 
   // What an entry did elsewhere stays, and the player is told where to change it.
   if (plan.events.some((e) => e.kind === "roll" || e.kind === "style" || e.data.styled || e.data.style)) says.push("Character sheets stay as they are, with any Style or Conditions this spent, gained or caused. Change them on the sheet.");
   if (has("job", "take", "decline", "surface", "finish", "debrief")) says.push("The job stays as the Job panel shows it. What it added to Threads and Cast stays too.");
+  if (plan.events.some((e) => e.kind === "debrief" && e.data.members.some((m: { onSheet?: boolean }) => m.onSheet))) says.push("The AP and Rep stay on the character sheets, as they were earned. To change them, open the sheet and press Edit.");
   if (has("secret")) says.push("The secret counts as out. It does not go back to your held secrets.");
   if (has("track")) says.push("The track stays where it is. Move it in the Scenario panel.");
   for (const level of NAMES) {

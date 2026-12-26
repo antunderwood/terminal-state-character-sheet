@@ -315,7 +315,27 @@ describe("the debrief (p.19, core p.274)", () => {
     const { api, id } = await finished();
     const [reyes, okoro] = [(await api("POST", "/crew", { sheet: { _v: 1, name: "Reyes" } })).body.id, (await api("POST", "/crew", { sheet: { _v: 1, name: "Okoro" } })).body.id];
     const { body } = await api("POST", `/jobs/${id}/debrief`, { members: [{ id: okoro, ap: [0], rep: [] }, { id: reyes, ap: [], rep: [7] }] });
-    expect(body.event.data.members).toEqual([{ id: okoro, name: "Okoro", ap: 1, rep: 0 }, { id: reyes, name: "Reyes", ap: 0, rep: -1 }]);
+    expect(body.event.data.members).toEqual([{ id: okoro, name: "Okoro", ap: 1, rep: 0, onSheet: true }, { id: reyes, name: "Reyes", ap: 0, rep: -1, onSheet: true }]);
+  });
+
+  it("core p.274: adds the AP and Rep to each sheet, and Rep never goes below 0", async () => {
+    const { api, id } = await finished();
+    const add = async (sheet: object) => (await api("POST", "/crew", { sheet: { _v: 1, ...sheet } })).body.id as string;
+    const ids = [await add({ name: "Reyes", ap: "4", rep: "5", _ov: ["hp"], fix: "D10" }), await add({ name: "Okoro", rep: "1" }), await add({ name: "Blank" })];
+    const { body } = await api("POST", `/jobs/${id}/debrief`, { members: [{ id: ids[0], ap: [0, 1, 5], rep: [0, 1] }, { id: ids[1], ap: [], rep: [5, 6, 7] }, { id: ids[2], ap: [0], rep: [0] }] });
+    expect(body.crew.map((c: any) => c.ap)).toEqual([7, 0, 1]);
+    const row = async (i: number) => { const r = (await env.DB.prepare("SELECT sheet, rep, rev FROM character WHERE id = ?").bind(ids[i]).first<{ sheet: string; rep: number; rev: number }>())!; return { ...r, sheet: JSON.parse(r.sheet) }; };
+    expect(await row(0)).toMatchObject({ rep: 7, sheet: { name: "Reyes", ap: "7", rep: "7", fix: "D10", _ov: ["hp", "rep"], _cred: true } });
+    expect((await row(1)).sheet).toMatchObject({ ap: "0", rep: "0", _ov: ["rep"] });
+    // A character who has no Rep yet gets it from the builder, not from here.
+    expect((await row(2)).sheet).toEqual({ _v: 1, name: "Blank", ap: "1" });
+    expect((await api("GET", "/markdown")).body.markdown).toContain("Now on the sheets.");
+    expect((await api("POST", `/jobs/${id}/debrief`, { members: [{ id: ids[0], ap: [0], rep: [] }] })).status).toBe(404);
+    expect((await row(0)).sheet.ap).toBe("7");
+    // Out of the story, it stays earned (ADR 0013), and says so.
+    expect((await api("POST", "/removing", { id: body.event.id })).body.says.join(" ")).toContain("The AP and Rep stay on the character sheets");
+    await api("POST", "/removals", { id: body.event.id, putBack: true });
+    expect((await row(0)).sheet).toMatchObject({ ap: "7", rep: "7" });
   });
 
   it("only after the job, and only with real questions", async () => {
