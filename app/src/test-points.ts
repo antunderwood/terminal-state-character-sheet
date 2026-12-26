@@ -51,7 +51,7 @@ export const POINTS: TestPoint[] = [
   { name: "Job finished, debrief next", try: "Do the debrief.", steps: finished },
   {
     name: "Debriefed, AP to spend",
-    try: "Open the sheet and advance. It holds 12 AP, and the debrief gave 3 AP and 1 Rep.",
+    try: "Press Spend AP. The sheet holds 15 AP, 3 of them from the debrief.",
     steps: [crew("Vex", 3, { ap: "12" }), ...finished.slice(1), ["POST", "/jobs/{job}/debrief", { members: [{ id: "{crew}", ap: [0, 1, 6], rep: [0] }] }]],
   },
   { name: "Downtime scene", try: "Roll a Downtime Event, recover, then close it to empty the system's Edge.", steps: [...finished, ["PUT", "/edge", { edge: 2 }], ["POST", "/scenes", { title: "The bathhouse", downtime: true }]] },
