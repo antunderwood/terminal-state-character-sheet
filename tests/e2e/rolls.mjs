@@ -57,7 +57,9 @@ document.querySelector('select[data-k="endure"]').selectedIndex=-1;await roll('e
   check("an empty skill sends the attribute die only", JSON.stringify((await log())[0].request.dice) === "[8]", (await log())[0]);
 
   // Style can be set only up to what the sheet has left, and follows the sheet.
-  const style = await dump("#edit=" + vex.edit, PRE + `
+  // On a character of its own: a failed push above may have given Vex a Style.
+  const cool = await character(gm, { _v: 1, name: "Cool", body: "D8", melee: "D8", st0: true, st1: true });
+  const style = await dump("#edit=" + cool.edit, PRE + `
 await w(1500);
 const up=id('ts-dice-style-up'),box=k=>document.querySelector('[data-k="'+k+'"]').click(),now=()=>id('ts-dice-style').textContent+(up.disabled?' full: ':' open: ')+id('ts-dice-style-note').textContent;
 o.start=now();up.click();up.click();up.click();o.two=now();o.tall=id('ts-dice').offsetHeight;
