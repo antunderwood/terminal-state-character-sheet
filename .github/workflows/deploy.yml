@@ -45,6 +45,7 @@ jobs:
           node tests/e2e/join.mjs
           node tests/e2e/rolls.mjs
           node tests/e2e/solo.mjs
+          node tests/e2e/test-points.mjs
           node tests/e2e/sign-in.mjs
 
   deploy:

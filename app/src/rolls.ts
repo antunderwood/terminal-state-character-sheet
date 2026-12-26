@@ -2,6 +2,7 @@
 // every query is scoped to that caller's Campaign. Responses never carry sheet data: only the
 // roller's name, the label, the request and the result.
 import { ATTACKS, CHECKS, DIE_SIZES, MAX_FIREWALL, MAX_HELPERS, MAX_STEPS, MAX_STYLE_SPEND, cryptoRandom, pressureOn, push, pushRefusal, roll, rollCheck, type Attack, type Attribute, type Check, type DieSize, type Random, type RollRequest, type RollResult } from "./roll";
+import { UNLUCKY, UNLUCKY_DICE, testPointsOn } from "./test-points";
 
 const MAX_BODY_CHARS = 4096;
 const MAX_LABEL_CHARS = 100;
@@ -107,7 +108,8 @@ async function createRoll(request: Request, env: Env, caller: RollCaller): Promi
   const rollRequest: RollRequest = { dice: dice as DieSize[], modifier: check != null ? 0 : (modifier as number) };
   if (check != null) rollRequest.check = check as Check;
   else addExtras(rollRequest);
-  const result = rollRequest.check ? rollCheck(rollRequest.check, rollRequest.dice, source) : roll(rollRequest, source);
+  const from = testPointsOn(env) && roller === UNLUCKY && !pride ? UNLUCKY_DICE : source;
+  const result = rollRequest.check ? rollCheck(rollRequest.check, rollRequest.dice, source) : roll(rollRequest, from);
   const id = crypto.randomUUID();
   const createdAt = Date.now();
   await env.DB.prepare(

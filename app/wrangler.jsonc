@@ -22,7 +22,8 @@
     "staging": {
       "name": "terminal-state-staging",
       "routes": [{ "pattern": "terminal-state-staging.flying-ant.uk", "custom_domain": true }],
-      "vars": { "EMAIL_FROM": "Terminal State <links@terminal-state-mail.flying-ant.uk>" },
+      // TEST_POINTS shows the ready-made adventures for trying a feature (ADR 0015). Never set it for production.
+      "vars": { "TEST_POINTS": "on", "EMAIL_FROM": "Terminal State <links@terminal-state-mail.flying-ant.uk>" },
       "d1_databases": [
         { "binding": "DB", "database_name": "terminal-state-staging", "database_id": "3ebd0fde-e27b-486e-8d09-1d3bae0c5717", "migrations_dir": "migrations" }
       ]

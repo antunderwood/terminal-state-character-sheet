@@ -181,6 +181,8 @@ Export: the sheet's own Save to file button works unchanged in the app (it downl
 
 `node tests/e2e/join.mjs` checks sharing and joining: the Join link and new Players on the dashboard, a Player's first and later visits, links that do not work, changes reaching an open sheet, and the phone layout.
 
+`node tests/e2e/test-points.mjs` checks the test points as on staging: the list, one press to a finished job and to a waiting NO, and the character whose first roll fails.
+
 `node tests/e2e/sign-in.mjs` checks the start page, signing in and out, a used link, saving and opening Campaigns and adventures, listing characters and importing them between a group and a solo adventure, making one on the start page, copying and moving one from there, changing names, archiving and deleting, replacing a lost GM link, and a site without email set up. A local server stands in for Resend.
 
 `node tests/e2e/create-campaign.mjs` checks creating a Campaign from the start page: the dialog makes one, shows the GM and Join links and can be cancelled; the sheet can be used on its own; and the start page is skipped when the address carries a link.
@@ -206,6 +208,8 @@ Releases normally go out through GitHub Actions (`.github/workflows/deploy.yml`)
 ### Staging
 
 Staging is the `staging` environment in `wrangler.jsonc`: its own Worker (`terminal-state-staging`), its own D1 database (`terminal-state-staging`) and its own address, https://terminal-state-staging.flying-ant.uk. It shares no data with production. Routes and bindings are spelled out for it on purpose: Wrangler environments inherit `routes`, so leaving them out would point staging at the production address.
+
+**Test points.** On staging, `/solo` lists ready-made adventures under the form for a new one, each already at a point worth trying: a scene waiting for its Check, a job ready to debrief, and so on. The page makes one by sending the steps in `src/test-points.ts` as a player would (docs/adr/0015). They show only where the variable `TEST_POINTS` is `on`, which `wrangler.jsonc` sets for staging alone. Locally, use `npx wrangler dev --var TEST_POINTS:on`. A new feature or fix that is slow to reach by playing should add its own point there, and a line in `test/test-points.test.ts` for what must be true at it.
 
 There is one staging site, so it shows whichever pull request ran last, and its database keeps the migrations of every pull request that ran there. If an abandoned migration gets in the way, delete the database (`npx wrangler d1 delete terminal-state-staging`), create it again (`npx wrangler d1 create terminal-state-staging --location weur`), and put the new id in `wrangler.jsonc`.
 
