@@ -198,7 +198,9 @@ const r=row('melee');
 o.a11y=r.getAttribute('role')==='button'&&r.tabIndex===0&&getComputedStyle(r).cursor==='pointer'&&r.getAttribute('aria-label')==='Roll MELEE';
 r.focus();o.focusStyle=getComputedStyle(r).outlineStyle;
 o.dieThrough=getComputedStyle(document.querySelector('[data-k="melee"]')).pointerEvents==='none';
-const via=async f=>{f();await done();const t=id('ts-dice-detail').textContent.split(':')[0];return t};
+// A mishap marks a Condition (core p.225), and all four leave the character Broken. Over 35 rolls that can happen by chance, so clear them.
+const heal=()=>{for(const k of ['bodyc','flexc','techc','coolc'])if(TSSheet.collect()[k]===true)document.querySelector('[data-k="'+k+'"]').click()};
+const via=async f=>{heal();f();await done();const t=id('ts-dice-detail').textContent.split(':')[0];return t};
 o.clicks=[];for(const k of SK)o.clicks.push(await via(()=>row(k).click()));
 o.keys=[];for(const k of SK)o.keys.push(await via(()=>press(row(k),k.length%2?'Enter':' ')));
 o.want=SK.map(k=>k.toUpperCase());
