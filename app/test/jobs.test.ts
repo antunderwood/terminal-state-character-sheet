@@ -207,6 +207,17 @@ describe("doctrine (pp.21 to 25)", () => {
     expect((await api("GET", "/markdown")).body.markdown).toContain("> **Corpsec patrol.**\n>\n> - Prefers: cover, suppression, and waiting for backup.\n> - Breaks: when half the squad");
   });
 
+  it("takes the player's own three lines, without a roll (pp.21 and 22)", async () => {
+    const api = await adventure();
+    const own = { from: "own", name: "Gate guards", prefers: " talking first,\nhands on their guns ", breaks: "when one of them is hurt", never: "leaves the gate" };
+    const { status, body } = await api("POST", "/doctrines", own);
+    expect(status).toBe(201);
+    expect(body.event).toMatchObject({ kind: "doctrine", data: { name: "Gate guards", from: "own", prefers: "talking first, hands on their guns", breaks: "when one of them is hurt", never: "leaves the gate" } });
+    expect(body.event.data.roll).toBeUndefined();
+    expect((await api("GET", "/markdown")).body.markdown).toContain("> **Gate guards.**\n>\n> - Prefers: talking first, hands on their guns\n> - Breaks: when one of them is hurt\n> - Never: leaves the gate");
+    for (const wrong of [{ never: " " }, { breaks: undefined }, { prefers: "x".repeat(301) }]) expect((await api("POST", "/doctrines", { ...own, ...wrong })).status).toBe(400);
+  });
+
   it("refuses a table that does not exist, a long name and a bad die", async () => {
     const api = await adventure();
     for (const body of [{}, { from: "toString" }, { from: "street", typed: [11] }, { from: "street", name: "x".repeat(101) }]) expect((await api("POST", "/doctrines", body)).status).toBe(400);

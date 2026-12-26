@@ -276,7 +276,13 @@ id('close-scene').click();box('surveillance',22).click();box('survival',18).clic
   const foes = await dump(made.hash, PRE + `
 own(true);id('foe').value='Two <i>guards</i>';id('doctrine-from').value='street';id('doctrine-from').dispatchEvent(new Event('change'));id('doctrine-typed').querySelector('input').value=1;id('doctrine-go').click();await w(50);await settled();o.told=id('roll').innerText;id('continue').click();
 id('doctrine-from').value='corpsec';id('doctrine-from').dispatchEvent(new Event('change'));o.noDie=!id('doctrine-typed').querySelector('input');id('doctrine-go').click();await w(800);o.newest=newest();o.panel=id('foes').innerText;const help=[...id('foes').querySelectorAll('.q-tip')].at(-1),word=cards().at(-1).querySelector('.tw');help.click();word.click();o.help=help.parentNode.querySelector('.tt').textContent;o.word=word.textContent+': '+word.parentNode.querySelector('.tt').textContent;word.click();o.shut=!word.parentNode.querySelector('.tt');
-id('scene-name').value='The roof';document.querySelector('#next button.main').click();await w(800);o.next=id('foes').textContent;`, page);
+id('scene-name').value='The roof';document.querySelector('#next button.main').click();await w(800);o.next=id('foes').textContent;
+const choose=v=>{id('doctrine-from').value=v;id('doctrine-from').dispatchEvent(new Event('change'))};
+o.ownHidden=id('own-doctrine').hidden;choose('own');o.ownShown=!id('own-doctrine').hidden&&!id('doctrine-typed').querySelector('input');
+id('foe').value='Gate <i>crew</i>';id('own-prefers').value='talking <b>first</b>';id('own-breaks').value='when one is hurt';id('doctrine-go').click();await w(500);o.unfinished=id('foes').textContent;
+id('own-never').value='leaves the gate';id('doctrine-go').click();await w(800);o.ownPanel=id('foes').innerText;o.ownCard=newest();o.cleared=!id('own-prefers').value&&!id('own-never').value;
+choose('street');o.rollsAgain=id('own-doctrine').hidden&&id('doctrine').checkValidity()===false&&!!id('doctrine-typed').querySelector('input')&&!id('own-doctrine').querySelector(':invalid');choose('own');`, page);
+  check("the player can write a doctrine, all three lines, and it joins the panel and the story", foes.ownHidden && foes.ownShown && foes.unfinished === "" && /Gate <i>crew<\/i>[^]*talking <b>first<\/b>[^]*leaves the gate/.test(foes.ownPanel) && /Doctrine \/\/ Your own/.test(foes.ownCard) && /when one is hurt/.test(foes.ownCard) && foes.cleared && foes.rollsAgain, foes);
   check("doctrine terms and setting words explain themselves on a press", /possible way out/.test(foes.help) && /^datalink: The nano-organic/.test(foes.word) && foes.shut, foes);
   check("an enemy gets a doctrine, rolled or ready made, and the panel keeps it for the scene", /Two <i>guards<\/i>/.test(foes.told) && /loud show of force/.test(foes.told) && foes.noDie && /below street level/.test(foes.newest) && /guards[^]*Corpsec patrol/.test(foes.panel) && foes.next === "", foes);
 

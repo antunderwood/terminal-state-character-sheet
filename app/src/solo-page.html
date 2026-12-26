@@ -107,7 +107,7 @@ label.tick{display:flex;gap:10px;align-items:center;min-height:32px;font-size:12
 .offer{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font:400 14px/1.45 var(--mono);letter-spacing:0}.offer dt{font:600 12px/1.7 Orbitron,sans-serif}.offer dd{margin:0;overflow-wrap:anywhere}.offer dd b{font-weight:700}.job summary{cursor:pointer;min-height:32px;font-size:12px;font-weight:600}.job details p{margin:0;font:400 14px/1.45 var(--mono);letter-spacing:0}
 #job>.stack{gap:12px}.ticks{border:1px solid var(--ink);padding:0 12px}.ticks summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:12px;font-weight:600}.ticks summary::before{content:"+";width:20px;flex:none}.ticks[open] summary::before{content:"-"}.ticks .tick{padding:6px 0;border-top:1px solid #ddd;font:400 14px/1.4 var(--mono);letter-spacing:0}.ticks .tick>span{flex:1;min-width:0}.ticks .tick>b{flex:none;font-size:12px}.ticks .tick select{flex:none;width:auto;min-height:32px}
 #lie-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}#lie-now p{flex:1 1 260px}
-#own-job textarea{min-height:44px;field-sizing:content}#own-job #own-ask{min-height:90px}.offer.own{grid-template-columns:minmax(0,1fr);gap:0}.offer.own dd{white-space:pre-line;margin-bottom:8px}
+#own-job textarea,#own-doctrine textarea{min-height:44px;field-sizing:content}#own-doctrine[hidden]{display:none}#own-doctrine .label{margin:4px 0 0}#own-job #own-ask{min-height:90px}.offer.own{grid-template-columns:minmax(0,1fr);gap:0}.offer.own dd{white-space:pre-line;margin-bottom:8px}
 #foes .offer{padding:10px 0;border-bottom:1px solid #ccc}#foes .offer strong{grid-column:1/-1;font:700 14px/1.4 var(--mono)}
 .add{display:flex;gap:6px}.add button{flex:none}.add.wrap{flex-wrap:wrap;align-items:center}.add.wrap input[type=text]{flex:1 0 100%}.add.wrap select{width:auto}.add.wrap label{font-size:12px}.add.wrap input[type=number]{width:64px}.add.wrap button{margin-left:auto}#scenario h3{margin:6px 0 -6px}.track{border-bottom:1px solid #ccc;padding-bottom:10px;display:flex;flex-direction:column;gap:6px}.track>div:first-child{display:flex;align-items:center;gap:6px}.track strong{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}.track output{min-width:34px;text-align:center;font-size:17px;font-weight:800}.track>div button{min-width:40px;padding:0;font-size:16px}.track details label{display:flex;align-items:center;gap:8px;font-size:12px}.track details label b{width:30px;flex:none;text-align:right}.track summary{cursor:pointer;font-size:12px;min-height:28px}.track details input[type=text]{font-size:14px;padding:6px 8px;min-height:36px}.ticks>p{margin:0 0 10px;font:400 14px/1.45 var(--mono);letter-spacing:0;overflow-wrap:anywhere}.ticks>.row{padding-bottom:12px}.add.cast{display:grid;grid-template-columns:minmax(0,1fr) auto}.add.cast input:not(:last-of-type){grid-column:1/-1}
 #sheet-close,#phone,#menu{display:none}#phone-levels{font:600 12px/1.5 var(--mono);letter-spacing:0;text-align:center}
@@ -167,7 +167,11 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     <section class="panel fold" id="people" aria-label="Cast"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Cast</span><span class="key" id="people-key"></span></button></h2><ul class="items" id="cast"></ul><form class="add cast" data-list="cast"><input type="text" name="text" maxlength="300" required aria-label="Name" placeholder="Name"><input type="text" name="attitude" maxlength="300" aria-label="Attitude" placeholder="Attitude"><input type="text" name="location" maxlength="300" aria-label="Location" placeholder="Location"><button>Add</button></form></section>
     <section class="panel fold" id="opposition" aria-label="Opposition"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Opposition</span><span class="key" id="opposition-key"></span></button></h2><p class="hint" id="foes-none">When a fight or a stand-off starts, give the other side a doctrine. It then runs itself: what it prefers, what breaks it, and what it never does, which is your way out.</p><div id="foes"></div>
       <form id="doctrine" class="stack"><label class="label" for="foe" style="margin:0">Who opposes you?</label><input type="text" id="foe" maxlength="100" placeholder="Two guards at the gate" list="foe-names"><datalist id="foe-names"></datalist>
-      <label class="label" for="doctrine-from" style="margin:0">Where, or what kind?</label><select id="doctrine-from"><optgroup label="Roll a D10 for the place"><option value="street">The Hub, street</option><option value="corporate">The Hub, corporate</option><option value="mesh">The Mesh</option><option value="sprawl">The Sprawl and below</option><option value="nor">The NOR</option></optgroup><optgroup label="Ready made, no roll"><option value="corpsec">Corpsec patrol</option><option value="security">System security</option><option value="gangers">Gangers</option><option value="grell">Grell pack</option><option value="drones">Patrol drones</option></optgroup></select>
+      <label class="label" for="doctrine-from" style="margin:0">Where, or what kind?</label><select id="doctrine-from"><optgroup label="Your own, no roll"><option value="own">Write your own</option></optgroup><optgroup label="Roll a D10 for the place" id="doctrine-tables"><option value="street" selected>The Hub, street</option><option value="corporate">The Hub, corporate</option><option value="mesh">The Mesh</option><option value="sprawl">The Sprawl and below</option><option value="nor">The NOR</option></optgroup><optgroup label="Ready made, no roll"><option value="corpsec">Corpsec patrol</option><option value="security">System security</option><option value="gangers">Gangers</option><option value="grell">Grell pack</option><option value="drones">Patrol drones</option></optgroup></select>
+      <fieldset class="stack" id="own-doctrine" hidden disabled><legend class="hint">One habit, one breaking point, one refusal.</legend>
+        <label class="label" for="own-prefers">Prefers: what they do when nothing forces a choice</label><textarea id="own-prefers" maxlength="300" rows="1" required placeholder="Talking first, hands on their guns"></textarea>
+        <label class="label" for="own-breaks">Breaks: what makes them retreat, surrender or escalate</label><textarea id="own-breaks" maxlength="300" rows="1" required placeholder="When one of them is hurt"></textarea>
+        <label class="label" for="own-never">Never: the line they won't cross, your possible way out</label><textarea id="own-never" maxlength="300" rows="1" required placeholder="Leaves the gate unwatched"></textarea></fieldset>
       <div class="row"><button id="doctrine-go">Roll their doctrine</button><span id="doctrine-typed"></span></div></form></section>
     <section class="panel fold" id="scenario" aria-label="Scenario"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Scenario</span><span class="key" id="scenario-key"></span></button></h2>
       <p class="hint" id="scenario-none">For a printed scenario, or your own: secrets to hold back, tracks that climb a step at a time, and tables to roll on.</p>
@@ -676,7 +680,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     showTyped();
   }
   // ---- The opposition (pp.21 to 25) ----
-  function printedDoctrine() { return $("doctrine-from").selectedOptions[0].parentNode === $("doctrine-from").lastElementChild; }
+  function doctrineRolls() { return $("doctrine-from").selectedOptions[0].parentNode === $("doctrine-tables"); }
+  function ownDoctrine() { return $("doctrine-from").value === "own"; }
   function doctrineList(d, name) {
     var list = el("dl", null, { "class": "offer" });
     [["Prefers", d.prefers, "What they do when nothing forces a choice."], ["Breaks", d.breaks, "What makes them retreat, surrender or escalate."], ["Never", d.never, "The line they won't cross, and your possible way out."]].forEach(function (x) {
@@ -700,7 +705,12 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     }
     showDoctrineForm();
   }
-  function showDoctrineForm() { $("doctrine-go").textContent = printedDoctrine() ? "Use this doctrine" : "Roll their doctrine"; showTyped(); }
+  // Out of use, the three lines are disabled too, so they never stop a roll from being sent.
+  function showDoctrineForm() {
+    $("own-doctrine").hidden = $("own-doctrine").disabled = !ownDoctrine();
+    $("doctrine-go").textContent = doctrineRolls() ? "Roll their doctrine" : "Use this doctrine";
+    showTyped();
+  }
   function lieHeld() { var job = state.job; return !!job && !!job.taken && !job.finished && !job.taken.surfaced; }
   // What the player knows and the story does not: the job's Lie and a scenario's secrets, held the same way (p.34).
   function holding() { return state.aids.filter(function (a) { return a.kind === "secret" && !a.surfaced; }).concat(lieHeld() ? state.job.taken : []); }
@@ -771,7 +781,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   function showTyped() {
     var own = $("own").checked;
     $("typed").hidden = !own;
-    [["typed", rolled()[2]], ["spend-typed", [10]], ["table-typed", TABLE_DICE[$("table-die").value]], ["doctrine-typed", printedDoctrine() ? [] : [10]], ["job-typed", !state.job || state.job.finished ? JOB_DICE : state.job.taken ? [] : [10]]].forEach(function (t) {
+    [["typed", rolled()[2]], ["spend-typed", [10]], ["table-typed", TABLE_DICE[$("table-die").value]], ["doctrine-typed", doctrineRolls() ? [10] : []], ["job-typed", !state.job || state.job.finished ? JOB_DICE : state.job.taken ? [] : [10]]].forEach(function (t) {
       var sizes = own ? t[1].join() : "";
       if ($(t[0]).dataset.sizes === sizes) return;
       $(t[0]).dataset.sizes = sizes;
@@ -902,7 +912,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     var d = event.data, body = el("div"), face = "//", meta = "Keyword search";
     if (event.kind === "spend") { face = d.roll; meta = "The system spends // " + { sprawl: "Sprawl", combat: "Combat", system: "Hacking" }[d.context]; }
     if (event.kind === "job") meta = d.own ? "A job of your own" : "A job offer";
-    if (event.kind === "doctrine") { meta = "Doctrine // " + $("doctrine-from").querySelector("[value=" + d.from + "]").textContent; face = d.roll || "//"; }
+    if (event.kind === "doctrine") { meta = "Doctrine // " + (d.from === "own" ? "Your own" : $("doctrine-from").querySelector("[value=" + d.from + "]").textContent); face = d.roll || "//"; }
     if (event.kind === "surface") meta = "The job";
     if (event.kind === "secret") meta = "Scenario";
     if (event.kind === "table") { meta = d.name; face = d.total; }
@@ -1580,7 +1590,9 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     var body = myDice("doctrine-typed");
     if (busy || !body) return;
     body.name = $("foe").value.trim(); body.from = $("doctrine-from").value;
-    saveMeters().then(function () { return run(api("POST", "/api/solo/doctrines", body)); }).then(function (done) { if (done) $("foe").value = ""; else notice($("again").textContent); });
+    var lines = ownDoctrine() ? ["prefers", "breaks", "never"] : [];
+    lines.forEach(function (x) { body[x] = $("own-" + x).value; });
+    saveMeters().then(function () { return run(api("POST", "/api/solo/doctrines", body)); }).then(function (done) { if (done) { $("foe").value = ""; lines.forEach(function (x) { $("own-" + x).value = ""; }); } else notice($("again").textContent); });
   });
   $("add-secret").addEventListener("submit", function (e) {
     e.preventDefault();
