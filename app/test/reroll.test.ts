@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { env, exports } from "cloudflare:workers";
 import { setRandomSource } from "../src/rolls";
 import { hashToken } from "../src/tokens";
+import { makeCampaign } from "./referee";
 
 // Rolling a solo roll again (ADR 0014). Page numbers are the printed ones in PROXIE Alpha v2.
 const SIGNED_IN = { cookie: "__Host-ts_session=reroll-session" };
@@ -193,7 +194,7 @@ describe("rerolling a sheet roll", () => {
     await api("POST", "/queries", { ...ASK, typed: [9] });
     expect((await roller("POST", `/api/rolls/${id}/reroll`)).status).toBe(409);
 
-    const gm = { "x-link-token": new URL((await call("POST", "/api/campaigns", {}, { name: "Group" })).body.gmLink).hash.replace("#gm=", "") };
+    const gm = { "x-link-token": new URL((await makeCampaign()).gmLink).hash.replace("#gm=", "") };
     const group = (await call("POST", "/api/rolls", gm, { label: "FREE", dice: [8], modifier: 0 })).body;
     expect((await call("POST", `/api/rolls/${group.id}/reroll`, gm)).status).toBe(403);
   });

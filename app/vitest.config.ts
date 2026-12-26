@@ -8,7 +8,7 @@ export default defineConfig({
       const migrations = await readD1Migrations(path.join(import.meta.dirname, "migrations"));
       return {
         wrangler: { configPath: "./wrangler.jsonc" },
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations, RESEND_API_KEY: "test-key", SOLO_EMAILS: "Ada@Example.com, solo@example.com" } },
+        miniflare: { bindings: { TEST_MIGRATIONS: migrations, RESEND_API_KEY: "test-key", SOLO_EMAILS: "Ada@Example.com, solo@example.com", REFEREE_EMAILS: "referee@example.com" } },
       };
     }),
   ],

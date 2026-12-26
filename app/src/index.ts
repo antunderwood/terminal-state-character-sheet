@@ -6,7 +6,7 @@ import { sheetProblem } from "./sheet-validation";
 import { handlePush, handleRolls, handleShow, purgeRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
 import { handleSolo, isSoloPath, rerollOnSheet, serveSoloPage, soloCharacter, tellRoll } from "./solo";
-import { handleAccount, purgeSignIn, savedCampaignId, saveStatement, sessionEmail } from "./account";
+import { handleAccount, mayReferee, purgeSignIn, savedCampaignId, saveStatement, sessionEmail } from "./account";
 import { handleTable, isTablePath, listCharacters, spendStyle } from "./table";
 import { GROUP_POINTS, testPointsOn } from "./test-points";
 import { hashToken, newToken } from "./tokens";
@@ -34,7 +34,11 @@ async function readName(request: Request): Promise<string | Response> {
   return name.trim();
 }
 
+// Only for listed addresses, as solo adventures are: a Referee's page shows text from the core rulebook (ADR 0004).
 async function createCampaign(request: Request, env: Env): Promise<Response> {
+  const email = await sessionEmail(request, env);
+  if (!email) return error(401, "Sign in first to create a Campaign");
+  if (!mayReferee(env, email)) return error(403, "This email address is not on the list of Referees. Ask whoever runs this site to add it");
   const name = await readName(request);
   if (name instanceof Response) return name;
 
@@ -42,7 +46,6 @@ async function createCampaign(request: Request, env: Env): Promise<Response> {
   const gmToken = newToken();
   const joinToken = newToken();
   const now = Date.now();
-  const email = await sessionEmail(request, env);
   await env.DB.batch([
     env.DB.prepare("INSERT INTO campaign (id, name, created_at) VALUES (?, ?, ?)").bind(id, name, now),
     env.DB.prepare("INSERT INTO link (token_hash, campaign_id, kind, created_at) VALUES (?, ?, 'gm', ?)").bind(
@@ -56,7 +59,7 @@ async function createCampaign(request: Request, env: Env): Promise<Response> {
       now,
       joinToken,
     ),
-    ...(email ? [saveStatement(env, id, email)] : []),
+    saveStatement(env, id, email),
   ]);
   const origin = new URL(request.url).origin;
   return Response.json(

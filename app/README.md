@@ -25,13 +25,7 @@ npm run dev        # applies migrations to the local D1, then serves on http://l
 
 From the repository root, `npm test --prefix app` also works. Local `npm run dev` data lives in `app/.wrangler/`; delete that folder to reset it. Tests use their own isolated database.
 
-Try it:
-
-```sh
-curl -s -X POST localhost:8787/api/campaigns -H 'content-type: application/json' -d '{"name":"Neon Rain"}'
-```
-
-Open the returned `gmLink` or `joinLink` in a browser; the status badge bottom right shows which link was read.
+Creating a Campaign needs a signed-in, listed address. Put `RESEND_API_KEY` (a real key, as the sign-in link comes by email) and `REFEREE_EMAILS` in `app/.dev.vars`, then sign in on the start page. The browser checks need neither: they sign in a made-up Referee in their own database.
 
 ## API
 
@@ -39,7 +33,7 @@ JSON over HTTP. Tokens are sent in the `x-link-token` header, never in the URL.
 
 | Request | Result |
 |---|---|
-| `POST /api/campaigns` body `{"name": "..."}` | 201 `{name, gmLink, joinLink}`; links look like `<origin>/#gm=<token>` and `<origin>/#join=<token>` |
+| `POST /api/campaigns` signed in, body `{"name": "..."}` | 201 `{id, name, gmLink, joinLink}`; 401 signed out, 403 for an address in neither `REFEREE_EMAILS` nor `SOLO_EMAILS`; links look like `<origin>/#gm=<token>` and `<origin>/#join=<token>` |
 | `GET /api/campaign` with a GM token | 200 `{id, name, partyView, joinLink}` (`partyView` is false until the GM switches it on; `joinLink` is null for a Campaign made before migration 0011, until its Join link is next opened or replaced) |
 | `PUT /api/campaign/party-view` with a GM token, body `{"on": true}` or `false` | 200 `{partyView}`; 403 for a Join or Edit token, 400 for a body without a boolean |
 | `GET /api/party` with a Join or Edit token | 200 `{characters: [{name, concept, profession, humanityType, mine}]}` for the live characters of that Campaign, `mine` true only for the caller's own character (Edit token); 403 `The GM has not shared the party` while the party view is off, and 403 for a GM token. Never returns sheet data, vitals, Rep, Cred or times |
@@ -126,7 +120,7 @@ JSON over HTTP. Tokens are sent in the `x-link-token` header, never in the URL.
 | `PUT /api/solo/stop` with an adventure token, body `{text}` | 200 `{stopLine, stopSeq}`: the line left for next time, up to 300 characters, and the newest event then. Empty takes it away |
 | `GET /api/solo/backup` with an adventure token | 200, the whole adventure as JSON, what is held back and the crew's sheets included |
 | `POST /api/solo/restore` body: a backup | 201 `{name, link}`; a separate copy as a new adventure, for whoever may `POST /api/solo`. 400 for any other file, 413 over 5,000,000 characters |
-| `GET /api/session` | 200 `{available, email, solo, saved: [{id, name, kind: "campaign" or "solo", createdAt}]}`, newest first; `email` is null when signed out. `solo` says whether that address can start solo adventures. `available` is false without a Resend key |
+| `GET /api/session` | 200 `{available, email, solo, referee, saved: [{id, name, kind: "campaign" or "solo", createdAt}]}`, newest first; `email` is null when signed out. `solo` says whether that address can start solo adventures, `referee` whether it can create Campaigns. `available` is false without a Resend key |
 | `DELETE /api/session` | 204; signs this browser out |
 | `PUT /api/campaign/name` with a GM token or signed in with `x-campaign`, and `PUT /api/solo/name` with an adventure token or the same, body `{"name": "..."}` | 200 `{name}`; 400 unless it is 1 to 100 characters |
 | `POST /api/characters/<id>/place` signed in, body `{"to": "<campaign id>", "move": false}` | 201 `{id}`; copies one of the person's characters to a Campaign or adventure saved to their address, or with `"to": "shelf"` outside any. With `"move": true` the original goes to the trash (ADR 0012). 404 if either end is not theirs, 400 if it is already there, 409 for a full crew |
@@ -249,6 +243,15 @@ Sign-in links are sent through [Resend](https://resend.com). Until this is done 
 ```sh
 npx wrangler secret put RESEND_API_KEY --env staging
 npx wrangler secret put RESEND_API_KEY --env=""
+```
+
+### Who can create Campaigns
+
+The secret `REFEREE_EMAILS` lists the email addresses that can create group Campaigns, separated by commas. Everyone in `SOLO_EMAILS` (below) can too, so it is only needed for Referees who should not also get solo play. Without either, nobody can. Players do not need to be listed, and Campaigns that already exist keep working whoever made them. It is set as below, or in the Cloudflare dashboard under the Worker's Settings, Variables and Secrets.
+
+```sh
+npx wrangler secret put REFEREE_EMAILS --env staging
+npx wrangler secret put REFEREE_EMAILS --env=""
 ```
 
 ### Who can start solo adventures

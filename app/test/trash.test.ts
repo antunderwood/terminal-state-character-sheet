@@ -3,6 +3,7 @@ import { env, exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { purgeTrash } from "../src/trash";
+import { makeCampaign } from "./referee";
 
 const ORIGIN = "https://terminal-state.test";
 const tokenOf = (link: string) => new URL(link).hash.replace(/^#[a-z]+=/, "");
@@ -16,10 +17,7 @@ async function api(method: string, path: string, token?: string, body?: unknown)
 }
 
 async function newCampaign() {
-  const body = (await (await api("POST", "/api/campaigns", undefined, { name: "Neon Rain" })).json()) as {
-    gmLink: string;
-    joinLink: string;
-  };
+  const body = await makeCampaign();
   return { gm: tokenOf(body.gmLink), join: tokenOf(body.joinLink) };
 }
 

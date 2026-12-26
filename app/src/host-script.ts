@@ -2494,10 +2494,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       if (!n) { msg.textContent = "Give the Campaign a name."; name.focus(); return; }
       msg.textContent = "";
       create.disabled = true;
-      api("/api/campaigns", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: n }) }).then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
-      }).then(function (body) {
+      accountCall("POST", "campaigns", {}, { name: n }).then(function (body) {
         // The GM link is shown once: Esc must not lose it, so this view cannot be cancelled.
         d.replaceChildren();
         d.addEventListener("cancel", function (e) { e.preventDefault(); });
@@ -2517,8 +2514,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         linkRow(d, "Join link (send it to your players)", body.joinLink);
         var gmToken = /#gm=([A-Za-z0-9_-]+)$/.exec(body.gmLink)[1];
         d.append(saveBox("Campaign", function () { return { "x-link-token": gmToken }; }), go);
-      }, function () {
-        msg.textContent = "Could not create the Campaign. Check your connection and try again.";
+      }, function (e) {
+        msg.textContent = e.message + ".";
         create.disabled = false;
       });
     });

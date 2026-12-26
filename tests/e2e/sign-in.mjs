@@ -166,6 +166,8 @@ const d=f.contentDocument;o.rows=[...d.querySelectorAll('#ts-campaigns li,#ts-ch
   const saved = await dump(lastLink(), SIGN_IN + `o.listed=listed();`);
   check("signing in from the dashboard saves that Campaign", (saved.listed || []).some(([name]) => name === "Open E2E older"), saved);
   const uninvited = await dump("", PRE + `await w(300);o.text=document.getElementById('notice').textContent;o.form=!document.getElementById('create').hidden;`, { page: "solo" });
+  const refused = await dump("", PRE + `await w(300);$1('[aria-label="Create a Campaign"]').click();await w(100);o.form=!!$1('#ts-host-dialog');o.said=$1('#ts-start [role=status]').textContent;o.open=listed().map(l=>l[0]);`);
+  check("nor create a Campaign, is told what to do, and keeps the Campaign it has", !refused.form && /bob@example\.com is not on the list of Referees\. Ask whoever runs this site/.test(refused.said) && refused.open.includes("Open E2E older"), refused);
   check("an address that is not on the list cannot start a solo adventure", /bob@example\.com is not on the list/.test(uninvited.text) && !uninvited.form, uninvited);
 } finally {
   stop();

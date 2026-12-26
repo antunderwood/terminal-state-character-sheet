@@ -1,6 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { hashToken, newToken } from "../src/tokens";
+import { makeCampaign } from "./referee";
 
 const ORIGIN = "https://terminal-state.test";
 const tokenOf = (link: string) => new URL(link).hash.replace(/^#[a-z]+=/, "");
@@ -27,7 +28,7 @@ async function signIn(email: string) {
   return `__Host-ts_session=${token}`;
 }
 async function newCampaign(cookie: string | undefined, name: string) {
-  const c = await json(api("POST", "/api/campaigns", { cookie }, { name }));
+  const c = cookie ? await json(api("POST", "/api/campaigns", { cookie }, { name })) : await makeCampaign(name);
   const gm = tokenOf(c.gmLink);
   return { gm, join: tokenOf(c.joinLink), id: (await json(api("GET", "/api/campaign", { token: gm }))).id as string };
 }
@@ -51,7 +52,7 @@ describe("Listing the characters of an email address", () => {
     const group = await newCampaign(ada, "Neon Rain");
     const solo = await newAdventure(ada, "Hollows");
     const unsaved = await newCampaign(undefined, "Unsaved");
-    const eves = await newCampaign(await signIn("eve@example.com"), "Eve's");
+    const eves = await newCampaign(await signIn("referee@example.com"), "Eve's");
     const vex = await json(api("POST", "/api/roster/characters", { token: group.gm }, { sheet: VEX }));
     const joined = await json(api("POST", "/api/join", { token: group.join }, { sheet: { _v: 1, name: "A player's" } }));
     const okoro = await json(api("POST", "/api/solo/crew", { token: solo.token }, { sheet: OKORO }));
@@ -133,7 +134,7 @@ describe("Importing one of them somewhere else", () => {
 
   it("refuses a character that is not the person's own, deleted or missing, and creates nothing", async () => {
     const ada = await signIn("ada@example.com");
-    const eve = await signIn("eve@example.com");
+    const eve = await signIn("referee@example.com");
     const mine = await newCampaign(eve, "Eve's");
     const { group } = await places(ada);
     const { id } = await json(api("POST", group.path, group.who, { sheet: VEX }));
@@ -150,7 +151,7 @@ describe("Importing one of them somewhere else", () => {
     const ada = await signIn("ada@example.com");
     const { group } = await places(ada);
     const { id } = await json(api("POST", group.path, group.who, { sheet: VEX }));
-    const eves = await newCampaign(await signIn("eve@example.com"), "Eve's");
+    const eves = await newCampaign(await signIn("referee@example.com"), "Eve's");
     expect((await api("POST", "/api/roster/characters", { cookie: ada, campaign: eves.id }, { from: id })).status).toBe(401);
   });
 });
@@ -280,7 +281,7 @@ describe("Copying or moving one from the start page", () => {
 
   it("refuses what is not the person's own, at either end, and changes nothing", async () => {
     const { ada, group, other, ids } = await setUp();
-    const eve = await signIn("eve@example.com");
+    const eve = await signIn("referee@example.com");
     const eves = await newCampaign(eve, "Eve's");
     const count = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM character WHERE deleted_at IS NULL").first<{ n: number }>())!.n;
     const before = await count();

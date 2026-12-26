@@ -4,6 +4,7 @@ import { ACTIONS, SUBJECTS, TWISTS } from "../src/proxie-tables";
 import { systemSpend } from "../src/proxie";
 import { setRandomSource } from "../src/rolls";
 import { hashToken } from "../src/tokens";
+import { makeCampaign } from "./referee";
 
 // Page numbers are the printed ones in PROXIE Alpha v2.
 const ORIGIN = "https://terminal-state.test";
@@ -47,8 +48,8 @@ describe("solo adventures", () => {
 
   it("keep solo links and group links apart, and store no token", async () => {
     const { token, api } = await adventure();
-    const group = await call("POST", "/api/campaigns", {}, { name: "Group" });
-    const gm = new URL(group.body.gmLink).hash.replace("#gm=", "");
+    const group = await makeCampaign();
+    const gm = new URL(group.gmLink).hash.replace("#gm=", "");
     expect((await call("GET", "/api/solo", { "x-link-token": gm })).status).toBe(401);
     expect((await call("GET", "/api/campaign", { "x-link-token": token })).status).toBe(401);
     const { results } = await env.DB.prepare("SELECT * FROM solo_adventure").all();
@@ -471,8 +472,8 @@ describe("the crew", () => {
     const id = (await state()).id;
     expect((await call("GET", "/api/character", { ...SIGNED_IN, "x-campaign": id, "x-character": ids[0] })).status).toBe(200);
     expect((await call("GET", "/api/character", { "x-campaign": id, "x-character": ids[0] })).status).toBe(401);
-    const group = await call("POST", "/api/campaigns", {}, { name: "Group" });
-    const gm = { "x-link-token": new URL(group.body.gmLink).hash.replace("#gm=", "") };
+    const group = await makeCampaign();
+    const gm = { "x-link-token": new URL(group.gmLink).hash.replace("#gm=", "") };
     const member = (await call("POST", "/api/roster/characters", gm)).body.id;
     expect((await call("GET", "/api/character", { ...gm, "x-character": member })).status).toBe(401);
   });

@@ -1,5 +1,5 @@
 // Browser checks for the party view: node tests/e2e/party.mjs (needs Chrome and npm install in app/).
-import { start, stop, dump, api, check, finish, tokenOf } from "./lib.mjs";
+import { start, stop, dump, api, campaign, check, finish, tokenOf } from "./lib.mjs";
 
 const PRE = `const w=ms=>new Promise(r=>setTimeout(r,ms));
 const box=()=>document.getElementById('ts-gm-party');
@@ -7,8 +7,7 @@ const dlg=()=>document.getElementById('ts-party-dialog');`;
 
 await start();
 try {
-  const c = await api("POST", "/api/campaigns", null, { name: "E2E party" });
-  const gm = tokenOf(c.body.gmLink), join = tokenOf(c.body.joinLink);
+  const { gm, join } = await campaign("E2E party");
   const j = await api("POST", "/api/join", join, { sheet: { _v: 1, name: "<b>Vex</b>", co: "Hacker", pr: "Black Hat", ht: "Human", rep: "7" } });
   const edit = tokenOf(j.body.editLink);
 

@@ -3,6 +3,7 @@
 // the served page, and run that page in headless Chrome. No Cloudflare login is needed.
 import http from "node:http";
 import { spawn, execFile, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,13 +26,20 @@ let beforeHost = "";
 let onResult = null;
 let cookie = ""; // each page load is a new browser profile, so the proxy keeps the sign-in between them
 export const forgetCookie = () => { cookie = ""; };
+// Creating a Campaign needs a listed address, so every run starts with this one signed in. Pages are signed out until asReferee().
+const REFEREE = "referee@example.com";
+const REFEREE_COOKIE = "__Host-ts_session=referee";
+export const asReferee = () => { cookie = REFEREE_COOKIE; };
 
 // Starts wrangler dev and the proxy. Call stop() when done. vars are extra Worker variables, by name.
 export async function start(vars = {}) {
   state = mkdtempSync(join(tmpdir(), "ts-e2e-"));
   const migrate = spawnSync("npx", ["wrangler", "d1", "migrations", "apply", "terminal-state", "--local", "--persist-to", state], { cwd: appDir, encoding: "utf8" });
   if (migrate.status !== 0) throw new Error("migrations failed: " + migrate.stderr + migrate.stdout);
-  wrangler = spawn("npx", ["wrangler", "dev", "--port", "8799", "--local", "--persist-to", state, ...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { cwd: appDir, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const session = `INSERT INTO session (token_hash, email, expires_at) VALUES ('${createHash("sha256").update("referee").digest("hex")}', '${REFEREE}', ${Date.now() + 86_400_000})`;
+  const signedIn = spawnSync("npx", ["wrangler", "d1", "execute", "terminal-state", "--local", "--persist-to", state, "--command", session], { cwd: appDir, encoding: "utf8" });
+  if (signedIn.status !== 0) throw new Error("signing in the Referee failed: " + signedIn.stderr + signedIn.stdout);
+  wrangler = spawn("npx", ["wrangler", "dev", "--port", "8799", "--local", "--persist-to", state, ...Object.entries({ REFEREE_EMAILS: REFEREE, ...vars }).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { cwd: appDir, stdio: ["ignore", "pipe", "pipe"], detached: true });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("wrangler dev did not become ready")), 60000);
     const onData = (d) => { if (/Ready on/.test(String(d))) { clearTimeout(timer); resolve(); } };
@@ -133,8 +141,15 @@ export async function signIn(email, mails) {
 }
 export const tokenOf = (link) => link.split("#")[1].split("=")[1];
 
+// A Campaign on nobody's list, opened by its links.
 export async function campaign(name) {
-  const c = (await api("POST", "/api/campaigns", undefined, { name })).body;
+  const send = async (method, path, token, body) => {
+    const res = await fetch(UP + path, { method, headers: { "x-link-token": token, cookie: REFEREE_COOKIE, "content-type": "application/json" }, body });
+    if (!res.ok) throw new Error(`${method} ${path}: ${res.status}`);
+    return res.json();
+  };
+  const c = await send("POST", "/api/campaigns", "", JSON.stringify({ name }));
+  await send("DELETE", "/api/saved", tokenOf(c.gmLink));
   return { gm: tokenOf(c.gmLink), join: tokenOf(c.joinLink) };
 }
 export async function character(gm, sheet) {
