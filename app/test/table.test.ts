@@ -98,6 +98,41 @@ describe("Edge", () => {
   });
 });
 
+describe("encounter cards and Downtime Events", () => {
+  type Card = Table & { card: { kind: string; card: string; name: string; text: string; surveillance: number; survival: number } | null };
+  const draw = (token: string, body: object) => api("POST", "/api/table/encounter", token, body);
+
+  it("draws a random card for 1 Edge, and none without it", async () => {
+    const { gm, join } = await newCampaign();
+    expect((await draw(gm, { place: "net" })).status).toBe(409);
+    expect(((await read(gm)) as Card).card).toBeNull();
+    await change(gm, { edge: 1 });
+    const drawn = (await (await draw(gm, { place: "net" })).json()) as Card;
+    expect(drawn).toMatchObject({ edge: 0, card: { kind: "encounter", card: expect.stringMatching(/♠$/) } });
+    expect(((await read(gm)) as Card).card).toEqual(drawn.card); // still there after a reload
+    expect((await draw(join, { place: "net" })).status).toBe(403);
+    for (const body of [{}, { place: "toString" }, { place: "net", free: 1 }]) expect((await draw(gm, body)).status).toBe(400);
+    expect(((await (await api("DELETE", "/api/table/card", gm)).json()) as Card).card).toBeNull();
+  });
+
+  it("does not repeat a card in a session, and moves the meters only when they are used", async () => {
+    const { gm } = await newCampaign();
+    setRandomSource(() => 0); // always the first card left
+    const free = async () => ((await (await draw(gm, { place: "terminals", free: true })).json()) as Card);
+    expect(await free()).toMatchObject({ edge: 0, card: { card: "2♣", surveillance: 1 }, meters: null });
+    await change(gm, { meters: true });
+    expect(await free()).toMatchObject({ card: { card: "3♣" }, meters: { surveillance: 0 } });
+    await api("POST", "/api/table/session", gm);
+    expect(await free()).toMatchObject({ card: { card: "2♣" }, meters: { surveillance: 1 } });
+  });
+
+  it("rolls a Downtime Event, which costs nothing", async () => {
+    const { gm } = await newCampaign();
+    setRandomSource(() => 0.99);
+    expect(await (await api("POST", "/api/table/downtime", gm)).json()).toMatchObject({ edge: 0, card: { kind: "downtime", roll: 10, name: "Game Night" } });
+  });
+});
+
 describe("the end of a session", () => {
   const sheetOf = async (edit: string) => ((await (await api("GET", "/api/character", edit)).json()) as { sheet: Record<string, unknown> }).sheet;
 

@@ -33,6 +33,13 @@ document.querySelector('[aria-label="Open the sheet of Moth"]').click();await w(
   const sheet = (await api("GET", "/api/character", vex.edit)).body;
   check("a player's page is told nothing about Edge or the meters", !/edge|surviv/i.test(JSON.stringify(sheet)), sheet);
 
+  await api("PATCH", "/api/table", gm, { edge: 1 });
+  const cards = await dump("#gm=" + gm, PRE + `
+o.can=!id('ts-gm-draw').disabled;id('ts-gm-draw').click();await w(800);o.card=text('ts-gm-cards');o.edge=edge();o.cannot=id('ts-gm-draw').disabled;
+id('ts-gm-downtime').click();await w(800);o.downtime=document.querySelector('#ts-gm-cards article').textContent;id('ts-gm-card-away').click();await w(800);o.gone=!document.querySelector('#ts-gm-cards article');`);
+  check("an encounter card is drawn for 1 Edge, and not without it", cards.can && /♣/.test(cards.card) && cards.edge === "0" && cards.cannot, cards);
+  check("a Downtime Event replaces it, and it can be put away", cards.downtime && !/♣/.test(cards.downtime) && cards.gone, cards);
+
   const end = await dump("#gm=" + gm, PRE + `
 id('ts-gm-end').click();await w(600);o.crewHidden=!shown('ts-gm-crew');const tick=(k,i,n)=>document.querySelectorAll('#ts-gm-debrief input[data-kind='+k+'][data-row="'+i+'"]')[n].click();
 tick('ap',0,0);tick('ap',1,0);tick('rep',5,0);tick('ap',0,1);o.totals=text('ts-gm-totals');

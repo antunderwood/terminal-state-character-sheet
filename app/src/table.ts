@@ -1,8 +1,9 @@
 // The Referee's table: what a group's Referee watches and changes during play (ADR 0017). index.ts has checked that the
 // caller holds the Referee link and passes in its Campaign. Nothing here is ever sent to a Join or Edit link.
 import { STYLE, addAdvancement } from "./crew";
+import { DOWNTIME_EVENTS, SUITS, drawEncounter, type Place } from "./encounters";
 import { MAX_METER } from "./proxie";
-import { recentRolls } from "./rolls";
+import { random, recentRolls } from "./rolls";
 import { DEBRIEF, earned } from "./triggers";
 
 const MAX_BODY_CHARS = 32768;
@@ -27,9 +28,9 @@ export async function listCharacters(env: Env, campaignId: string) {
   return results.map(({ body, flex, tech, cool, ...row }) => ({ ...row, conditions: Object.entries({ body, flex, tech, cool }).flatMap(([attribute, on]) => (on ? [attribute] : [])) }));
 }
 
-type State = { edge: number; sessionAt: number | null; debriefedAt: number | null; metersOn: number; surveillance: number; survival: number };
-const STATE = "table_edge AS edge, session_at AS sessionAt, debriefed_at AS debriefedAt, meters_on AS metersOn, table_surveillance AS surveillance, table_survival AS survival";
-const shown = ({ metersOn, surveillance, survival, ...rest }: State) => ({ ...rest, meters: metersOn ? { surveillance, survival } : null });
+type State = { edge: number; sessionAt: number | null; debriefedAt: number | null; metersOn: number; surveillance: number; survival: number; card: string | null };
+const STATE = "table_edge AS edge, session_at AS sessionAt, debriefed_at AS debriefedAt, meters_on AS metersOn, table_surveillance AS surveillance, table_survival AS survival, table_card AS card";
+const shown = ({ metersOn, surveillance, survival, card, ...rest }: State) => ({ ...rest, card: card && JSON.parse(card), meters: metersOn ? { surveillance, survival } : null });
 
 async function show(env: Env, campaignId: string): Promise<Response> {
   const state = (await env.DB.prepare(`SELECT ${STATE} FROM campaign WHERE id = ?`).bind(campaignId).first<State>())!;
@@ -54,8 +55,35 @@ async function change(env: Env, campaignId: string, body: Record<string, unknown
 
 // Edge does not carry over to the next session (core p.257). The page resets the sheets (ADR 0016).
 async function startSession(env: Env, campaignId: string): Promise<Response> {
-  const state = await env.DB.prepare(`UPDATE campaign SET table_edge = 0, session_at = ? WHERE id = ? RETURNING ${STATE}`).bind(Date.now(), campaignId).first<State>();
+  const state = await env.DB.prepare(`UPDATE campaign SET table_edge = 0, session_at = ?, table_card = NULL, table_met = '[]' WHERE id = ? RETURNING ${STATE}`).bind(Date.now(), campaignId).first<State>();
   return Response.json(shown(state!));
+}
+
+// Body: {place, free}. A random card (core pp.257 and 268) costs 1 Edge, unless it is the Referee's own to give, as about one a
+// shift is. What the card adds to the Game Meters happens at once, if they are in use.
+async function encounter(env: Env, campaignId: string, body: Record<string, unknown>): Promise<Response> {
+  const { place, free = false } = body;
+  if (!Object.hasOwn(SUITS, String(place))) return error(400, `place must be one of ${Object.keys(SUITS).join(", ")}`);
+  if (typeof free !== "boolean") return error(400, "free must be true or false");
+  const row = (await env.DB.prepare("SELECT table_met AS met, (SELECT COUNT(*) FROM character WHERE campaign_id = campaign.id AND deleted_at IS NULL) AS crew FROM campaign WHERE id = ?").bind(campaignId).first<{ met: string; crew: number }>())!;
+  const met = JSON.parse(row.met) as string[];
+  const { card, name, text, about, surveillance, survival } = drawEncounter(place as Place, met, Math.max(1, row.crew), random);
+  const state = await env.DB.prepare(
+    "UPDATE campaign SET table_edge = table_edge - ?1, table_card = ?2, table_met = ?3, table_surveillance = IIF(meters_on, MIN(?4, MAX(0, table_surveillance + ?5)), table_surveillance), " +
+      `table_survival = IIF(meters_on, MIN(?4, MAX(0, table_survival + ?6)), table_survival) WHERE id = ?7 AND table_edge >= ?1 RETURNING ${STATE}`,
+  )
+    .bind(free ? 0 : 1, JSON.stringify({ kind: "encounter", card, name, text, about, surveillance, survival }), JSON.stringify([...met, card]), MAX_METER, surveillance, survival, campaignId)
+    .first<State>();
+  return state ? Response.json(shown(state)) : error(409, "You have no Edge to spend");
+}
+
+const showCard = async (env: Env, campaignId: string, card: object | null): Promise<Response> =>
+  Response.json(shown((await env.DB.prepare(`UPDATE campaign SET table_card = ? WHERE id = ? RETURNING ${STATE}`).bind(card && JSON.stringify(card), campaignId).first<State>())!));
+
+// D10 on the core book's table (T.14.2.1, p.257). Colour only: it changes no numbers.
+function downtime(env: Env, campaignId: string): Promise<Response> {
+  const roll = 1 + Math.floor(random() * DOWNTIME_EVENTS.length);
+  return showCard(env, campaignId, { kind: "downtime", roll, ...DOWNTIME_EVENTS[roll - 1] });
 }
 
 // The end of a session (core p.274). Body: {members: [{id, ap: [rows], rep: [rows]}], last}, the questions each character can
@@ -91,7 +119,9 @@ export async function handleTable(request: Request, env: Env, campaignId: string
   if (route === "GET /api/table") return show(env, campaignId);
   if (route === "GET /api/table/debrief") return Response.json(DEBRIEF);
   if (route === "POST /api/table/session") return startSession(env, campaignId);
-  const action = { "PATCH /api/table": change, "POST /api/table/debrief": debrief }[route];
+  if (route === "POST /api/table/downtime") return downtime(env, campaignId);
+  if (route === "DELETE /api/table/card") return showCard(env, campaignId, null);
+  const action = { "POST /api/table/encounter": encounter, "PATCH /api/table": change, "POST /api/table/debrief": debrief }[route];
   if (!action) return error(404, "Not found");
   const text = await request.text();
   if (text.length > MAX_BODY_CHARS) return error(413, "Request too large");

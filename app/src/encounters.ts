@@ -1,5 +1,5 @@
 // The core rulebook's 52 encounter cards (pp.268 to 273) and Downtime Events (T.14.2.1, p.257), word for word.
-// Publisher's text: send only to a valid adventure link, never in a public page or file.
+// Publisher's text: send only to a valid adventure or Referee link, never in a public page or file.
 
 import type { Random } from "./roll";
 

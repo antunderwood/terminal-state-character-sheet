@@ -1525,6 +1525,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       ".ts-pc{border:1px solid #111;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.ts-pc b{font-size:15px;overflow-wrap:anywhere}.ts-pc small{color:#444}.ts-pc dl{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0}.ts-pc dt{font-size:10px;color:#444}.ts-pc dd{margin:0;font-weight:800;font-size:16px}.ts-pc dd.ts-out{color:#a00}" +
       ".ts-tags{display:flex;flex-wrap:wrap;gap:6px}.ts-tags span{border:1px solid #111;padding:1px 8px;font-size:12px;font-weight:600}.ts-tags .ts-broken{background:#a00;border-color:#a00;color:#fff}.ts-pc header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}" +
       "#ts-gm #ts-gm-rolls li{display:block;border-left:4px solid transparent;padding:6px 0 6px 8px}#ts-gm #ts-gm-rolls li.ts-new{border-left-color:#00aeef;background:#e3f5fd}#ts-gm-rolls strong{float:right;margin-left:8px}#ts-gm-rolls strong.ts-out{color:#a00}#ts-gm-rolls small{display:block;clear:both;color:#444;font-size:12px}" +
+      "#ts-gm-cards article{border:2px solid #111;padding:10px 16px;max-width:44rem;margin-top:12px}#ts-gm-cards h3{margin-top:0}#ts-gm select{min-height:36px;max-width:100%;padding:4px 8px;border:1px solid #111;border-radius:0;background:#fff;color:#111;font:13px Orbitron,sans-serif}" +
       "#ts-gm-debrief{border:2px solid #111;padding:12px 16px;margin:12px 0}#ts-gm-debrief h2{margin-top:0}#ts-gm-debrief form{max-width:none}#ts-gm-debrief legend{font-weight:600}#ts-gm-debrief fieldset{border:0;border-bottom:1px solid #ccc;margin:0;padding:0 0 6px}#ts-gm-debrief legend{padding:8px 0 0}#ts-gm-debrief fieldset label{margin:0 20px 0 0;padding:6px 0}#ts-gm-totals{font-weight:600}" +
       "@media(max-width:760px){#ts-gm-live{display:block}.ts-gauge{flex-basis:100%;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:4px 10px}.ts-gauge .ts-gm-row{flex-wrap:nowrap;margin:0}#ts-gm .ts-gauge h2{font-size:13px}.ts-gauge output{min-width:2.5rem;font-size:26px}.ts-gauge p{flex-basis:100%;margin:2px 0!important}}" +
       "#ts-snap-banner{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;gap:12px;align-items:center;background:#a00;color:#fff;font:13px Orbitron,sans-serif;padding:8px 16px}#ts-snap-banner span{flex:1}body.ts-viewing{padding-top:var(--ts-snap,56px)}body.ts-viewing .bar{position:static}@media(max-width:760px){#ts-snap-banner{flex-wrap:wrap;gap:8px;padding:8px 14px;font-size:12px}#ts-snap-banner span{flex-basis:100%}}" +
@@ -1645,15 +1646,17 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     metersBox.addEventListener("change", function () { change({ meters: metersBox.checked }); });
     var sessionAt = null, debriefed = null; // times, as last told
     var asked = 0; // goes up with each change, so an answer that set out before it is not shown
-    function change(body) {
+    function change(body) { tell("PATCH", "", body); }
+    function tell(method, path, body) {
       var mine = ++asked;
-      api("/api/table", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(scenarioJson).then(function (state) {
+      api("/api/table" + path, { method: method, headers: { "content-type": "application/json" }, body: body && JSON.stringify(body) }).then(lifecycleJson).then(function (state) {
         message.textContent = "";
         if (mine === asked) showState(state);
-      }).catch(function () { message.textContent = "Not changed. Check your connection and try again."; refresh(); });
+      }).catch(function (e) { message.textContent = e.reason ? e.reason + "." : "Not changed. Check your connection and try again."; refresh(); });
     }
     function showState(state) {
       edge.show(state.edge, "Rises as players spend Style on rolls. Add Style spent on talents, and take off what you spend (core p.257).");
+      showCard(state);
       sessionAt = state.sessionAt;
       debriefed = state.debriefedAt;
       since.textContent = debriefed && debriefed > (sessionAt || 0) ? "Session ended. Press Start session when you next play." : sessionAt ? "Session started " + new Date(state.sessionAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Press it when you begin: Edge lasts one session.";
@@ -1722,7 +1725,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       });
       function close(members) {
         debriefHost.replaceChildren();
-        liveHost.hidden = scenariosHost.hidden = false;
+        liveHost.hidden = cardsHost.hidden = scenariosHost.hidden = false;
         debriefHost.hidden = !members;
         if (members) debriefHost.append(el("h2", "Session over"), el("p", "Now on the sheets: " + members.map(function (m) { return characterLabel(m) + ", AP " + signed(m.ap) + " and Rep " + signed(m.rep); }).join("; ") + ". Your players can press Spend AP on their sheets. Edge is back to 0."));
         endButton.focus();
@@ -1730,8 +1733,35 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       add();
       debriefHost.replaceChildren(form);
       debriefHost.hidden = false;
-      liveHost.hidden = scenariosHost.hidden = true; // one thing at a time
+      liveHost.hidden = cardsHost.hidden = scenariosHost.hidden = true; // one thing at a time
       form.querySelector("input").focus();
+    }
+    // ---- Encounter cards and Downtime Events (core pp.257 and 268) ----
+    var cardsHost = el("section", null, { id: "ts-gm-cards" }), cardShown = el("div", null, { "aria-live": "polite" }), cardRow = el("div", null, { "class": "ts-gm-row" });
+    var place = el("select", null, { id: "ts-gm-place" }), placeLabel = el("label", "Where the characters are ", { "for": "ts-gm-place" });
+    [["terminals", "Terminal or arcoplex, such as the Hub"], ["stations", "Orbital station or the NOR"], ["net", "Mesh, Overnet or Deep Web"], ["zones", "Zones or wastelands"]].forEach(function (p) { place.append(el("option", p[1], { value: p[0] })); });
+    function cardButton(text, id, method, path, body) {
+      var b = el("button", text, { type: "button", id: id });
+      b.addEventListener("click", function () { tell(method, path, body && body()); });
+      return b;
+    }
+    var drawEdge = cardButton("Draw for 1 Edge", "ts-gm-draw", "POST", "/encounter", function () { return { place: place.value }; });
+    cardRow.append(drawEdge, cardButton("Draw for free", "ts-gm-draw-free", "POST", "/encounter", function () { return { place: place.value, free: true }; }), cardButton("Roll a Downtime Event", "ts-gm-downtime", "POST", "/downtime"));
+    cardsHost.append(el("h2", "Encounters and downtime"), el("p", "About one random encounter a shift is usual, and you may add more for Edge. Only you see the card."), placeLabel, place, cardRow, cardShown);
+    var cardNow = "";
+    function showCard(state) {
+      var c = state.card, now = JSON.stringify(c);
+      drawEdge.disabled = state.edge < 1;
+      if (now === cardNow) return;
+      cardNow = now;
+      cardShown.replaceChildren();
+      if (!c) return;
+      var box = el("article"), moves = ["surveillance", "survival"].filter(function (m) { return c[m]; }).map(function (m) { return (m === "survival" ? "Survival " : "Surveillance ") + signed(c[m]); }).join(", ");
+      box.append(el("h3", c.name + (c.card ? " " + c.card : "")), el("p", c.text));
+      if (c.about) box.append(el("p", c.about));
+      if (moves) box.append(el("p", moves + (state.meters ? ", already counted above." : ". You are not using the meters, so this changes nothing.")));
+      box.append(cardButton("Put away", "ts-gm-card-away", "DELETE", "/card"));
+      cardShown.append(box);
     }
     // Replaces what is in host, and puts the keyboard back on the same button.
     function redraw(host, items) {
@@ -1790,7 +1820,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     rollSide.append(el("h2", "Rolls"), rollsHost);
     liveHost.append(crewSide, rollSide);
     sessionRow.append(session, endButton, since);
-    table.append(live, sessionRow, debriefHost, gauges, metersLabel, liveHost, scenariosHost);
+    table.append(live, sessionRow, debriefHost, gauges, metersLabel, liveHost, cardsHost, scenariosHost);
     openTab("table");
     inner.append(el("a", "Start page", { id: "ts-gm-home", href: "/" }), heading, message, tabs, table, setup);
     var back = el("button", "Back to Roster", { type: "button", id: "ts-gm-back" });
