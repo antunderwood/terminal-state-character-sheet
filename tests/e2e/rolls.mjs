@@ -62,7 +62,6 @@ document.querySelector('select[data-k="endure"]').selectedIndex=-1;await roll('e
   const style = await dump("#edit=" + cool.edit, PRE + `
 await w(1500);
 const up=id('ts-dice-style-up'),box=k=>document.querySelector('[data-k="'+k+'"]').click(),now=()=>id('ts-dice-style').textContent+(up.disabled?' full: ':' open: ')+id('ts-dice-style-note').textContent;
-for(let i=0;i<10;i++)if((TSSheet.collect()['st'+i]===true)!==i<2)box('st'+i); // a push above may have given Style
 o.start=now();up.click();up.click();up.click();o.two=now();o.tall=id('ts-dice').offsetHeight;
 box('st0');o.one=now();box('st1');o.none=now();
 for(const k of ['st0','st1','st2','st3'])box(k);for(let i=0;i<5;i++)up.click();o.cap=now();
