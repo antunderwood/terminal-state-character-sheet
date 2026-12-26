@@ -34,7 +34,7 @@ async function play(point: TestPoint) {
 }
 type Played = Awaited<ReturnType<typeof play>>;
 
-const EXPECTED: Record<string, (p: Played) => void> = {
+const EXPECTED: Record<string, (p: Played) => void | Promise<void>> = {
   "Before the first scene": ({ story }) => expect(story).toMatchObject({ events: [], crew: [{ name: "Vex", style: 3 }] }),
   "Job on offer": ({ story }) => expect(story.job).toMatchObject({ taken: null }),
   "Job taken, lie still held": ({ story, kinds }) => {
@@ -64,7 +64,10 @@ const EXPECTED: Record<string, (p: Played) => void> = {
     expect(story.job.finished).toBeTruthy();
     expect(kinds).not.toContain("debrief");
   },
-  "Debriefed, AP to spend": ({ last }) => expect(last).toMatchObject({ kind: "debrief", data: { members: [{ name: "Vex", ap: 3, rep: 1 }] } }),
+  "Debriefed, AP to spend": async ({ story, headers, last }) => {
+    expect(last).toMatchObject({ kind: "debrief", data: { members: [{ name: "Vex", ap: 3, rep: 1 }] } });
+    expect((await call("GET", "/api/character", { ...headers, "x-character": story.crew[0].id })).sheet).toMatchObject({ ap: "15", rep: "2" });
+  },
   "Downtime scene": ({ story, last }) => {
     expect(last).toMatchObject({ kind: "scene", data: { downtime: true } });
     expect(story.edge).toBe(2);
