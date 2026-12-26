@@ -18,7 +18,7 @@ try {
   const page = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
 o.buttons=document.querySelectorAll('.ts-roll-btn').length;o.mode=document.querySelector('#ts-mode [aria-pressed="true"]').textContent;
-o.idle=id('ts-dice').offsetHeight;o.width=id('ts-dice').offsetWidth;o.trayHidden=id('ts-dice-tray').hidden;o.how=!!id('ts-dice-how').offsetHeight;o.style=!id('ts-dice-options').open&&id('ts-dice-style-up').offsetHeight>0;o.styleSays=id('ts-dice-style-line').textContent;
+o.idle=id('ts-dice').offsetHeight;o.width=id('ts-dice').offsetWidth;o.trayHidden=id('ts-dice-tray').hidden;o.how=!!id('ts-dice-how').offsetHeight;id('ts-dice-options').open=true;o.howOpen=!!id('ts-dice-how').offsetHeight;id('ts-dice-options').open=false;o.style=!id('ts-dice-options').open&&id('ts-dice-style-up').offsetHeight>0;o.styleSays=id('ts-dice-style-line').textContent;const y=()=>id('ts-dice-style-up').getBoundingClientRect().top,y0=y();id('ts-dice-style-up').click();o.note=id('ts-dice-style-note').offsetHeight>0&&id('ts-dice-style-note').textContent;o.moved=y()-y0;id('ts-dice-style-down').click();o.again=id('ts-dice').offsetHeight;
 o.result=await roll('melee');o.howGone=!id('ts-dice-how').offsetHeight;
 for(let i=0;i<20&&!document.querySelector('#ts-roll-push-slot .ts-roll-push');i++)await roll('melee');
 o.pushOffered=!!document.querySelector('#ts-roll-push-slot .ts-roll-push');o.cost=id('ts-push-cost').offsetHeight>0;o.failed=id('ts-dice-head').textContent!=='Failed'||/you need 6 or higher/.test(id('ts-dice-detail').textContent);
@@ -30,8 +30,8 @@ id('ts-roll-log-btn').click();await w(1000);
 o.logText=id('ts-roll-log').textContent;o.logHtml=id('ts-roll-log').innerHTML;
 `);
   check("there are no Roll buttons and an Edit link opens in Play", page.buttons === 0 && page.mode === "Play", page);
-  check("before a roll the panel is a small strip that says how to roll", page.trayHidden && page.how && page.idle < 140 && page.width <= 330, page);
-  check("Style can be spent without unfolding anything, and says it adds a success", page.style && /1 success each/.test(page.styleSays), page);
+  check("before a roll the panel is one row, and says how to roll once unfolded", page.trayHidden && !page.how && page.howOpen && page.idle < 60 && page.again === page.idle && page.width <= 330, page);
+  check("Style can be spent without unfolding anything, and says it adds a success without moving the buttons", page.style && /^Style/.test(page.styleSays) && /1 success each/.test(page.note) && page.moved === 0, page);
   check("one click rolls the Wounded attribute (D8), the skill (D10) and the weapon die (D8)", /MELEE: D10 = \d+, D8 = \d+, weapon D8 = \d+/.test(page.result), page);
   check("a Push button is offered and the outcome is shown as text", page.pushOffered && /MELEE pushed: /.test(page.pushed), page);
   check("a push says what it costs, and a failure what was needed", page.cost && page.failed && page.howGone, page);
@@ -45,9 +45,9 @@ o.logText=id('ts-roll-log').textContent;o.logHtml=id('ts-roll-log').innerHTML;
   // On a wide screen the sheet makes room, so the open panel covers no part of it.
   for (const size of ["1440,900", "1280,900"]) {
     const room = await dump("#edit=" + vex.edit, PRE + `
-await w(1500);await roll('observe');const left=id('ts-dice').getBoundingClientRect().left;o.open=!id('ts-dice-tray').hidden;
+await w(1500);o.how=id('ts-dice-how').offsetHeight>0;await roll('observe');const left=id('ts-dice').getBoundingClientRect().left;o.open=!id('ts-dice-tray').hidden;
 o.right=Math.max(...[...document.querySelectorAll('.page')].map(p=>p.getBoundingClientRect().right));o.left=left;o.wide=document.documentElement.scrollWidth-innerWidth;`, { size });
-    check("the dice panel is beside the sheet at " + size, room.open && room.right > 0 && room.right <= room.left && room.wide <= 0, room);
+    check("the dice panel is beside the sheet at " + size, room.open && room.how && room.right > 0 && room.right <= room.left && room.wide <= 0, room);
   }
 
   // An empty skill value is untrained: no skill die, never an invented D6.
@@ -61,14 +61,14 @@ document.querySelector('select[data-k="endure"]').selectedIndex=-1;await roll('e
   const cool = await character(gm, { _v: 1, name: "Cool", body: "D8", melee: "D8", st0: true, st1: true });
   const style = await dump("#edit=" + cool.edit, PRE + `
 await w(1500);
-const up=id('ts-dice-style-up'),box=k=>document.querySelector('[data-k="'+k+'"]').click(),now=()=>id('ts-dice-style').textContent+(up.disabled?' full: ':' open: ')+id('ts-dice-style-note').textContent;
+const up=id('ts-dice-style-up'),box=k=>document.querySelector('[data-k="'+k+'"]').click(),now=()=>id('ts-dice-style').textContent+(up.disabled?' full: ':' open: ')+(id('ts-dice-style-note').hidden?id('ts-dice-style-line').textContent:id('ts-dice-style-note').textContent);
 o.start=now();up.click();up.click();up.click();o.two=now();o.tall=id('ts-dice').offsetHeight;
 box('st0');o.one=now();box('st1');o.none=now();
 for(const k of ['st0','st1','st2','st3'])box(k);for(let i=0;i<5;i++)up.click();o.cap=now();
 for(const k of ['st2','st3'])box(k);id('ts-dice-style-down').click();id('ts-dice-style-down').click();await w(2000);`);
-  check("Style stops at what the character has left, says so, and stays small", /^0 open: Set before/.test(style.start) && /^2 full: That is all/.test(style.two) && style.tall < 190, style);
-  check("unticking Style on the sheet lowers it, down to none to spend", /^1 full/.test(style.one) && /^0 full: This character has no Style/.test(style.none), style);
-  check("with more than 3 Style, 3 is still the most", /^3 full: Set before/.test(style.cap), style);
+  check("Style stops at what the character has left, says so, and stays small", /^0 open: Style-/.test(style.start) && /^2 full: That is all/.test(style.two) && style.tall < 140, style);
+  check("unticking Style on the sheet lowers it, down to none to spend", /^1 full/.test(style.one) && /^0 full: No Style to spend/.test(style.none), style);
+  check("with more than 3 Style, 3 is still the most", /^3 full: Style: 1 success/.test(style.cap), style);
 
   // A group sheet marks what a roll does: Style spent (core p.227), and after a failed push a Condition and 1 Style (p.225).
   const die = (value) => ({ size: 8, value, kind: "base" });

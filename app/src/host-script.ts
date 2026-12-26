@@ -1075,13 +1075,16 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     return line(name, null, button("-", -1, "Fewer " + name), value, button("+", 1, "More " + name));
   }
   function buildDice() {
-    document.head.appendChild(el("style", "#ts-dice{position:fixed;right:8px;bottom:calc(var(--ts-bar,44px) + 4px);width:330px;max-width:calc(100vw - 16px);max-height:calc(100dvh - var(--ts-bar,44px) - 16px);overflow:auto;box-sizing:border-box;z-index:25;background:#fff;color:#111;border:2px solid #111;padding:8px 12px;font:12px Orbitron,sans-serif}" +
+    document.head.appendChild(el("style", "#ts-dice{position:fixed;right:8px;bottom:calc(var(--ts-bar,44px) + 4px);width:330px;max-width:calc(100vw - 16px);max-height:calc(100dvh - var(--ts-bar,44px) - 16px);overflow:auto;box-sizing:border-box;z-index:25;background:#fff;color:#111;border:2px solid #111;padding:4px 10px;font:12px Orbitron,sans-serif}" +
       "#ts-dice *{box-sizing:border-box}#ts-dice [hidden]{display:none!important}#ts-dice button,#ts-dice select,#ts-dice input{font:600 12px Orbitron,sans-serif;color:#111;background:#fff;border:1px solid #111;border-radius:0;min-height:36px;min-width:36px;padding:0 6px}" +
       "#ts-dice button{cursor:pointer}#ts-dice button:hover{background:#e3f5fd}#ts-dice button:disabled{opacity:.35;cursor:default}#ts-dice :focus-visible{outline:3px solid #00aeef;outline-offset:1px}" +
       "#ts-dice-tray{position:relative}#ts-dice-box{height:150px;position:relative;overflow:hidden;border:1px solid #111}#ts-dice-box.ts-many{height:210px}#ts-dice-box canvas{display:block}#ts-dice .ts-mishap{border-color:#a00}#ts-dice strong.ts-mishap{color:#a00}" +
       "#ts-dice #ts-dice-hide{position:absolute;right:1px;top:1px;z-index:1;border:0;font-size:18px;background:none}#ts-dice-box[hidden]+#ts-dice-out{padding-right:44px}#ts-dice-out{display:flex;gap:10px;align-items:center;padding:8px 0;min-height:52px}#ts-dice-out>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}#ts-dice-out:has(#ts-roll-pride){display:block}#ts-roll-pride{margin-top:8px}#ts-roll-pride+p{padding:6px 0 10px}#ts-reroll{padding-bottom:8px}#ts-reroll p{padding-bottom:6px}#ts-reroll label{display:flex;align-items:center;gap:8px;padding-bottom:6px}#ts-dice #ts-reroll input{min-height:20px;min-width:20px;margin:0}#ts-reroll button+button{margin-left:6px}#ts-dice-head{display:block;font:800 16px Orbitron,sans-serif;text-transform:uppercase}" +
-      "#ts-dice #ts-roll-push-slot button{background:#111;color:#fff;min-height:44px;padding:0 14px}.ts-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}.ts-line>:first-child{width:64px}.ts-line select,.ts-line input{flex:1;min-width:0}.ts-line b{min-width:24px;text-align:center}#ts-dice-style-line>:first-child{width:auto}#ts-dice-style-line>span:last-child{flex:1;min-width:0;padding-left:4px}" +
-      "#ts-roll-show-label{display:flex;align-items:center;gap:6px;margin-left:8px}#ts-dice #ts-roll-shown{flex:none;min-width:20px;min-height:20px;margin:0}#ts-dice-tray:not([hidden])~div>#ts-roll-npc-how{display:none}#ts-dice #ts-dice-talent{width:100%;margin-top:6px}#ts-dice summary{cursor:pointer;min-height:32px;padding-top:8px;font-weight:600}#ts-dice-set{float:right;font-weight:400;max-width:190px;text-align:right}" +
+      "#ts-dice #ts-roll-push-slot button{background:#111;color:#fff;min-height:44px;padding:0 14px}.ts-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}.ts-line>:first-child{width:64px}.ts-line select,.ts-line input{flex:1;min-width:0}.ts-line b{min-width:24px;text-align:center}" +
+      // At rest the panel is one row, Style beside the folded options, so that it covers little of the sheet on a phone.
+      "#ts-dice-row{display:flex;flex-wrap:wrap;align-items:center;column-gap:14px}#ts-dice-row .ts-line{margin-top:0}#ts-dice-options .ts-line{margin-top:6px}#ts-dice-style-line>:first-child{width:auto}#ts-dice-style-line.ts-none>:not(:first-child),#ts-dice-set.ts-standard{display:none}#ts-dice-options{flex:1;min-width:110px}#ts-dice-options[open],#ts-dice-options:has(#ts-dice-set:not(.ts-standard)){flex-basis:100%}" +
+      "#ts-dice #ts-dice-style-note,#ts-dice #ts-dice-how{padding:4px 0}@media (max-width:1279px){#ts-dice:not(:has(#ts-dice-options[open]))>#ts-dice-how{display:none}}" +
+      "#ts-roll-show-label{display:flex;align-items:center;gap:6px;margin-left:8px}#ts-dice #ts-roll-shown{flex:none;min-width:20px;min-height:20px;margin:0}#ts-dice-tray:not([hidden])~div>#ts-roll-npc-how{display:none}#ts-dice #ts-dice-talent{width:100%;margin-bottom:4px}#ts-dice summary{cursor:pointer;min-height:36px;padding-top:10px;font-weight:600}#ts-dice-set{float:right;font-weight:400;max-width:190px;text-align:right}" +
       "#ts-dice p{margin:0;font-size:12px}#ts-dice #ts-dice-tray:not([hidden])+#ts-dice-how,#ts-push-cost{display:none}#ts-dice-out:has(.ts-roll-push)+#ts-push-cost{display:block;padding-bottom:8px}" + // each line only while it helps
       "@media screen{body.ts-dice-on{padding-bottom:380px}}@media screen and (min-width:1280px){body.ts-dice-on{padding-right:346px}body.ts-dice-on .bar{margin-right:-346px}}@media print{#ts-dice{display:none!important}}"));
     var p = el("aside", null, { id: "ts-dice", "aria-label": "Dice" });
@@ -1147,12 +1150,15 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     // Always in view, outside the folded options: players looked for it when about to press a skill.
     var style = stepper("Style", "style", 0, MAX_STYLE_SPEND);
     style.id = "ts-dice-style-line";
-    style.append(el("span", null, { id: "ts-dice-style-note" }));
+    // Above the buttons, so that they stay under the finger when it appears.
+    var note = el("p", "", { id: "ts-dice-style-note" });
+    var row = el("div", null, { id: "ts-dice-row" });
+    row.append(style, options);
     var talent = el("button", "", { type: "button", id: "ts-dice-talent" });
     talent.addEventListener("click", spendOnTalent);
-    p.append(tray, how, free, style, talent, options);
+    p.append(tray, how, free, note, talent, row);
     document.body.appendChild(p);
-    dice = { panel: p, tray: tray, box: box, head: head, detail: detail, push: push, again: again, free: free, label: label, freeA: freeA, freeB: freeB, options: options, set: set, shoot: shoot, melee: melee, thrown: thrown, drive: drive, swap: swap, datalink: datalink, passive: passive, helperButtons: helperButtons, clear: clear, weapons: weapons, talent: talent, cost: cost, weapon: weapon, shown: shown, style: style };
+    dice = { panel: p, tray: tray, box: box, head: head, detail: detail, push: push, again: again, free: free, label: label, freeA: freeA, freeB: freeB, options: options, set: set, shoot: shoot, melee: melee, thrown: thrown, drive: drive, swap: swap, datalink: datalink, passive: passive, helperButtons: helperButtons, clear: clear, weapons: weapons, talent: talent, cost: cost, weapon: weapon, shown: shown, style: style, note: note };
     dice.how = how;
     next = newOptions();
     showOptions();
@@ -1164,7 +1170,10 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var has = freeRoll ? 0 : styleBoxes(true).length, set = [];
     next.style = Math.min(next.style, has);
     document.getElementById("ts-dice-style-up").disabled = next.style >= Math.min(has, MAX_STYLE_SPEND);
-    document.getElementById("ts-dice-style-note").textContent = !has ? "This character has no Style to spend." : next.style === has && has < MAX_STYLE_SPEND ? "That is all the Style you have: 1 success each, but no push." : "Set before rolling: 1 success each, but no push.";
+    dice.style.classList.toggle("ts-none", !has);
+    dice.style.firstChild.textContent = has ? "Style" : "No Style to spend";
+    dice.note.hidden = !next.style;
+    dice.note.textContent = (next.style === has && has < MAX_STYLE_SPEND ? "That is all the Style you have: " : "Style: ") + "1 success each, but no push.";
     // Once some Style is set, so that the idle panel stays small. A solo character's Style for a talent is spent in the
     // journal's Crew panel, where the system's Edge is.
     dice.talent.hidden = freeRoll || !!link.journal || !next.style;
@@ -1183,11 +1192,11 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       if (next.datalink) set.push("Hacking D" + next.datalink);
     }
     if (next.helpers.length) set.push("Helpers " + next.helpers.map(function (n) { return "D" + n; }).join(" "));
-    if (next.style) set.push(next.style + " Style");
     if (next.passive) set.push("Passive");
     dice.passive.checked = next.passive;
     dice.shown.checked = next.shown;
     dice.set.textContent = set.join(", ") || "Standard";
+    dice.set.classList.toggle("ts-standard", !set.length);
     document.getElementById("ts-dice-steps").textContent = (next.steps > 0 ? "+" : "") + next.steps;
     document.getElementById("ts-dice-style").textContent = next.style;
     dice.helperButtons.forEach(function (b) { b.disabled = next.helpers.length >= MAX_HELPERS; });
