@@ -110,6 +110,17 @@ describe("a backup file", () => {
     expect((await api("GET", "")).body.seq).toBe(before.seq);
   });
 
+  it("keeps each debrief with its character", async () => {
+    const { api, job, member } = await played();
+    const { openEventId } = (await api("GET", "")).body;
+    await api("POST", `/queries/${openEventId}/accept`);
+    await api("POST", `/jobs/${job.id}/finish`);
+    expect((await api("POST", `/jobs/${job.id}/debrief`, { members: [{ id: member, ap: [0], rep: [] }] })).status).toBe(201);
+    const now = (await opener((await restore((await api("GET", "/backup")).body)).body.link)("GET", "")).body;
+    expect(now.crew[0].id).not.toBe(member);
+    expect(now.events.at(-1)).toMatchObject({ kind: "debrief", data: { members: [{ id: now.crew[0].id, name: "Reyes" }] } });
+  });
+
   it("is only for the solo list, and nothing but a sound backup is taken", async () => {
     const { api } = await played();
     const file = (await api("GET", "/backup")).body;

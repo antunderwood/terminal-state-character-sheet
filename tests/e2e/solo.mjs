@@ -265,7 +265,9 @@ await jobDo('choice','target');o.once=!id('choice').querySelector('[data-job="ta
 o.secret=!/bait/.test(id('log').textContent);o.quiet=id('lie-now').hidden;
 if(!id('edge-empty').hidden){id('edge-empty').click();await w(800)}
 id('scene-name').value='The gate';id('close-scene').click();id('close-done').click();await w(800);document.querySelector('#next button.main').click();await w(800);id('check').click();await ask(id('question').value,'even',4);await act('accept');if(id('roll').open)id('roll').close();
-o.strain=!id('lie-now').hidden;id('lie-wait').click();o.waits=id('lie-now').hidden;await jobDo('job','surface');o.out=newest();await jobDo('job','finish');o.done=newest();o.again=!!id('job').querySelector('[data-job="offer"]');o.pay=id('job').textContent;const f=id('job').querySelector('form');f.querySelectorAll('details')[0].querySelectorAll('[data-kind="ap"]').forEach((x,i)=>{if(i<2)x.click()});f.querySelector('[data-kind="rep"][data-row="7"]').click();await jobDo('job','debrief');o.debrief=newest();`, page);
+o.strain=!id('lie-now').hidden;id('lie-wait').click();o.waits=id('lie-now').hidden;await jobDo('job','surface');o.out=newest();await jobDo('job','finish');o.done=newest();o.again=!!id('job').querySelector('[data-job="offer"]');o.pay=id('job').textContent;const f=id('job').querySelector('form');f.querySelectorAll('details')[0].querySelectorAll('[data-kind="ap"]').forEach((x,i)=>{if(i<2)x.click()});f.querySelector('[data-kind="rep"][data-row="7"]').click();await jobDo('job','debrief');o.debrief=newest();
+const next=id('job').querySelector('.advance');o.next=next.offsetParent&&next.innerText.replace(/\\s+/g,' ');o.focus=id('job').contains(document.activeElement);const to=x=>[...x.querySelectorAll('a')].map(a=>new URL(a.href).hash.split('character=')[1]).join();o.sheets=to(next);o.links=to(cards().at(-1));o.crew=(await server('GET','')).crew.map(c=>c.id).join();`, page);
+  const marking = await dump(made.hash, PRE + "o.next=!!id('job').querySelector('.advance')?.offsetParent;o.key=id('job-key').textContent;", page);
   check("a job offer is rolled, and its target once more", job.asks === 7 && job.offer === "INFILTRATE / LIABILITY" && /The Hollows/.test(job.told) && job.once, job);
   check("taking the job rolls the lie, sets the meters and notes the client", /The job is bait/.test(job.lie) && job.meters === "02" && /Meters set for The Hollows: Surveillance 0, Survival 2\./.test(job.taken) && job.cast, job);
   check("the lie is held until the job strains, then comes out", job.secret && job.quiet && job.strain && job.waits && /The lie surfaces.*bait/.test(job.out), job);
@@ -273,11 +275,14 @@ o.strain=!id('lie-now').hidden;id('lie-wait').click();o.waits=id('lie-now').hidd
 
   check("the debrief counts each character's yes answers", /It is not Creds, so ask PROXIE/.test(job.pay) && /<b>Vesper<\/b>: AP \+2, Rep -1\. Okoro: AP 0, Rep 0/.test(job.debrief), job);
 
+  check("the debrief leads to every sheet, with what to mark there and what AP buys", /Next: advancement/i.test(job.next) && /<b>Vesper<\/b> AP \+2, Rep -1 Open sheet Okoro AP 0, Rep 0 Open sheet/i.test(job.next) && /5 AP buys one advance/.test(job.next) && job.focus && job.crew.includes(",") && job.sheets === job.crew && job.links === job.crew, job);
+  check("it is still there on coming back from a sheet", marking.next && marking.key === "AP and Rep to mark", marking);
+
   // Closing: what happened moves the meters. Then a downtime scene brings one down, and empties the Edge.
   const close = await dump(made.hash, PRE + `
 id('close-scene').click();o.noJob=id('ended-line').hidden;o.oneDrop=id('closing-triggers').textContent.includes('Laying low')&&!id('closing-triggers').firstChild.open;const box=(m,r)=>id('closing-triggers').querySelector('[data-meter="'+m+'"][data-row="'+r+'"]');box('surveillance',2).click();o.sum=id('closing-sum').textContent;id('close-done').click();await w(800);o.closed=newest();o.step=document.querySelector('[aria-current]').textContent;
 document.querySelector('[data-edge="1"]').click();const scenes=async()=>(await server('GET','')).events.filter(e=>e.kind==='scene').length,had=await scenes();
-id('scene-name').value='The bathhouse';id('downtime').click();const go=document.querySelector('#next button.main');go.click();go.click();await w(1500);o.started=await scenes()-had;o.title=id('title').textContent;o.why=id('check-now').textContent;o.early=id('quiet').hidden;
+id('scene-name').value='The bathhouse';id('downtime').click();const go=document.querySelector('#next button.main');go.click();go.click();await w(1500);o.started=await scenes()-had;o.title=id('title').textContent;o.marked=!id('job').querySelector('.advance')&&id('job-key').textContent;o.why=id('check-now').textContent;o.early=id('quiet').hidden;
 own(true);id('check').click();await ask(id('question').value,'even',9);id('continue').click();await w(100);o.offered=!id('quiet').hidden;
 id('quiet-typed').querySelector('input').value=6;id('quiet-go').click();await w(50);await settled();o.quiet=newest();o.once=id('quiet').hidden;if(id('roll').open)id('continue').click();
 id('close-scene').click();box('surveillance',22).click();box('survival',18).click();id('close-done').click();await w(800);o.rest=newest();o.edge=id('edge').textContent;`, page);
@@ -285,6 +290,7 @@ id('close-scene').click();box('surveillance',22).click();box('survival',18).clic
   check("a downtime scene takes one recovery and empties the Edge after a job", /: The bathhouse \/\/ downtime$/.test(close.title) && /Survival 2 to 1/.test(close.rest) && !/Surveillance/.test(close.rest) && close.edge === "0", close);
 
   check("pressing Start twice, with a meter still to save, starts one downtime scene", close.started === 1 && /downtime$/.test(close.title), close);
+  check("the next scene puts the advancement step away", close.marked === "none", close);
   check("the Check says why downtime needs it too", /even rest can go sideways/.test(close.why), close);
   check("a downtime scene offers one event roll after its Check, and tells it in the story", close.early && close.offered && /Bathhouse Break/.test(close.quiet) && /Steam and silence/.test(close.quiet) && close.once, close);
 
