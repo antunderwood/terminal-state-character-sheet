@@ -7,7 +7,7 @@ import { handlePush, handleRolls, purgeRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
 import { handleSolo, isSoloPath, rerollOnSheet, serveSoloPage, soloCharacter, tellRoll } from "./solo";
 import { handleAccount, purgeSignIn, savedCampaignId, saveStatement, sessionEmail } from "./account";
-import { handleTable, isTablePath, listCharacters } from "./table";
+import { handleTable, isTablePath, listCharacters, spendStyle } from "./table";
 import { GROUP_POINTS, testPointsOn } from "./test-points";
 import { hashToken, newToken } from "./tokens";
 import { DAY_MS, RETENTION_DAYS, handleTrash, isTrashRoute, purgeTrash } from "./trash";
@@ -427,6 +427,10 @@ export default {
       if (caller instanceof Response) return caller;
       const response = await handleRolls(request, env, caller);
       return caller.kind === "edit" && caller.solo && request.method === "POST" ? tellRoll(env, caller, response) : response;
+    }
+    if (pathname === "/api/style" && request.method === "POST") {
+      const caller = await identify(request, env);
+      return caller instanceof Response ? caller : spendStyle(request, env, caller);
     }
     const pushRoll = /^\/api\/rolls\/([A-Za-z0-9-]+)\/push$/.exec(pathname);
     if (pushRoll) {
