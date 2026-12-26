@@ -1,6 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { purgeSignIn } from "../src/account";
+import { makeCampaign } from "./referee";
 
 const ORIGIN = "https://terminal-state.test";
 const tokenOf = (link: string) => new URL(link).hash.replace(/^#[a-z]+=/, "");
@@ -45,7 +46,7 @@ function api(method: string, path: string, who: Who = {}, body?: object) {
 }
 const json = async (res: Promise<Response>) => (await res).json() as Promise<any>;
 async function newCampaign(who: Who = {}, name = "Neon Rain") {
-  const body = await json(api("POST", "/api/campaigns", who, { name }));
+  const body = who.cookie ? await json(api("POST", "/api/campaigns", who, { name })) : await makeCampaign(name);
   return { gm: tokenOf(body.gmLink), join: tokenOf(body.joinLink) };
 }
 async function newAdventure(who: Who = {}) {
@@ -70,13 +71,13 @@ const later = (ms: number) => vi.useFakeTimers({ toFake: ["Date"], now: Date.now
 
 describe("Signing in", () => {
   it("emails a link that signs the browser in", async () => {
-    expect(await session()).toEqual({ available: true, email: null, solo: false, saved: [] });
+    expect(await session()).toEqual({ available: true, email: null, solo: false, referee: false, saved: [] });
     expect((await ask(" Ada@Example.com ")).status).toBe(202);
     expect(mails.map((m) => m.to)).toEqual([["ada@example.com"]]);
     const res = await api("POST", "/api/sign-in", { token: mailToken(mails[0]) });
     const set = res.headers.get("set-cookie")!;
     for (const part of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/"]) expect(set).toContain(part);
-    expect(await session(set.split(";")[0])).toEqual({ available: true, email: "ada@example.com", solo: true, saved: [] });
+    expect(await session(set.split(";")[0])).toEqual({ available: true, email: "ada@example.com", solo: true, referee: true, saved: [] });
   });
 
   it("the emailed link works once, for 15 minutes", async () => {
@@ -202,6 +203,31 @@ describe("Opening what is saved", () => {
     expect((await session(eve)).solo).toBe(false);
     expect(await start(eve)).toBe(403);
     expect(await start(await signIn("ada@example.com"))).toBe(201);
+  });
+
+  it("lets only listed addresses create a Campaign, and leaves the Campaigns others already have alone", async () => {
+    const create = (cookie?: string) => api("POST", "/api/campaigns", { cookie }, { name: "Neon Rain" });
+    const count = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM campaign").first<{ n: number }>())!.n;
+    const { gm, join } = await newCampaign();
+    const before = await count();
+    expect((await create()).status).toBe(401);
+    const eve = await signIn("eve@example.com", gm);
+    expect((await session(eve)).referee).toBe(false);
+    const refused = await create(eve);
+    expect(refused.status).toBe(403);
+    expect(await json(Promise.resolve(refused))).toEqual({ error: "This email address is not on the list of Referees. Ask whoever runs this site to add it" });
+    // The secret Referee link of an older Campaign does not let its holder create another.
+    expect((await api("POST", "/api/campaigns", { token: gm, cookie: eve }, { name: "Neon Rain" })).status).toBe(403);
+    expect(await count()).toBe(before);
+
+    expect((await api("GET", "/api/roster", { cookie: eve, campaign: (await session(eve)).saved[0].id })).status).toBe(200);
+    expect((await api("POST", "/api/join", { token: join })).status).toBe(201);
+
+    // Being a Referee does not open solo play; being on the solo list is enough for both.
+    const referee = await signIn("referee@example.com");
+    expect(await session(referee)).toMatchObject({ solo: false, referee: true });
+    expect((await create(referee)).status).toBe(201);
+    expect((await create(await signIn("ada@example.com"))).status).toBe(201);
   });
 
   it("does not open a group Campaign as solo", async () => {

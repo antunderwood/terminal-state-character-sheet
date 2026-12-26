@@ -2,6 +2,7 @@ import { createExecutionContext, createScheduledController, waitOnExecutionConte
 import { env, exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
+import { makeCampaign } from "./referee";
 
 const ORIGIN = "https://terminal-state.test";
 const DAY = 86_400_000;
@@ -16,10 +17,7 @@ async function api(method: string, path: string, token?: string, body?: object) 
 }
 
 async function newCampaign() {
-  const body = (await (await api("POST", "/api/campaigns", undefined, { name: "Neon Rain" })).json()) as {
-    gmLink: string;
-    joinLink: string;
-  };
+  const body = await makeCampaign();
   return { gm: tokenOf(body.gmLink), join: tokenOf(body.joinLink) };
 }
 

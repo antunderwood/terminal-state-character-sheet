@@ -1,5 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { makeCampaign } from "./referee";
 
 const ORIGIN = "https://terminal-state.test";
 const tokenOf = (link: string) => new URL(link).hash.replace(/^#[a-z]+=/, "");
@@ -13,7 +14,7 @@ async function api(method: string, path: string, token?: string, body?: object) 
   return { status: res.status, body: (await res.json()) as Record<string, any> };
 }
 async function newCampaign() {
-  const { body } = await api("POST", "/api/campaigns", undefined, { name: "Neon Rain" });
+  const body = await makeCampaign();
   return { gm: tokenOf(body.gmLink), join: tokenOf(body.joinLink), joinLink: body.joinLink as string };
 }
 const shownLink = async (gm: string) => (await api("GET", "/api/campaign", gm)).body.joinLink;

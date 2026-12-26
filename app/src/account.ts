@@ -36,8 +36,12 @@ export async function sessionEmail(request: Request, env: Env): Promise<string |
   return row?.email ?? null;
 }
 
-// Whether an address may start solo adventures. SOLO_EMAILS holds them, split by commas, semicolons or spaces.
-export const maySolo = (env: Env, email: string) => (env.SOLO_EMAILS ?? "").toLowerCase().split(/[\s,;]+/).includes(email);
+// Lists of addresses are split by commas, semicolons or spaces.
+const listed = (list: string | undefined, email: string) => (list ?? "").toLowerCase().split(/[\s,;]+/).includes(email);
+// Whether an address may start solo adventures.
+export const maySolo = (env: Env, email: string) => listed(env.SOLO_EMAILS, email);
+// Whether an address may create group Campaigns. Everyone who may start solo adventures may.
+export const mayReferee = (env: Env, email: string) => maySolo(env, email) || listed(env.REFEREE_EMAILS, email);
 
 // The Campaign or adventure named in x-campaign, if it is saved to the signed-in address. Naming it in a
 // header, not only the path, also keeps other sites out: a browser will not send it for them.
@@ -180,7 +184,7 @@ async function signOut(request: Request, env: Env): Promise<Response> {
 async function describeSession(request: Request, env: Env): Promise<Response> {
   const available = Boolean(env.RESEND_API_KEY);
   const email = await sessionEmail(request, env);
-  if (!email) return Response.json({ available, email: null, solo: false, saved: [] });
+  if (!email) return Response.json({ available, email: null, solo: false, referee: false, saved: [] });
   const { results } = await env.DB.prepare(
     "SELECT campaign.id AS id, campaign.name AS name, CASE WHEN solo_adventure.campaign_id IS NULL THEN 'campaign' ELSE 'solo' END AS kind, " +
       "campaign.created_at AS createdAt, party_view AS partyView, archived_at AS archivedAt, campaign.deleted_at AS deletedAt, " +
@@ -189,7 +193,7 @@ async function describeSession(request: Request, env: Env): Promise<Response> {
   )
     .bind(email)
     .all<{ partyView: number }>();
-  return Response.json({ available, email, solo: maySolo(env, email), saved: results.map((c) => ({ ...c, partyView: c.partyView === 1 })) });
+  return Response.json({ available, email, solo: maySolo(env, email), referee: mayReferee(env, email), saved: results.map((c) => ({ ...c, partyView: c.partyView === 1 })) });
 }
 
 // ---- Saving a Campaign or adventure to an address ----

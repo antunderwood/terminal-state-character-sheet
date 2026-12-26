@@ -213,23 +213,34 @@ export const START_SCRIPT = `
       });
       return items.length ? list("Continue on this device", items) : [];
     }
+    // Runs what makes a Campaign, or says why this person cannot. The server decides; this saves filling in a form first.
+    function asReferee(s, run) {
+      return function () {
+        if (s.referee) return run();
+        say(s.email ? s.email + " is not on the list of Referees. Ask whoever runs this site to add it. Campaigns you already have still work."
+          : s.available ? "New Campaigns are for invited Referees. Sign in first, with your invited email."
+          : "New Campaigns need sign-in by email, which is not set up on this site. Referee links you already have still work.");
+        var input = page.querySelector(".ts-signin input");
+        if (input) input.focus();
+      };
+    }
     function starters(s) {
       var create = el("button", "Create", { type: "button", "aria-label": "Create a Campaign" });
-      create.addEventListener("click", openCreate);
+      create.addEventListener("click", asReferee(s, openCreate));
       var sheet = el("button", "Open", { type: "button", "aria-label": "Open a blank sheet" });
       sheet.addEventListener("click", closeStart);
       return list(s.saved.length ? "Start something new" : "Start here", [
-        item("Run a Campaign", "Be the Referee (GM) for a group. You get a link to invite your players.", create),
+        item("Run a Campaign", "Be the Referee (GM) for a group. You get a link to invite your players. New ones are for invited Referees.", create),
         item("Play solo", "A PROXIE adventure for one. PROXIE answers your yes or no questions when there is no one else to ask. New ones are for invited players.", el("a", "Start", { "class": "go", href: "/solo", "aria-label": "Play solo" })),
         item("Use the sheet on its own", "Fill in, save to a file or print. Nothing is stored online.", sheet)
       ]);
     }
     // Ready-made Campaigns, on staging only (ADR 0015). Each step is what a Referee's or player's page would send.
-    function testPoints() {
+    function testPoints(s) {
       if (!window.TSGroupPoints) return [];
       return list("Test points (staging only)", window.TSGroupPoints.map(function (point) {
         var make = el("button", "Make it", { type: "button", "aria-label": "Make " + point.name });
-        make.addEventListener("click", function () {
+        make.addEventListener("click", asReferee(s, function () {
           var links = {}, added = 0, campaign, name = "Test: " + point.name;
           make.disabled = true;
           accountCall("POST", "campaigns", {}, { name: name }).then(function (c) {
@@ -243,7 +254,7 @@ export const START_SCRIPT = `
               });
             }, Promise.resolve());
           }).then(function () { location.href = "/" + new URL(campaign.gmLink).hash; }, function (e) { make.disabled = false; say(e.message + "."); });
-        });
+        }));
         return item(point.name, point.try, make);
       }));
     }
@@ -274,7 +285,7 @@ export const START_SCRIPT = `
       s.saved.forEach(function (t) {
         if (!t.archivedAt && !t.deletedAt && t.id !== c.campaignId) to.append(el("option", t.name + (t.kind === "solo" ? " (solo)" : ""), { value: t.id, "data-kind": t.kind }));
       });
-      to.append(el("option", "A new Campaign", { value: "new", "data-kind": "campaign" }));
+      if (s.referee) to.append(el("option", "A new Campaign", { value: "new", "data-kind": "campaign" }));
       if (s.solo) to.append(el("option", "A new solo adventure", { value: "new", "data-kind": "solo" }));
       if (c.kind !== "shelf") to.append(el("option", "My characters, not in a campaign", { value: "shelf", "data-kind": "shelf" }));
       toLabel.append(to);
@@ -362,7 +373,7 @@ export const START_SCRIPT = `
         var li = item(name, aboutCharacter(c, shelf ? null : el("a", c.campaign, { href: campaignHref(c.kind, c.campaignId) })), openLink((c.name || "unnamed character") + (shelf ? "" : " in " + c.campaign), shelf ? "/#mine=" + c.id : (c.kind === "solo" ? "/#id=" : "/#campaign=") + c.campaignId + "&character=" + c.id));
         var put = el("button", "Copy or move", { type: "button", "class": "small", "aria-label": "Copy or move " + name + (shelf ? "" : " from " + c.campaign) });
         put.addEventListener("click", function () { placeCharacter(c, s); });
-        li.append(put);
+        if (!shelf || s.referee || s.saved.some(function (t) { return !t.archivedAt && !t.deletedAt; })) li.append(put); // else there is nowhere to put it
         if (!shelf) return li; // the others are deleted where they are played
         var del = el("button", "Delete", { type: "button", "class": "small", "aria-label": "Delete " + name });
         del.addEventListener("click", function () {
@@ -399,12 +410,12 @@ export const START_SCRIPT = `
       }
       var signIn = s.email || !s.available ? [] : [el("h2", "Sign in"), el("p", "For Referees and solo players: open what you have saved, on any device. There is no password. New here? The same link sets you up."), signInForm()];
       var player = el("p", "Joining someone's Campaign? Open the link your Referee sent you. You do not need to sign in.");
-      main.replaceChildren.apply(main, [said].concat(s.email ? [] : player, recent(), savedList(s), characters(s), signIn, starters(s), testPoints()));
+      main.replaceChildren.apply(main, [said].concat(s.email ? [] : player, recent(), savedList(s), characters(s), signIn, starters(s), testPoints(s)));
     }
     accountCall("GET", "session").then(show, function () {
       said.hidden = false;
       said.textContent = "Could not check whether you are signed in. Reload the page to try again.";
-      show({ available: false, email: null, saved: [] });
+      show({ available: false, email: null, referee: true, saved: [] }); // not known, so the server answers
     });
   }
 

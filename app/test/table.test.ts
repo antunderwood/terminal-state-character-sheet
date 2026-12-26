@@ -2,6 +2,7 @@ import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it } from "vitest";
 import { setRandomSource } from "../src/rolls";
 import { GROUP_POINTS } from "../src/test-points";
+import { makeCampaign } from "./referee";
 
 const ORIGIN = "https://terminal-state.test";
 const tokenOf = (link: string) => new URL(link).hash.replace(/^#[a-z]+=/, "");
@@ -24,7 +25,7 @@ const read = async (gm: string) => (await (await api("GET", "/api/table", gm)).j
 const change = async (gm: string, body: object) => (await (await api("PATCH", "/api/table", gm, body)).json()) as Table;
 
 async function newCampaign() {
-  const made = (await (await api("POST", "/api/campaigns", undefined, { name: "Neon Rain" })).json()) as { gmLink: string; joinLink: string };
+  const made = await makeCampaign();
   return { gm: tokenOf(made.gmLink), join: tokenOf(made.joinLink) };
 }
 async function newCharacter(gm: string, sheet: object) {

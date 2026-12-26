@@ -1,6 +1,6 @@
 // Browser checks for creating a Campaign from the bare address: node tests/e2e/create-campaign.mjs
 // (needs Chrome and npm install in app/).
-import { start, stop, dump, api, check, finish, tokenOf } from "./lib.mjs";
+import { start, stop, dump, api, asReferee, campaign, check, finish, tokenOf } from "./lib.mjs";
 
 const PRE = `const w=ms=>new Promise(r=>setTimeout(r,ms));
 const calls=[];const realFetch=window.fetch;
@@ -14,6 +14,11 @@ const badge=()=>document.getElementById('ts-host-status');`;
 
 await start();
 try {
+  // 0. Signed out, Create says what to do and opens no form.
+  const refused = await dump("", PRE + `await w(500);newCampaign();await w(100);o.opened=open();o.said=document.querySelector('#ts-start [role=status]').textContent;`);
+  check("signed out, Create says a Campaign needs signing in", !refused.opened && /New Campaigns need sign-in/.test(refused.said), refused);
+  asReferee();
+
   // 1. The bare address offers to create a Campaign, and the form does it.
   const created = await dump("", PRE + `
 await w(500);
@@ -61,8 +66,8 @@ o.reopened=startPage();
   check("the not-connected badge goes back to the start page", /Not connected/.test(dismissed.badge) && dismissed.reopened, dismissed);
 
   // 3. With a link in the address there is no start page.
-  const other = await api("POST", "/api/campaigns", null, { name: "E2E has link" });
-  const withLink = await dump("#gm=" + tokenOf(other.body.gmLink), PRE + `
+  const other = await campaign("E2E has link");
+  const withLink = await dump("#gm=" + other.gm, PRE + `
 await w(1200);
 o.dialog=open()||startPage();o.badgeText=badge().textContent;
 `);

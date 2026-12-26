@@ -1,12 +1,13 @@
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { cookieFor } from "./referee";
 
 const ORIGIN = "https://terminal-state.test";
 
-async function createCampaign(name = "Neon Rain") {
+async function createCampaign(name = "Neon Rain", email = "referee@example.com") {
   const res = await exports.default.fetch(`${ORIGIN}/api/campaigns`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", cookie: await cookieFor(email) },
     body: JSON.stringify({ name }),
   });
   return { res, body: (await res.json()) as { name: string; gmLink: string; joinLink: string } };
@@ -25,7 +26,7 @@ describe("creating a Campaign", () => {
 
   it("rejects a missing or blank name", async () => {
     expect((await createCampaign("   ")).res.status).toBe(400);
-    const res = await exports.default.fetch(`${ORIGIN}/api/campaigns`, { method: "POST", body: "{}" });
+    const res = await exports.default.fetch(`${ORIGIN}/api/campaigns`, { method: "POST", headers: { cookie: await cookieFor("referee@example.com") }, body: "{}" });
     expect(res.status).toBe(400);
   });
 });
