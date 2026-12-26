@@ -35,7 +35,7 @@ const shown = ({ metersOn, surveillance, survival, card, ...rest }: State) => ({
 
 async function show(env: Env, campaignId: string): Promise<Response> {
   const state = (await env.DB.prepare(`SELECT ${STATE} FROM campaign WHERE id = ?`).bind(campaignId).first<State>())!;
-  const [characters, rolls] = await Promise.all([listCharacters(env, campaignId), recentRolls(env, campaignId, SHOWN_ROLLS, state.sessionAt ?? 0)]);
+  const [characters, rolls] = await Promise.all([listCharacters(env, campaignId), recentRolls(env, campaignId, SHOWN_ROLLS, true, state.sessionAt ?? 0)]);
   return Response.json({ ...shown(state), characters, rolls });
 }
 
@@ -147,6 +147,10 @@ export async function spendStyle(request: Request, env: Env, caller: RollCaller)
   await addEdge(env, caller.campaignId, style as number).run();
   return new Response(null, { status: 204 });
 }
+
+// Takes Edge for what the Referee buys. False, and nothing taken, without enough.
+export const takeEdge = async (env: Env, campaignId: string, cost: number): Promise<boolean> =>
+  (await env.DB.prepare("UPDATE campaign SET table_edge = table_edge - ?1 WHERE id = ?2 AND table_edge >= ?1").bind(cost, campaignId).run()).meta.changes > 0;
 
 // The statement that gives the Referee Edge equal to the Style a player spent (core p.257), run with the roll's own.
 export const addEdge = (env: Env, campaignId: string, style: number) =>

@@ -40,6 +40,14 @@ id('ts-gm-downtime').click();await w(800);o.downtime=document.querySelector('#ts
   check("an encounter card is drawn for 1 Edge, and not without it", cards.can && /♣/.test(cards.card) && cards.edge === "0" && cards.cannot, cards);
   check("a Downtime Event replaces it, and it can be put away", cards.downtime && !/♣/.test(cards.downtime) && cards.gone, cards);
 
+  await api("PATCH", "/api/table", gm, { edge: 2 });
+  const npc = await dump("#gm=" + gm, PRE + `
+id('ts-gm-npc').click();await w(300);id('ts-roll-label').value='Guard';id('ts-roll-free-a').value=id('ts-roll-free-b').value='12';id('ts-roll-free-weapon').value='8';id('ts-roll-go').click();
+for(let i=0;i<150&&!/success|Failed|Mishap/i.test(text('ts-dice-head'));i++)await w(100);o.detail=text('ts-dice-detail');o.push=text('ts-roll-push-slot');await w(3500);
+const row=()=>document.querySelector('#ts-gm-rolls li').textContent;o.row=row();document.querySelector('#ts-gm-rolls .ts-roll-show').click();await w(1500);o.after=row();o.button=!!document.querySelector('#ts-gm-rolls .ts-roll-show');`);
+  const seen = (await api("GET", "/api/rolls", vex.edit)).body.rolls[0];
+  check("a roll for an NPC is the Referee's alone until shown, with a reroll for Edge", /weapon D8/.test(npc.detail) && (/Reroll for 2 Edge/.test(npc.push) || /mishap/i.test(npc.detail)) && /Guard \(only you see this\)/.test(npc.row) && !/only you/.test(npc.after) && !npc.button && seen.label === "Guard", { npc, seen });
+
   const end = await dump("#gm=" + gm, PRE + `
 id('ts-gm-end').click();await w(600);o.crewHidden=!shown('ts-gm-crew');const tick=(k,i,n)=>document.querySelectorAll('#ts-gm-debrief input[data-kind='+k+'][data-row="'+i+'"]')[n].click();
 tick('ap',0,0);tick('ap',1,0);tick('rep',5,0);tick('ap',0,1);o.totals=text('ts-gm-totals');

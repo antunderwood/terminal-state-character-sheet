@@ -11,6 +11,7 @@ export type DieKind = "base" | "accuracy" | "ammo" | "datalink" | "helper" | "pr
 // How a weapon is used, which decides its extra dice (core pp.86, 227, 235, 236).
 export const ATTACKS = ["normal", "rare", "quick", "burst", "called", "auto", "follow"] as const;
 export type Attack = (typeof ATTACKS)[number];
+export const NPC_REROLL = 2; // the Edge it costs the Referee to push an NPC's roll (core p.257)
 export const MAX_STYLE_SPEND = 3; // Doing it With Style (core p.227)
 // Rolls that are not skills: no attribute, no Steps, no push.
 export const CHECKS = ["armor", "firewall", "ammo", "credit"] as const;

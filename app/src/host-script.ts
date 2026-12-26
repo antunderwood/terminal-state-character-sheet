@@ -33,7 +33,7 @@
 import { ARMED_AT, MAX_METER } from "./proxie";
 import { ACCOUNT_SCRIPT, START_SCRIPT } from "./account-script";
 import { RECENT_SCRIPT } from "./recent-script";
-import { CONDITIONS, DIE_SIZES, MAX_FIREWALL, MAX_HELPERS, MAX_STEPS, MAX_STYLE_SPEND } from "./roll";
+import { CONDITIONS, DIE_SIZES, MAX_FIREWALL, MAX_HELPERS, MAX_STEPS, MAX_STYLE_SPEND, NPC_REROLL } from "./roll";
 
 export const HOST_SCRIPT = `<script>
 (function () {
@@ -935,12 +935,12 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     if (request.styleSpent) text += ", " + request.styleSpent + " from Style";
     if (r.ammo) text += ", " + ammoText(r.ammo);
     if (r.passive) text += ", passive (cannot be pushed)";
-    if (r.style > 0) text += ", Style +" + r.style;
-    if (r.push) text += ". " + describePush(r.push);
+    if (r.style > 0 && !entry.npc) text += ", Style +" + r.style;
+    if (r.push) text += ". " + describePush(r.push, entry.npc);
     return text;
   }
   function glitchText(glitch) { return "Glitch: D10" + (glitch.bonus ? " +" + glitch.bonus : "") + " on the table (p.124)"; }
-  function describePush(p) {
+  function describePush(p, npc) {
     // Each die as before -> after, with its kind unless base: D8: 3 -> 7. Kept dice show the same value twice.
     var parts = p.after.map(function (d, i) {
       var was = p.before && p.before[i] ? p.before[i].value : d.value;
@@ -948,8 +948,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     }).join(", ");
     var text = "Pushed: " + parts + "; " + p.successes + (p.successes === 1 ? " success" : " successes") + (p.success ? "" : " (failed)");
     if (p.noIllEffect) text += ", no ill effect";
-    if (p.success && p.surplusSuccesses > 0) text += ", " + p.surplusSuccesses + " surplus " + (p.surplusSuccesses === 1 ? "success" : "successes") + " can buy Style";
-    if (!p.success) text += ", " + (p.condition ? p.condition + " Condition" : "a Condition") + ", Style +" + p.styleGained;
+    if (p.success && p.surplusSuccesses > 0 && !npc) text += ", " + p.surplusSuccesses + " surplus " + (p.surplusSuccesses === 1 ? "success" : "successes") + " can buy Style";
+    if (!p.success && !npc) text += ", " + (p.condition ? p.condition + " Condition" : "a Condition") + ", Style +" + p.styleGained;
     if (p.fumble) text += ", fumble";
     if (p.jam) text += ", jam";
     if (p.glitch) text += ", " + glitchText(p.glitch);
@@ -982,7 +982,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     return !isMishap(r.dice);
   }
   function pushButton(entry, onDone) {
-    var b = el("button", entry.result.push ? "Push again" : "Push", { type: "button", "class": "ts-roll-push" });
+    var b = el("button", entry.npc ? "Reroll for ${NPC_REROLL} Edge" : entry.result.push ? "Push again" : "Push", { type: "button", "class": "ts-roll-push" });
     b.addEventListener("click", function () {
       b.disabled = true;
       api("/api/rolls/" + entry.id + "/push", { method: "POST" }).then(function (res) {
@@ -992,6 +992,19 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         applyToSheet(out.data);
         onDone(out.data);
       }, function () { b.disabled = false; onDone(null, "The push could not be made. Try again."); });
+    });
+    return b;
+  }
+  // A roll for an NPC stays with the Referee until they press this.
+  function showButton(entry, onDone) {
+    var b = el("button", "Show players", { type: "button", "class": "ts-roll-show", "aria-label": "Show players the roll " + entry.label });
+    b.addEventListener("click", function () {
+      b.disabled = true;
+      api("/api/rolls/" + entry.id + "/show", { method: "POST" }).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        entry.hidden = false;
+        onDone();
+      }).catch(function () { b.disabled = false; b.textContent = "Not shown. Try again"; });
     });
     return b;
   }
@@ -1036,11 +1049,11 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   // ---- The dice panel ----
   var dice = null; // the panel's elements, built once
   var next = null; // options for the next roll
-  var freeRoll = false; // the GM's roll with no character
+  var freeRoll = false; // the Referee's roll with no character, for an NPC
   var rolling = 0; // the roll in progress, or 0; a roll whose panel was reset is dropped
   var rollCount = 0;
   var trayReady = null; // a promise of the 3D tray, or of null when it cannot run
-  function newOptions() { return { steps: 0, style: 0, passive: false, helpers: [], shoot: "normal", melee: "normal", thrown: "", drive: "vehicle", swap: "", datalink: next ? next.datalink : "" }; }
+  function newOptions() { return { steps: 0, style: 0, passive: false, helpers: [], shoot: "normal", melee: "normal", thrown: "", drive: "vehicle", swap: "", shown: false, datalink: next ? next.datalink : "" }; }
   function choice(id, options) {
     var s = el("select", null, { id: id });
     options.forEach(function (o) { s.appendChild(el("option", o[1], { value: o[0] })); });
@@ -1068,7 +1081,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       "#ts-dice-tray{position:relative}#ts-dice-box{height:150px;position:relative;overflow:hidden;border:1px solid #111}#ts-dice-box.ts-many{height:210px}#ts-dice-box canvas{display:block}#ts-dice .ts-mishap{border-color:#a00}#ts-dice strong.ts-mishap{color:#a00}" +
       "#ts-dice #ts-dice-hide{position:absolute;right:1px;top:1px;z-index:1;border:0;font-size:18px;background:none}#ts-dice-box[hidden]+#ts-dice-out{padding-right:44px}#ts-dice-out{display:flex;gap:10px;align-items:center;padding:8px 0;min-height:52px}#ts-dice-out>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}#ts-dice-out:has(#ts-roll-pride){display:block}#ts-roll-pride{margin-top:8px}#ts-roll-pride+p{padding:6px 0 10px}#ts-reroll{padding-bottom:8px}#ts-reroll p{padding-bottom:6px}#ts-reroll label{display:flex;align-items:center;gap:8px;padding-bottom:6px}#ts-dice #ts-reroll input{min-height:20px;min-width:20px;margin:0}#ts-reroll button+button{margin-left:6px}#ts-dice-head{display:block;font:800 16px Orbitron,sans-serif;text-transform:uppercase}" +
       "#ts-dice #ts-roll-push-slot button{background:#111;color:#fff;min-height:44px;padding:0 14px}.ts-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}.ts-line>:first-child{width:64px}.ts-line select,.ts-line input{flex:1;min-width:0}.ts-line b{min-width:24px;text-align:center}#ts-dice-style-line>:first-child{width:auto}#ts-dice-style-line>span:last-child{flex:1;min-width:0;padding-left:4px}" +
-      "#ts-dice #ts-dice-talent{width:100%;margin-top:6px}#ts-dice summary{cursor:pointer;min-height:32px;padding-top:8px;font-weight:600}#ts-dice-set{float:right;font-weight:400;max-width:190px;text-align:right}" +
+      "#ts-roll-show-label{display:flex;align-items:center;gap:6px;margin-left:8px}#ts-dice #ts-roll-shown{flex:none;min-width:20px;min-height:20px;margin:0}#ts-dice-tray:not([hidden])~div>#ts-roll-npc-how{display:none}#ts-dice #ts-dice-talent{width:100%;margin-top:6px}#ts-dice summary{cursor:pointer;min-height:32px;padding-top:8px;font-weight:600}#ts-dice-set{float:right;font-weight:400;max-width:190px;text-align:right}" +
       "#ts-dice p{margin:0;font-size:12px}#ts-dice #ts-dice-tray:not([hidden])+#ts-dice-how,#ts-push-cost{display:none}#ts-dice-out:has(.ts-roll-push)+#ts-push-cost{display:block;padding-bottom:8px}" + // each line only while it helps
       "@media screen{body.ts-dice-on{padding-bottom:380px}}@media screen and (min-width:1280px){body.ts-dice-on{padding-right:346px}body.ts-dice-on .bar{margin-right:-346px}}@media print{#ts-dice{display:none!important}}"));
     var p = el("aside", null, { id: "ts-dice", "aria-label": "Dice" });
@@ -1080,10 +1093,10 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var words = el("div", null, { role: "status", id: "ts-roll-result" });
     var head = el("strong", null, { id: "ts-dice-head" });
     var detail = el("span", null, { id: "ts-dice-detail" });
-    var push = el("div", null, { id: "ts-roll-push-slot" });
+    var push = el("div", null, { id: "ts-roll-push-slot" }), cost = el("p", "", { id: "ts-push-cost" });
     words.append(head, detail);
     out.append(words, push);
-    tray.append(hide, box, out, el("p", "Roll again, except accuracy and datalink dice. The new result stands. If it fails, you suffer a Condition and gain 1 Style. Any 1 is a fumble: you lose your next fast action, or your gear jams.", { id: "ts-push-cost" }));
+    tray.append(hide, box, out, cost);
     var again = el("div", null, { id: "ts-reroll" });
     tray.append(again);
     tray.hidden = true;
@@ -1096,7 +1109,11 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var close = el("button", "Close", { type: "button", id: "ts-roll-free-close" });
     close.addEventListener("click", function () { freeRoll = false; resetDice(); showDice(); });
     var free = el("div");
-    free.append(line("Label", "ts-roll-label", label), line("Dice", "ts-roll-free-a", freeA, freeB), line("", null, go, close));
+    var weapon = dieSelect("ts-roll-free-weapon", "none"), shown = el("input", null, { id: "ts-roll-shown", type: "checkbox" });
+    shown.addEventListener("change", function () { next.shown = shown.checked; });
+    var show = el("label", null, { id: "ts-roll-show-label" });
+    show.append(shown, "Show players");
+    free.append(el("p", "For an NPC, or anything else without a sheet. Roll only for what affects a character directly (core p.227). Only you see it, unless you show it.", { id: "ts-roll-npc-how" }), line("Who, what", "ts-roll-label", label), line("Dice", "ts-roll-free-a", freeA, freeB), line("Weapon", "ts-roll-free-weapon", weapon), line("", null, go, close, show));
 
     var options = el("details", null, { id: "ts-dice-options" });
     var summary = el("summary", "Next roll");
@@ -1135,16 +1152,16 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     talent.addEventListener("click", spendOnTalent);
     p.append(tray, how, free, style, talent, options);
     document.body.appendChild(p);
-    dice = { panel: p, tray: tray, box: box, head: head, detail: detail, push: push, again: again, free: free, label: label, freeA: freeA, freeB: freeB, options: options, set: set, shoot: shoot, melee: melee, thrown: thrown, drive: drive, swap: swap, datalink: datalink, passive: passive, helperButtons: helperButtons, clear: clear, weapons: weapons, talent: talent };
+    dice = { panel: p, tray: tray, box: box, head: head, detail: detail, push: push, again: again, free: free, label: label, freeA: freeA, freeB: freeB, options: options, set: set, shoot: shoot, melee: melee, thrown: thrown, drive: drive, swap: swap, datalink: datalink, passive: passive, helperButtons: helperButtons, clear: clear, weapons: weapons, talent: talent, cost: cost, weapon: weapon, shown: shown, style: style };
     dice.how = how;
     next = newOptions();
     showOptions();
     TSSheet.onChange(showStyle);
   }
-  // Style can be set up to what the sheet has left, so this follows every change to the sheet. The GM's free roll has no sheet.
+  // Style can be set up to what the sheet has left, so this follows every change to the sheet. The Referee's roll has no sheet, and NPCs have no Style (core p.257).
   function showStyle() { if (dice) showOptions(); }
   function showOptions() {
-    var has = freeRoll ? MAX_STYLE_SPEND : styleBoxes(true).length, set = [];
+    var has = freeRoll ? 0 : styleBoxes(true).length, set = [];
     next.style = Math.min(next.style, has);
     document.getElementById("ts-dice-style-up").disabled = next.style >= Math.min(has, MAX_STYLE_SPEND);
     document.getElementById("ts-dice-style-note").textContent = !has ? "This character has no Style to spend." : next.style === has && has < MAX_STYLE_SPEND ? "That is all the Style you have: 1 success each, but no push." : "Set before rolling: 1 success each, but no push.";
@@ -1169,20 +1186,21 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     if (next.style) set.push(next.style + " Style");
     if (next.passive) set.push("Passive");
     dice.passive.checked = next.passive;
+    dice.shown.checked = next.shown;
     dice.set.textContent = set.join(", ") || "Standard";
     document.getElementById("ts-dice-steps").textContent = (next.steps > 0 ? "+" : "") + next.steps;
     document.getElementById("ts-dice-style").textContent = next.style;
     dice.helperButtons.forEach(function (b) { b.disabled = next.helpers.length >= MAX_HELPERS; });
     dice.clear.hidden = !next.helpers.length;
   }
-  // The panel shows with the sheet's roll targets, or for the GM's free roll.
+  // The panel shows with the sheet's roll targets, or for the Referee's roll for an NPC.
   function showDice() {
     var on = freeRoll || (rollerOn && modeOn && mode === "play");
     if (on && !dice) buildDice();
     if (!dice) return;
     dice.panel.hidden = !on;
     dice.free.hidden = !freeRoll;
-    dice.how.hidden = freeRoll;
+    dice.how.hidden = dice.style.hidden = freeRoll;
     dice.weapons.hidden = freeRoll;
     document.body.classList.toggle("ts-dice-on", on);
   }
@@ -1247,6 +1265,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   function diceText(list) {
     return list.map(function (d) { return (d.kind === "base" ? "" : (d.kind === "accuracy" ? "weapon" : d.kind) + " ") + "D" + d.size + " = " + d.value; }).join(", ");
   }
+  var NPC_MISHAP = "a PC would take a Condition: for an NPC it is your call";
   function showResult(entry, note) {
     var r = entry.result, p = r.push, q = entry.request;
     var outcome, parts;
@@ -1261,20 +1280,22 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       if (entry.systemEdge != null) parts.push("the system gains " + q.styleSpent + " Edge, now " + entry.systemEdge + (entry.systemEdge >= ${ARMED_AT} ? ": armed" : ""));
       if (q.pressure) parts.push(q.pressure.meter + " " + q.pressure.level + " takes " + stepsText(q.pressure.steps) + " off");
       if (r.zeroDice) parts.push("no dice left, so both D6 must succeed");
-      if (r.style) parts.push((marked ? "" : "gain ") + r.style + " Style from spare Steps" + (marked ? ", now on the sheet" : ""));
+      if (r.style && !entry.npc) parts.push((marked ? "" : "gain ") + r.style + " Style from spare Steps" + (marked ? ", now on the sheet" : ""));
       if (p) {
         if (!p.success && marked) parts.push((takes ? CONDITION[takes] + " and " : "") + p.styleGained + " Style, now on the sheet");
         if (!p.success && marked && !q.attribute) parts.push("take a Condition: the book names none for a vehicle's Mnvr");
-        if (!p.success && !marked) parts.push("take a " + (p.condition ? p.condition + " " : "") + "Condition, and gain " + p.styleGained + " Style");
+        if (!p.success && entry.npc) parts.push(NPC_MISHAP);
+        else if (!p.success && !marked) parts.push("take a " + (p.condition ? p.condition + " " : "") + "Condition, and gain " + p.styleGained + " Style");
         if (p.reliability) parts.push("reliability D" + p.reliability.die + " = " + p.reliability.value + (p.reliability.drops ? ", drops 1 Step" : ", holds"));
         if (p.jam) parts.push("jam: a fast action to clear");
-        if (p.fumble) parts.push("fumble: lose your next fast action");
+        if (p.fumble) parts.push("fumble: lose " + (entry.npc ? "the" : "your") + " next fast action");
         if (p.glitch) parts.push(glitchText(p.glitch));
       } else {
         if (r.ammo) parts.push(ammoText(r.ammo));
         if (mishap) {
           var physical = q.attribute === "body" || q.attribute === "flex";
-          if (marked && takes) parts.push(CONDITION[takes] + ", now on the sheet", "a mishap cannot be pushed");
+          if (entry.npc) parts.push(NPC_MISHAP, "a mishap cannot be rolled again");
+          else if (marked && takes) parts.push(CONDITION[takes] + ", now on the sheet", "a mishap cannot be pushed");
           else parts.push((q.attribute ? "take a " + (physical ? "physical" : "mental") + " Condition" : "take a Condition") + (q.gear ? " or drop the item's reliability 1 Step" : ""), "a mishap cannot be pushed");
         } else if (q.fabricantLowSkill && !q.styleSpent) parts.push("a Fabricant can only push a skill of D8 or better");
       }
@@ -1282,7 +1303,14 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     }
     if (!q.check && q.pride && !r.success) dice.detail.textContent += " Your Pride failed you: remove it, and play a full session before you choose another (p.31).";
     dice.push.textContent = "";
+    dice.cost.textContent = entry.npc ? "The Referee pays ${NPC_REROLL} Edge to roll again for an NPC, except the weapon die (core p.257). The new result stands."
+      : "Roll again, except accuracy and datalink dice. The new result stands. If it fails, you suffer a Condition and gain 1 Style. Any 1 is a fumble: you lose your next fast action, or your gear jams.";
     showReroll(entry);
+    if (entry.npc && link.kind === "gm") {
+      var seenBy = function () { dice.again.replaceChildren(el("p", "Players can see this in the Roll log.")); };
+      if (entry.hidden) dice.again.append(showButton(entry, seenBy), " Only you can see this.");
+      else seenBy();
+    }
     if (canPride(entry)) dice.push.append(prideButton(entry), el("p", "If your Pride fits this moment, roll again with an extra D12, once a session. If it still fails, you lose your Pride."));
     if (!canPush(entry)) return;
     dice.push.appendChild(pushButton(entry, function (pushed, message) {
@@ -1466,10 +1494,13 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   function rollFree() {
     if (rolling) return;
     var label = dice.label.value.trim();
-    if (!label) { refuse("A free roll needs a label."); return; }
+    if (!label) { refuse("Say who or what the roll is for."); return; }
     var sizes = [dice.freeA.value, dice.freeB.value].filter(function (v) { return v !== ""; }).map(Number).sort(function (a, b) { return b - a; });
-    sendRoll(withOptions({ label: label, dice: sizes }));
+    var body = { label: label, dice: sizes, hidden: !next.shown };
+    if (dice.weapon.value) body.accuracyDie = Number(dice.weapon.value);
+    sendRoll(withOptions(body));
   }
+  function rollForNpc() { resetDice(); freeRoll = true; showDice(); showOptions(); dice.label.focus(); }
   function showRollLog() {
     var d = rollDialog("ts-roll-log", "Roll log");
     var note = el("div", null, { id: "ts-roll-log-note", role: "status" });
@@ -1496,6 +1527,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
               load();
             }));
           }
+          if (entry.hidden) li.append(" Only you can see this. ", showButton(entry, load));
           ul.appendChild(li);
         });
         body.appendChild(ul);
@@ -1513,7 +1545,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     rollerOn = true;
     applyTargets();
     barButton("ts-roll-log-btn", "Roll log", showRollLog);
-    if (link.kind === "gm") barButton("ts-roll-free-btn", "Free roll", function () { resetDice(); freeRoll = true; showDice(); showOptions(); dice.label.focus(); });
+    if (link.kind === "gm") barButton("ts-roll-free-btn", "NPC roll", rollForNpc);
   }
 
   // ---- GM dashboard ----
@@ -1546,7 +1578,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       "#ts-gm td,#ts-gm td.num,#ts-gm td:last-child{border:0;padding:2px 0;text-align:left;white-space:normal}#ts-gm td:empty{display:none}#ts-gm td:first-child,#ts-gm td:last-child{flex-basis:100%;font-weight:600}#ts-gm td:last-child button{margin-top:6px}#ts-gm td[data-label]:not(:first-child)::before{content:attr(data-label) ' ';color:#555;font-size:11px}}" +
       "#ts-gm-tabs{display:flex;margin:16px 0;border-bottom:2px solid #111}#ts-gm #ts-gm-tabs button{min-height:44px;min-width:7rem;border-bottom:0}#ts-gm #ts-gm-tabs [aria-pressed=true]{background:#111;color:#fff}" +
       "#ts-gm-gauges{display:flex;flex-wrap:wrap;gap:12px}.ts-gauge{flex:1 1 17rem;border:2px solid #111;padding:10px 14px}.ts-gauge h2{margin:0!important}.ts-gauge p{font-size:12px}.ts-gauge .ts-gm-row{margin:4px 0}.ts-gauge output{font:800 32px/1 Orbitron,sans-serif;min-width:3.5rem;text-align:center}#ts-gm .ts-gauge button{min-width:44px;font-size:16px}" +
-      "#ts-gm-live{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 24px}#ts-gm-crew{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr));gap:12px}" +
+      "#ts-gm-rolls .ts-roll-show{float:right;clear:right;margin:4px 0 0 8px}#ts-gm-npc{margin-bottom:8px}#ts-gm-live{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 24px}#ts-gm-crew{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr));gap:12px}" +
       ".ts-pc{border:1px solid #111;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.ts-pc b{font-size:15px;overflow-wrap:anywhere}.ts-pc small{color:#444}.ts-pc dl{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0}.ts-pc dt{font-size:10px;color:#444}.ts-pc dd{margin:0;font-weight:800;font-size:16px}.ts-pc dd.ts-out{color:#a00}" +
       ".ts-tags{display:flex;flex-wrap:wrap;gap:6px}.ts-tags span{border:1px solid #111;padding:1px 8px;font-size:12px;font-weight:600}.ts-tags .ts-broken{background:#a00;border-color:#a00;color:#fff}.ts-pc header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}" +
       "#ts-gm #ts-gm-rolls li{display:block;border-left:4px solid transparent;padding:6px 0 6px 8px}#ts-gm #ts-gm-rolls li.ts-new{border-left-color:#00aeef;background:#e3f5fd}#ts-gm-rolls strong{float:right;margin-left:8px}#ts-gm-rolls strong.ts-out{color:#a00}#ts-gm-rolls small{display:block;clear:both;color:#444;font-size:12px}" +
@@ -1823,7 +1855,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         var outcome = entry.request.check ? checkOutcome(entry)[0] : n ? n + (n === 1 ? " success" : " successes") : !r.push && isMishap(r.dice) ? "Mishap" : "Failed";
         var li = el("li", null, before && before[entry.id] !== (r.push ? 2 : 1) ? { "class": "ts-new" } : {});
         seen[entry.id] = r.push ? 2 : 1;
-        li.append(el("strong", outcome, !entry.request.check && !n ? { "class": "ts-out" } : {}), el("b", entry.roller), " " + entry.label, el("small", new Date(entry.createdAt).toLocaleTimeString() + " " + describeRoll(entry).slice(start.length)));
+        if (entry.hidden) li.append(showButton(entry, refresh));
+        li.append(el("strong", outcome, !entry.request.check && !n ? { "class": "ts-out" } : {}), el("b", entry.roller), " " + entry.label + (entry.hidden ? " (only you see this)" : ""), el("small", new Date(entry.createdAt).toLocaleTimeString() + " " + describeRoll(entry).slice(start.length)));
         return li;
       }) : [el("li", "No rolls yet this session. They appear here as your players make them.", { "class": "empty" })]);
     }
@@ -1842,7 +1875,9 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     });
     var liveHost = el("div", null, { id: "ts-gm-live" }), crewSide = el("section"), rollSide = el("section"), sessionRow = el("div", null, { "class": "ts-gm-row" }), since = el("span");
     crewSide.append(el("h2", "Characters"), crewHost);
-    rollSide.append(el("h2", "Rolls"), rollsHost);
+    var npc = el("button", "Roll for an NPC", { type: "button", id: "ts-gm-npc" });
+    npc.addEventListener("click", rollForNpc);
+    rollSide.append(el("h2", "Rolls"), npc, rollsHost);
     liveHost.append(crewSide, rollSide);
     sessionRow.append(session, endButton, since);
     table.append(live, sessionRow, debriefHost, gauges, metersLabel, liveHost, cardsHost, scenariosHost);

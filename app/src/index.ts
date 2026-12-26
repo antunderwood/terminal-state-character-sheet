@@ -3,7 +3,7 @@ import { HOST_SCRIPT } from "./host-script";
 import { MAX_SHEET_CHARS, handleOwn, insertCharacter, readImport, shelfCharacter } from "./characters";
 import { summarise } from "./roster";
 import { sheetProblem } from "./sheet-validation";
-import { handlePush, handleRolls, purgeRolls } from "./rolls";
+import { handlePush, handleRolls, handleShow, purgeRolls } from "./rolls";
 import { handleScenarios, isScenarioPath } from "./scenarios";
 import { handleSolo, isSoloPath, rerollOnSheet, serveSoloPage, soloCharacter, tellRoll } from "./solo";
 import { handleAccount, purgeSignIn, savedCampaignId, saveStatement, sessionEmail } from "./account";
@@ -438,6 +438,11 @@ export default {
       if (caller instanceof Response) return caller;
       const response = await handlePush(request, env, caller, pushRoll[1]);
       return caller.kind === "edit" && caller.solo ? tellRoll(env, caller, response) : response;
+    }
+    const showRoll = /^\/api\/rolls\/([A-Za-z0-9-]+)\/show$/.exec(pathname);
+    if (showRoll && request.method === "POST") {
+      const caller = await identify(request, env);
+      return caller instanceof Response ? caller : handleShow(env, caller, showRoll[1]);
     }
     const reroll = /^\/api\/rolls\/([A-Za-z0-9-]+)\/reroll$/.exec(pathname);
     if (reroll) {

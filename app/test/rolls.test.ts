@@ -339,11 +339,11 @@ describe("the roll log", () => {
   it("never includes sheet data", async () => {
     const { gm } = await newCampaign();
     const made = (await (await api("POST", "/api/roster/characters", gm)).json()) as { id: string; editLink: string };
-    await api("PUT", `/api/roster/characters/${made.id}`, gm, { sheet: { _v: 1, name: "Vex", rep: "zzrep", cred: "zzcred", secretnote: "hidden" }, overwrite: true });
+    await api("PUT", `/api/roster/characters/${made.id}`, gm, { sheet: { _v: 1, name: "Vex", rep: "zzrep", cred: "zzcred", secretnote: "unseen" }, overwrite: true });
     const edit = tokenOf(made.editLink);
     const created = await (await api("POST", "/api/rolls", edit, { label: "x", dice: [8], modifier: 0 })).text();
     const listed = await (await api("GET", "/api/rolls", edit)).text();
-    for (const text of [created, listed]) expect(text).not.toMatch(/hidden|secretnote|zzrep|zzcred|"sheet"/);
+    for (const text of [created, listed]) expect(text).not.toMatch(/unseen|secretnote|zzrep|zzcred|"sheet"/);
   });
 
   it("keeps the roller's name as text for the host to render safely", async () => {

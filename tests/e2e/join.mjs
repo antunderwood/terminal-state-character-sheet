@@ -27,7 +27,7 @@ const a=id('ts-roll-log-btn').getBoundingClientRect(),b=id('ts-roll-free-btn').g
   check("the dashboard shows the Join link", (gm.link || "").endsWith("/#join=" + c.join), gm);
   check("a Player who joins appears without a reload", /Late Lee/.test(gm.roster) && /Late Lee joined/.test(gm.status), gm);
   check("a GM link is not remembered on the device", gm.remembered === 0, gm);
-  check("Roll log and Free roll do not overlap", gm.apart === true, gm);
+  check("Roll log and NPC roll do not overlap", gm.apart === true, gm);
 
   // 2. First visit: the Campaign is named, and the character's link is remembered and can be shown again.
   const first = await dump("#join=" + c.join, PRE + `
