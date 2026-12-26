@@ -43,8 +43,8 @@ main{padding:16px}#edge-up{position:fixed;inset:calc(var(--bar) + 12px) 12px aut
 /* Folding panels. What is folded still shows its key value. The left side is one sheet of them. */
 .fold>h2::after{display:none}.fold-by{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:0;border:0;background:none;font:inherit;text-transform:inherit;text-align:left}.fold-by:hover{background:none;color:#005f86}.fold-by::after{margin-left:auto}
 /* The + that opens a section and the - that closes it: white on a solid square, drawn so that every font shows it the same. */
-.fold-by::after,.ticks summary::before{content:"";flex:none;width:24px;height:24px;background:linear-gradient(#fff 0 0) center/14px 4px no-repeat,linear-gradient(#fff 0 0) center/4px 14px no-repeat currentColor}
-.out>h2 .fold-by::after,.ticks[open] summary::before{background:linear-gradient(#fff 0 0) center/14px 4px no-repeat currentColor}
+.fold-by::after,.ticks summary::before{content:"";flex:none;width:17px;height:17px;background:linear-gradient(#fff 0 0) center/11px 3px no-repeat,linear-gradient(#fff 0 0) center/3px 11px no-repeat currentColor}
+.out>h2 .fold-by::after,.ticks[open] summary::before{background:linear-gradient(#fff 0 0) center/11px 3px no-repeat currentColor}
 .key{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right;font:400 13px/1.45 var(--mono);letter-spacing:0;text-transform:none}.out>h2 .key{display:none}.fold:not(.out)>:not(h2){display:none}
 #left{gap:0;background:#fff;border-top:6px solid var(--ink)}#left>.panel{border-top:1px solid #bbb;padding:6px 20px 18px}#left>.panel:first-child{border-top:0}#left>.fold:not(.out){padding-bottom:6px}#left>#crew:not(.out),#left>#pressure:not(.out){gap:8px;padding-bottom:14px}
 #asking:not(.out){padding-top:8px;padding-bottom:8px}
