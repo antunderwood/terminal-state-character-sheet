@@ -11,6 +11,7 @@ import page from "./solo-page.html";
 import sheet from "../../terminal-state-character-sheet.html";
 import { TABLE_DICE, mergeNotes, readRange, tableTotal, type Aid, type Secret, type Track } from "./scenario";
 import { SECTORS } from "./sectors";
+import { POINTS, testPointsOn } from "./test-points";
 import { MAX_BACKUP_CHARS, backupOf, readBackup, viewerStory } from "./share";
 import { DEBRIEF, PAY_QUESTION, TRIGGERS, payHint } from "./triggers";
 import { ARMED_AT, CONFIDENCES, JOB_DICE, MAX_METER, MAX_SENTIENCE, METERS, STRANGER_LEVEL, checkTwist, diceFor, isNo, jobName, jobTarget, ownJob, pushDie, readJob, readPush, readQuery, relevantMeter, rollDie, searchKeywords, shortName, stepDown, stepUp, systemSpend, type Confidence, type JobOffer, type Meter, type Meters, type QueryRoll, type TwistRoll } from "./proxie";
@@ -46,8 +47,8 @@ export const isSoloPath = (pathname: string) => pathname === "/api/solo" || path
 // The setting words live in the sheet, which has to work as one file. The solo page explains the same ones: [name, pattern, meaning].
 export const SETTING_WORDS = (/const TERMS=lines\(`([^`]+)`\)/.exec(sheet)?.[1] ?? "").split("\n").filter(Boolean).map((line) => line.split("|"));
 
-export function serveSoloPage(): Response {
-  return new Response(page.replace("/* account script */", () => ACCOUNT_SCRIPT).replace("/* setting words */[]", () => JSON.stringify(SETTING_WORDS)), {
+export function serveSoloPage(env: Env): Response {
+  return new Response(page.replace("/* account script */", () => ACCOUNT_SCRIPT).replace("/* setting words */[]", () => JSON.stringify(SETTING_WORDS)).replace("/* test points */[]", () => JSON.stringify(testPointsOn(env) ? POINTS : [])), {
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
   });
 }

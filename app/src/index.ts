@@ -390,7 +390,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/" && request.method === "GET") return servePage();
-    if (pathname === "/solo" && request.method === "GET") return serveSoloPage();
+    if (pathname === "/solo" && request.method === "GET") return serveSoloPage(env);
     if (isSoloPath(pathname)) return handleSolo(request, env, pathname);
     const account = await handleAccount(request, env, pathname);
     if (account) return account;
