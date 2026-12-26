@@ -134,7 +134,11 @@ function eventMarkdown(event: StoryEvent, events: StoryEvent[]): string {
   if (event.kind === "keywords") return quote([`**${d.action.word} / ${d.subject.word}.** ${plainMarkdown(d.question)}`]);
   if (event.kind === "edge") return quote([`System Edge ${d.from} to ${d.to}.`]);
   if (event.kind === "style") return quote([`${plainMarkdown(d.by.name)} spends 1 Style. System Edge ${d.edge}.`]);
-  if (event.kind === "spend") return quote([`**The system spends: ${d.name}.** ${plainMarkdown(d.text)} (D10 = ${d.roll}, Edge ${d.from} to ${d.to})`]);
+  if (event.kind === "spend") {
+    const moves = d.meters ? ["surveillance", "survival"].filter((m) => d.meters.from[m] !== d.meters.to[m]).map((m) => `, ${METER[m]} ${d.meters.from[m]} to ${d.meters.to[m]}`).join("") : "";
+    return quote([`**The system spends: ${d.name}${d.encounter ? `, ${plainMarkdown(d.encounter.name)}` : ""}.** ${plainMarkdown(d.text)} (D10 = ${d.roll}, Edge ${d.from} to ${d.to}${moves})`, d.encounter && plainMarkdown(`${d.encounter.card}. ${d.encounter.about}`)]);
+  }
+  if (event.kind === "downtime") return quote([`**${plainMarkdown(d.name)}.** ${plainMarkdown(d.text)} (Downtime event, D10 = ${d.roll})`]);
   if (event.kind === "job") {
     const lines = [["Client", d.client.text], ["Ask", d.own ? d.ask.text || d.ask.name : `${d.ask.name}: ${d.ask.text}`], ["Target", d.target?.word], ["Location", d.location && `${d.location.name}, ${d.location.district}`], ["Payout", d.payout.text]];
     return quote([d.own ? "**A job of your own.**" : "**A job offer.**", lines.filter(([, text]) => text).map(([name, text]) => `- ${name}: ${plainMarkdown(text.replace(/\s*\n\s*/g, " "))}`).join("\n")]); // one line each, or the list would break

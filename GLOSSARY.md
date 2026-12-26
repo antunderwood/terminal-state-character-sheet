@@ -272,6 +272,12 @@ The end of a scene: what happened in it moves the Game Meters, and the Threads a
 **Downtime scene**:
 A scene of rest between Jobs. Closing it may lower one meter by one entry, and empties the System Edge.
 
+**Downtime event**:
+A roll on the core book's table for what a Downtime scene looks like. Colour only: it changes no numbers.
+
+**Encounter**:
+A random card from the core book, drawn when the system spends its Edge on one. Four decks, one for each kind of place. Its printed meter changes happen at once.
+
 **Debrief**:
 The questions asked after a finished Job. Each yes is AP or a change of Rep, which the player marks on the sheet.
 

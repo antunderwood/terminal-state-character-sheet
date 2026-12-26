@@ -277,10 +277,24 @@ o.strain=!id('lie-now').hidden;id('lie-wait').click();o.waits=id('lie-now').hidd
   const close = await dump(made.hash, PRE + `
 id('close-scene').click();o.noJob=id('ended-line').hidden;o.oneDrop=id('closing-triggers').textContent.includes('Laying low')&&!id('closing-triggers').firstChild.open;const box=(m,r)=>id('closing-triggers').querySelector('[data-meter="'+m+'"][data-row="'+r+'"]');box('surveillance',2).click();o.sum=id('closing-sum').textContent;id('close-done').click();await w(800);o.closed=newest();o.step=document.querySelector('[aria-current]').textContent;
 document.querySelector('[data-edge="1"]').click();await w(1500);
-id('scene-name').value='The bathhouse';id('downtime').click();document.querySelector('#next button.main').click();await w(800);o.title=newest();
+id('scene-name').value='The bathhouse';id('downtime').click();document.querySelector('#next button.main').click();await w(800);o.title=newest();o.early=id('quiet').hidden;
+own(true);id('check').click();await ask(id('question').value,'even',9);id('continue').click();await w(100);o.offered=!id('quiet').hidden;
+id('quiet-typed').querySelector('input').value=6;id('quiet-go').click();await w(50);await settled();o.quiet=newest();o.once=id('quiet').hidden;if(id('roll').open)id('continue').click();
 id('close-scene').click();box('surveillance',22).click();box('survival',18).click();id('close-done').click();await w(800);o.rest=newest();o.edge=id('edge').textContent;`, page);
   check("closing a scene moves the meters by what happened, and offers no Job finished without a job", close.noJob && close.oneDrop && /Surveillance 0 to 2/.test(close.sum) && /Violence with witnesses or cameras \(\+2\)/.test(close.closed) && close.step === "5 Close", close);
   check("a downtime scene takes one recovery and empties the Edge after a job", /downtime/.test(close.title) && /Survival 2 to 1/.test(close.rest) && !/Surveillance/.test(close.rest) && close.edge === "0", close);
+
+  check("a downtime scene offers one event roll after its Check, and tells it in the story", close.early && close.offered && /Bathhouse Break/.test(close.quiet) && /Steam and silence/.test(close.quiet) && close.once, close);
+
+  // An Encounter is a real card, from the deck for the place the player picks, and the page remembers the place.
+  const met = await dump(made.hash, PRE + `
+for(let i=0;i<3;i++)document.querySelector('[data-edge="1"]').click();await w(1500);own(true);
+id('scene-name').value='The wastes';document.querySelector('#next button.main').click();await w(800);id('check').click();await ask(id('question').value,'even',9);if(id('roll').open)id('continue').click();await w(100);
+o.asks=!id('place-line').hidden;document.querySelector('[name=context][value=system]').click();o.net=id('place-line').hidden;document.querySelector('[name=context][value=sprawl]').click();
+id('place').value='zones';id('spend-typed').querySelector('input').value=1;id('spend').click();await w(50);await settled();o.card=newest();id('continue').click();id('edge-empty').click();await w(1000);`, page);
+  check("an encounter draws a card from the deck for the place", met.asks && met.net && /Encounter: [A-Z]/i.test(met.card) && /(\d|[JQKA])♥\. Night/.test(met.card) && /Edge 3 to 2/.test(met.card), met);
+  const place = await dump(made.hash, PRE + "o.place=id('place').value;", page);
+  check("the place stays picked", place.place === "zones", place);
 
   // How an enemy fights: rolled on a table, then a printed profile. The panel keeps this scene's enemies.
   const foes = await dump(made.hash, PRE + `

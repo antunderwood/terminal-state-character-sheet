@@ -20,11 +20,11 @@ export const levelsOf = (a: Adventure): Levels => ({ surveillance: a.surveillanc
 const same = (a: Levels, b: Levels) => (Object.keys(a) as (keyof Levels)[]).every((k) => a[k] === b[k]);
 
 // The routes whose rolls can be made again. A keyword search is not one: it has its own single reroll (p.7).
-const ROUTES = ["POST queries", "POST queries/id/push", "POST queries/id/accept", "POST spends", "POST jobs", "POST jobs/id/take", "POST doctrines", "POST tables"];
+const ROUTES = ["POST queries", "POST queries/id/push", "POST queries/id/accept", "POST spends", "POST jobs", "POST jobs/id/take", "POST doctrines", "POST tables", "POST downtimes"];
 export const canRepeat = (key: string) => ROUTES.includes(key);
 
 function sizesOf({ kind, data: d }: Row): DieSize[] {
-  if (kind === "spend" || kind === "take" || (kind === "doctrine" && d.roll)) return [10];
+  if (kind === "spend" || kind === "take" || kind === "downtime" || (kind === "doctrine" && d.roll)) return [10];
   if (kind === "job") return d.own ? [] : JOB_DICE;
   return kind === "query" || kind === "push" || kind === "table" ? d.dice.map((die: { size: DieSize }) => die.size) : [];
 }

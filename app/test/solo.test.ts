@@ -382,7 +382,7 @@ describe("system Edge (pp.11 to 13)", () => {
     const { api, ask } = await adventure({ surveillance: 7 });
     await api("PUT", "/edge", { edge: 9 });
     await api("POST", "/scenes", { title: "The dock" });
-    fixed([7, 10], [5, 10], [9, 10], [7, 10], [2, 10], [1, 10]);
+    fixed([7, 10], [5, 10], [9, 10], [7, 10], [2, 10], [1, 10], [4, 13]); // the last is the encounter card
     expect((await ask("even", { check: true })).body).toMatchObject({ edge: 9, spendDue: false, event: { data: { twist: { name: "POSTED" }, twistSpends: true } } });
     expect((await api("POST", "/spends", { context: "sprawl" })).status).toBe(409);
     expect((await ask("even")).body.spendDue).toBe(false); // no twist, no spend
