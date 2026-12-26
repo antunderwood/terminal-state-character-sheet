@@ -89,7 +89,7 @@ ACT.restart();
 go(0);chg('ht','Fabricant');go(11);ok('fabricant no biomorph option',!has('pk','bm')&&allow().cy>=1);
 go(0);chg('ht','Ringer');chg('rc','Labor');go(11);click('pk','bm');ok('ringer caste biomorph auto row',[0,1,2].some(i=>gv('au'+i).includes('Backup Organs')),gv('au0')+'|'+gv('au1'));
 go(5);chg('co','Active');go(12);click('app','ty|WIZARD');ok('non-hacker typed app',gv('pa7')==='WIZARD'&&gv('pa0')==='HAMMER',gv('pa7'));
-go(13);ok('last step says Finish',[...PL.querySelectorAll('button')].find(b=>b.dataset.a==='next').textContent==='Finish');click('next');ok('finish closes panel',!PL.classList.contains('open'));
+go(13);{let built=0;const was=TSSheet.onBuilt;TSSheet.onBuilt=()=>built++;ok('last step says Ready to play',[...PL.querySelectorAll('button')].find(b=>b.dataset.a==='next').textContent==='Ready to play');click('next');ok('it closes the panel and tells the host',!PL.classList.contains('open')&&built===1,built);TSSheet.onBuilt=was}
 
 // a load or clear from outside closes the panel, so it never shows another character's progress
 document.getElementById('bb').click();ok('reopens after finish',PL.classList.contains('open'));

@@ -671,8 +671,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   var lockQueued = false;
   function applyLock() {
     var play = modeOn && mode === "play";
-    // Clear sheet, New session and Re-run auto-fill could wipe a locked character: only in Edit mode.
-    ["ns", "nc", "nsq", "nsh", "ra", "clr"].forEach(function (id) { var b = document.getElementById(id); if (b) b.style.display = play ? "none" : ""; });
+    // Clear sheet and Recalculate could wipe a locked character: only in Edit mode.
+    ["ra", "clr"].forEach(function (id) { var b = document.getElementById(id); if (b) b.style.display = play ? "none" : ""; });
     document.querySelectorAll("[data-k]:not(.tg)").forEach(function (f) {
       var locked = f.hasAttribute("data-ts-lock");
       if (play && !locked) {
@@ -773,7 +773,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     if (next !== mode) resetDice();
     mode = next;
     // The condensed view has no fields to type in, so Edit shows the full sheet; Play goes back to the view the player chose.
-    TSSheet.view = next === "edit" ? "full" : TSSheet.chosenView;
+    // Until they choose one, a phone gets the condensed view: on the full sheet the skills are two screens down.
+    TSSheet.view = next === "edit" ? "full" : TSSheet.chosenView || (window.matchMedia("(max-width:760px)").matches ? "condensed" : "full");
     if (modeBox) modeBox.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === next)); });
     applyLock();
   }
@@ -791,6 +792,17 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   document.addEventListener("click", function (e) {
     if (modeOn && mode === "edit" && e.target.closest && e.target.closest('[data-view="condensed"]')) setMode("play");
   });
+  // The builder's last button goes to Play, where the dice panel says how to roll.
+  TSSheet.onBuilt = function () { if (modeOn) { setMode("play"); window.scrollTo(0, 0); } };
+  // New session and New scenario work in Play too, where a stray press should cost nothing: ask first.
+  var ASK_FIRST = {
+    ns: "Start a new session? Style goes back to its start, and credit checks and Pride are ready again." + (link && link.journal ? " Playing solo, you decide when a session starts. The start of a new job is a good moment." : ""),
+    nc: "Start a new scenario? This rolls your Cost of Living, which can lower your Cred."
+  };
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("#ns,#nc");
+    if (b && modeOn && mode === "play" && !window.confirm(ASK_FIRST[b.id])) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
   // Fields appear again when the sheet re-renders: lock them too. Only the sheet's pages are watched
   // (not the body), the tree and never attributes, so locking does not trigger itself.
   var observer = null;
@@ -846,7 +858,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   // (#ts-dice) in the corner. The dice come from TSSheet.collect() (the attribute die stepped down for its
   // Condition, as the sheet shows it; weapon dice from the weapon's Acc/Rel and Ammo) and go to
   // POST /api/rolls: the Worker rolls and applies the rules, so the shared log can be trusted, and the 3D dice
-  // only show its result. The roller never writes to the sheet. Names and labels are player input, so
+  // only show its result. What a roll does to Style and Conditions is then marked on the sheet (applyToSheet). Names and labels are player input, so
   // everything goes in with textContent.
   var ROLL_ATT = { body: ["endure", "force", "melee"], flex: ["agility", "shoot", "stealth"], tech: ["datamine", "fix", "heal"], cool: ["observe", "persuade", "street"] };
   // DRIVE rolls on the vehicle's or drone's Mnvr instead of an attribute (core p.63).
@@ -1231,22 +1243,22 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   function showResult(entry, note) {
     var r = entry.result, p = r.push, q = entry.request;
     var outcome, parts;
-    var mishap = !p && !q.check && isMishap(r.dice), takes = takesCondition(entry);
+    var marked = marksSheet(entry), mishap = !p && !q.check && isMishap(r.dice), takes = takesCondition(entry);
     if (q.check) {
       outcome = checkOutcome(entry);
       parts = [entry.label + ": " + diceText(r.dice)].concat(outcome.slice(1));
       say(outcome[0], sentence(parts.concat(note)));
     } else {
       var n = p ? p.successes : r.successes;
-      parts = [entry.label + (p ? " pushed" : "") + ": " + diceText(p ? p.after : r.dice) + (q.styleSpent ? ", " + q.styleSpent + " from Style" : "")];
+      parts = [entry.label + (p ? " pushed" : "") + ": " + diceText(p ? p.after : r.dice) + (q.styleSpent ? ", " + q.styleSpent + " from Style" + (marked ? ", now off the sheet" : "") : "")];
       if (entry.systemEdge != null) parts.push("the system gains " + q.styleSpent + " Edge, now " + entry.systemEdge + (entry.systemEdge >= ${ARMED_AT} ? ": armed" : ""));
       if (q.pressure) parts.push(q.pressure.meter + " " + q.pressure.level + " takes " + stepsText(q.pressure.steps) + " off");
       if (r.zeroDice) parts.push("no dice left, so both D6 must succeed");
-      if (r.style) parts.push((link.journal ? "" : "gain ") + r.style + " Style from spare Steps" + (link.journal ? ", now on the sheet" : ""));
+      if (r.style) parts.push((marked ? "" : "gain ") + r.style + " Style from spare Steps" + (marked ? ", now on the sheet" : ""));
       if (p) {
-        if (!p.success && link.journal) parts.push((takes ? CONDITION[takes] + " and " : "") + p.styleGained + " Style, now on the sheet");
-        if (!p.success && link.journal && !q.attribute) parts.push("take a Condition: the book names none for a vehicle's Mnvr");
-        if (!p.success && !link.journal) parts.push("take a " + (p.condition ? p.condition + " " : "") + "Condition, and gain " + p.styleGained + " Style");
+        if (!p.success && marked) parts.push((takes ? CONDITION[takes] + " and " : "") + p.styleGained + " Style, now on the sheet");
+        if (!p.success && marked && !q.attribute) parts.push("take a Condition: the book names none for a vehicle's Mnvr");
+        if (!p.success && !marked) parts.push("take a " + (p.condition ? p.condition + " " : "") + "Condition, and gain " + p.styleGained + " Style");
         if (p.reliability) parts.push("reliability D" + p.reliability.die + " = " + p.reliability.value + (p.reliability.drops ? ", drops 1 Step" : ", holds"));
         if (p.jam) parts.push("jam: a fast action to clear");
         if (p.fumble) parts.push("fumble: lose your next fast action");
@@ -1255,7 +1267,7 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         if (r.ammo) parts.push(ammoText(r.ammo));
         if (mishap) {
           var physical = q.attribute === "body" || q.attribute === "flex";
-          if (link.journal && takes) parts.push(CONDITION[takes] + ", now on the sheet", "a mishap cannot be pushed");
+          if (marked && takes) parts.push(CONDITION[takes] + ", now on the sheet", "a mishap cannot be pushed");
           else parts.push((q.attribute ? "take a " + (physical ? "physical" : "mental") + " Condition" : "take a Condition") + (q.gear ? " or drop the item's reliability 1 Step" : ""), "a mishap cannot be pushed");
         } else if (q.fabricantLowSkill && !q.styleSpent) parts.push("a Fabricant can only push a skill of D8 or better");
       }
@@ -1282,8 +1294,8 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
       if (tray) tray.mark(!entry.result.push && !entry.request.check && isMishap(entry.result.dice));
     });
   }
-  // ---- A solo character's sheet does its own bookkeeping ----
-  // Style and Conditions are ticked on the sheet as if by hand, so they save and show as always. A group's sheet is left to its player.
+  // ---- The sheet does its own bookkeeping (ADR 0016) ----
+  // Style and Conditions are ticked on the sheet as if by hand, so they save and show as always, and can be unticked.
   var CONDITION = ${JSON.stringify(CONDITIONS)};
   function sheetBox(key) { return document.querySelector('[data-k="' + key + '"]'); }
   function styleBoxes(on) {
@@ -1298,8 +1310,12 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     return (p ? !p.success : isMishap(entry.result.dice) && !q.gear) ? q.attribute : null;
   }
   var applied = []; // the boxes the last roll or push set, so a reroll can set them back
+  // An Edit link only makes and pushes its own character's rolls. A Referee can push anyone's from the log, and roll with no
+  // character at all, so there only what was rolled from the sheet on screen is marked on it.
+  var rolledFrom = {}; // a roll's id: the path of the sheet it was made on
+  function marksSheet(entry) { return loadedPath !== null && (link.kind === "edit" || rolledFrom[entry.id] === loadedPath); }
   function applyToSheet(entry) {
-    if (!link.journal) return;
+    if (!marksSheet(entry)) return;
     applied = [];
     function set(key) { sheetBox(key).click(); applied.push({ key: key, on: TSSheet.collect()[key] === true }); }
     var q = entry.request, p = entry.result.push, change = p ? p.styleGained : (entry.result.style || 0) - (q.styleSpent || 0);
@@ -1345,12 +1361,14 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
   function sendRoll(body) {
     var id = startRoll(body.label);
     var as = freeRoll ? null : openedCharacterId();
+    var from = freeRoll ? null : loadedPath;
     if (as) body.characterId = as;
     api("/api/rolls", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(function (res) {
       if (!res.ok) throw new Error("HTTP " + res.status);
       return res.json();
     }).then(function (entry) {
-      applyToSheet(entry); // before the dice land, so that leaving early loses nothing
+      rolledFrom[entry.id] = from;
+      if (from === loadedPath) applyToSheet(entry); // before the dice land, so that leaving early loses nothing
       return rolling === id ? land(entry, id) : null;
     }).catch(function () {
       if (rolling !== id) return;
@@ -1526,6 +1544,9 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
     var linksHost = el("section", null, { id: "ts-gm-links" });
     var newGm = el("button", "Replace Referee link", { type: "button" });
     var newJoin = el("button", "Replace Join link", { type: "button" });
+    var session = el("button", "Start session", { type: "button", id: "ts-gm-session" });
+    session.addEventListener("click", startSession);
+    tools.prepend(session);
     var clearLog = el("button", "Clear roll log", { type: "button", id: "ts-gm-clear-rolls" });
     clearLog.addEventListener("click", function () {
       if (!window.confirm("Clear the roll log? Every roll in this Campaign is deleted for everyone. This cannot be undone.")) return;
@@ -2007,6 +2028,38 @@ ${RECENT_SCRIPT}${ACCOUNT_SCRIPT}${START_SCRIPT}  // Pasting a link into a tab a
         if (status.dataset.state !== "failed") return;
         page.style.display = ""; back.style.display = "none";
         if (!shown) showRoster(); // the page started at this character
+      });
+    }
+
+    // What New session does on one sheet, for every character. The sheet works out each starting Style, and only what a
+    // session resets is changed. The sheet is behind the dashboard and nothing listens to it, so using it saves nothing.
+    var SESSION_KEYS = /^(st[0-9]|cc[0-5]|pdx)$/;
+    function resetForSession(id, tries) {
+      var path = "/api/roster/characters/" + encodeURIComponent(id);
+      return api(path).then(scenarioJson).then(function (body) {
+        TSSheet.apply(body.sheet);
+        TSSheet.newSession();
+        var after = TSSheet.collect(), sheet = body.sheet;
+        TSSheet.apply({});
+        Object.keys(after).forEach(function (k) { if (SESSION_KEYS.test(k)) sheet[k] = after[k]; });
+        return api(path, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ sheet: sheet, baseRev: body.rev }) });
+      }).then(function (res) {
+        if (res.status === 409 && tries > 1) return resetForSession(id, tries - 1); // the player saved in between: read it again
+        if (!res.ok) throw httpError(res);
+      });
+    }
+    function startSession() {
+      var all = rosterCharacters.slice(), failed = [];
+      if (!all.length) { message.textContent = "No characters yet."; return; }
+      if (!window.confirm("Start a new session for " + (all.length === 1 ? characterLabel(all[0]) : "all " + all.length + " characters") + "? Style goes back to its start, and credit checks and Pride are ready again.")) return;
+      page.inert = true; // the sheets go through the page one by one, so nothing may be opened meanwhile
+      setStatus("Starting the session...", "saving");
+      all.reduce(function (before, c) {
+        return before.then(function () { return resetForSession(c.id, 3); }).catch(function () { failed.push(characterLabel(c)); });
+      }, Promise.resolve()).then(function () {
+        page.inert = false;
+        message.textContent = failed.length ? "Not reset: " + failed.join(", ") + ". Press Start session again, or New session on their sheet." : "";
+        setStatus(failed.length ? "Session started, but not for everyone" : "Session started", failed.length ? undefined : "saved");
       });
     }
 

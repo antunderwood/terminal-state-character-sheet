@@ -429,7 +429,7 @@ let local=true; // host switch (TSSheet.localSave): false stops save() writing t
 function save(){if(local)try{localStorage.setItem(KEY,JSON.stringify(collect()))}catch(e){}subs.forEach(f=>{try{f()}catch(e){}})}
 // Host hooks (see docs/adr/0001): copies in and out, onChange returns an unsubscribe. apply() stays silent so a host load does not echo back as a save.
 const copy=o=>JSON.parse(JSON.stringify(o));
-window.TSSheet={collect:()=>copy(collect()),apply:o=>apply(copy(o===undefined?null:o)),onChange:f=>{subs.add(f);return()=>subs.delete(f)},get localSave(){return local},set localSave(x){local=!!x},get perks(){return perks()},get datalinkDie(){return datalink().die},get view(){return document.body.classList.contains('brief')?'condensed':'full'},set view(x){showView(x)},get chosenView(){return chosenView},spendAp:()=>openAdv()}; // setting view does not change chosenView, the player's own choice
+window.TSSheet={collect:()=>copy(collect()),apply:o=>apply(copy(o===undefined?null:o)),onChange:f=>{subs.add(f);return()=>subs.delete(f)},get localSave(){return local},set localSave(x){local=!!x},get perks(){return perks()},get datalinkDie(){return datalink().die},get view(){return document.body.classList.contains('brief')?'condensed':'full'},set view(x){showView(x)},get chosenView(){return chosenView},spendAp:()=>openAdv(),newSession:()=>newSession(),onBuilt(){}}; // setting view does not change chosenView, the player's own choice, '' until there is one; a host can replace onBuilt, called when the builder's last button is pressed
 function onEdit(k){const mx=A.includes(k.slice(0,-1))&&k.endsWith('m');
 if(A.includes(k)||mx){const a=mx?k.slice(0,-1):k;if(DICE.indexOf(v(a))>DICE.indexOf(v(a+'m'))){if(mx)$k(a).value=v(k);else $k(a+'m').value=v(a)}autoDerived()}
 if(k==='or'){fillDeps();const c=OR[v('or')];if(c&&c.length===1)$k('ca').value=c[0]}
@@ -452,7 +452,8 @@ function rollStatus(){const d=rd(10),m={Fabricant:0,Human:1,Neo:2,Ringer:-1}[v('
 document.getElementById('roll').onclick=e=>{e.target.textContent='Roll ('+rollStatus()+')'}; // D10 as 1 to 10, status stays editable for the one-level downgrade
 // Style goes back to its start each session: Punk, Mandatory Upgrade and a rare datalink add 1, and dress code adjusts it (p.54, p.55, p.78).
 const startStyle=()=>Math.max(0,(v('ss')==='Punk')+(abHas('Mandatory Upgrade'))+datalink().st+v('ld').startsWith('Designer')-v('ld').startsWith('Secondhand'));
-document.getElementById('ns').onclick=()=>{for(let i=0;i<6;i++)$k('cc'+i).classList.remove('on');$k('pdx').classList.remove('on');const n=startStyle();for(let i=0;i<10;i++)$k('st'+i).classList.toggle('on',i<n);recalc();save();document.getElementById('colr').textContent='New session: Style is back to '+n+'. Credit checks and Pride are ready again.'};
+function newSession(){for(let i=0;i<6;i++)$k('cc'+i).classList.remove('on');$k('pdx').classList.remove('on');const n=startStyle();for(let i=0;i<10;i++)$k('st'+i).classList.toggle('on',i<n);recalc();save();document.getElementById('colr').textContent='New session: Style is back to '+n+'. Credit checks and Pride are ready again.'}
+document.getElementById('ns').onclick=newSession;
 document.getElementById('nsq').onclick=e=>{const h=document.getElementById('nsh');h.hidden=!h.hidden;e.target.setAttribute('aria-expanded',String(!h.hidden))};
 // The bar stays on screen, so its lines go with the first press on the sheet.
 document.addEventListener('click',e=>{if(e.target.closest('.bar'))return;document.getElementById('colr').textContent='';document.getElementById('nsh').hidden=true;document.getElementById('nsq').setAttribute('aria-expanded','false')});
@@ -927,11 +928,11 @@ const Q=s=>PN.querySelector(s);
 onLoaded=()=>{GD.close();AVD.close();PN.classList.remove('open');document.body.classList.remove('bo')};
 const showStep=()=>{const c=Q('.bc'),b=Q('.bc .on');c.scrollLeft=b.offsetLeft-c.offsetLeft-(c.clientWidth-b.offsetWidth)/2}; // the current step, where the steps are one row
 let shown=-1; // the step on screen: a new one starts at its top, where its explanation is
-function render(){Q('.bc').innerHTML=STEPS.map((s,i)=>`<button data-a="go" data-p="${i}" class="${i===B.s?'on ':''}${OK[i]()?'ok':''}">${s}</button>`).join('');showStep();Q('.bb').innerHTML=(B.msg?`<p class="m">${esc(B.msg)}</p>`:'')+R[B.s]();terms();if(B.s!==shown){Q('.bb').scrollTop=0;shown=B.s}Q('[data-a="next"]').textContent=B.s===STEPS.length-1?'Finish':'Next'}
+function render(){Q('.bc').innerHTML=STEPS.map((s,i)=>`<button data-a="go" data-p="${i}" class="${i===B.s?'on ':''}${OK[i]()?'ok':''}">${s}</button>`).join('');showStep();Q('.bb').innerHTML=(B.msg?`<p class="m">${esc(B.msg)}</p>`:'')+R[B.s]();terms();if(B.s!==shown){Q('.bb').scrollTop=0;shown=B.s}Q('[data-a="next"]').textContent=B.s===STEPS.length-1?'Ready to play':'Next'}
 const one=t=>{const n=rd(10);return (BD.APPEAR.rollTwice[t]||[]).includes(n)?BD.APPEAR[t][rd(9)-1]+' + '+BD.APPEAR[t][rd(9)-1]:BD.APPEAR[t][n-1]};
 const ACT={
 close(){PN.classList.remove('open');document.body.classList.remove('bo');return 1},
-go(p){B.s=+p;return 2},back(){B.s=Math.max(0,B.s-1);return 2},next(){if(B.s===STEPS.length-1)return ACT.close();B.s++;return 2},
+go(p){B.s=+p;return 2},back(){B.s=Math.max(0,B.s-1);return 2},next(){if(B.s===STEPS.length-1){ACT.close();TSSheet.onBuilt();return 1}B.s++;return 2},
 restart(){if(!confirm('Restart? This clears the sheet.'))return 2;apply({},1);B.a=1},
 rollht(){const n=rd(8);setv('ht',band(BD.HUM,n).type);B.msg='D8 rolled '+n},
 rollneo(){const n=rd(6);B.neo=band(BD.NEO,n).type;B.msg='D6 rolled '+n},neo(p){B.neo=p},
@@ -1264,7 +1265,7 @@ P0.innerHTML=`<div class="bh0"><div><h1>${esc(v('name')||'Unnamed')}</h1>${line(
 if(f){const b=P0.querySelector('[data-b="'+f+'"]'),n=b&&b.disabled?b.parentNode.querySelector('button:not(:disabled)'):b;if(n)n.focus()}} // redrawn under the keyboard: stay on the same button
 P0.onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;const k=b.dataset.b,up=k.endsWith('+');if(!up&&!k.endsWith('-')){$k(k).click();return}
 const p=k.slice(0,-1),st=p==='st',t=st?'st':DOWN[p][0],r=range(st?10:Math.min(10,num(v(p)))),tick=st===up,i=(tick?r:r.reverse()).find(i=>isOn(t+i)!==tick);if(i!==undefined)$k(t+i).click()}; // losing Health ticks a box, gaining Style ticks one
-let chosenView='full';try{if(localStorage.getItem(VKEY)==='condensed')chosenView='condensed'}catch(e){}
+let chosenView='';try{const x=localStorage.getItem(VKEY);if(x==='condensed'||x==='full')chosenView=x}catch(e){}
 function showView(x){const c=x==='condensed';document.body.classList.toggle('brief',c);document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.view==='condensed')===c)));if(c)brief();else P0.innerHTML=''}
 document.querySelector('.vw').onclick=e=>{const b=e.target.closest('[data-view]');if(!b)return;chosenView=b.dataset.view;try{localStorage.setItem(VKEY,chosenView)}catch(e){}showView(chosenView);scrollTo(0,0)};
 brief=()=>{if(document.body.classList.contains('brief'))drawBrief();gearCount()};showView(chosenView);

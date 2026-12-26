@@ -81,18 +81,62 @@ o.pressed=pressed();o.free=free();o.bar=['ns','ra','clr'].map(i=>getComputedStyl
 nm().value='Vex Edited';nm().dispatchEvent(new Event('input',{bubbles:true}));await w(2000);
 o.sent=JSON.stringify(window.__sent);
 document.getElementById('ts-mode-play').click();await w(200);
-o.back=locks();o.barPlay=['ns','ra','clr'].map(i=>getComputedStyle(document.getElementById(i)).display);o.stored=localStorage.getItem('ts-host-mode');
+o.back=locks();o.barPlay=['ra','clr'].map(i=>getComputedStyle(document.getElementById(i)).display);o.stored=localStorage.getItem('ts-host-mode');
 `, { head: "window.__sent=[];var f=window.fetch;window.fetch=function(u,i){window.__sent.push([String(u),i&&i.body,i&&i.headers]);return f.apply(this,arguments)};" });
   check("Edit unlocks every field and Play locks them again", edit.pressed === "Edit" && edit.free.inputs && edit.free.selects && edit.back.inputs && edit.back.selects, edit);
-  check("Clear sheet, New session and Re-run auto-fill show in Edit and are hidden in Play", edit.bar.every((d) => d !== "none") && edit.barPlay.every((d) => d === "none"), edit);
+  check("Clear sheet and Recalculate show in Edit and are hidden in Play", edit.bar.every((d) => d !== "none") && edit.barPlay.every((d) => d === "none"), edit);
   check("nothing is stored in local storage", edit.stored === null, edit);
   check("the mode is never sent to the server", !/ts-host-mode|"mode"/.test(edit.sent), edit.sent);
   const after = await api("GET", "/api/character", vex.edit);
   check("edits made in Edit mode autosave", after.body.sheet.name === "Vex Edited", after.body.sheet);
 
   // Nothing is remembered: an existing character always opens in Play, whatever an earlier visit chose.
-  const again = await dump("#edit=" + vex.edit, PRE + "await w(1500);o.pressed=pressed();o.locked=locks();o.bar=['ns','ra','clr'].map(i=>getComputedStyle(document.getElementById(i)).display);", { head: "localStorage.setItem('ts-host-mode','edit')" });
+  const again = await dump("#edit=" + vex.edit, PRE + "await w(1500);o.pressed=pressed();o.locked=locks();o.bar=['ra','clr'].map(i=>getComputedStyle(document.getElementById(i)).display);", { head: "localStorage.setItem('ts-host-mode','edit')" });
   check("an existing character always opens in Play", again.pressed === "Play" && again.locked.inputs && again.locked.selects && again.bar.every((d) => d === "none"), again);
+
+  // New session works in Play, after a question (core p.55: Style goes back to its start each session; a Punk starts with 1).
+  const punk = await character(gm, { _v: 1, name: "Punk", ss: "Punk", pd: "Never late", pdx: true, st0: true, st1: true, st2: true, cc0: true });
+  const session = await dump("#edit=" + punk.edit, PRE + `
+await w(1500);const press=()=>document.getElementById('ns').click(),styles=()=>[...Array(10).keys()].filter(i=>TSSheet.collect()['st'+i]===true).length;
+o.shown=['ns','nc','nsq'].every(i=>document.getElementById(i).offsetParent);o.pressed=pressed();
+window.confirm=q=>{o.asked=q;return false};press();o.no=styles();window.confirm=()=>true;press();o.yes=styles();await w(2000);
+`);
+  check("New session is there in Play, asks first, and No changes nothing", session.shown && session.pressed === "Play" && /Start a new session/.test(session.asked) && !/solo/.test(session.asked) && session.no === 3, session);
+  const rested = (await api("GET", "/api/character", punk.edit)).body.sheet;
+  check("Yes sets Style to its start and readies credit checks and Pride, and saves", session.yes === 1 && rested.st0 === true && !rested.st1 && !rested.cc0 && !rested.pdx, { session, rested });
+
+  // Start session does the same for every character, and touches nothing else on their sheets.
+  const other = await campaign("E2E session");
+  const before = { _v: 1, name: "Ada", ss: "Punk", rep: "4", cred: "D6", st0: true, st1: true, cc2: true, pdx: true, hp: "5", hpt0: true, bodyc: true, zz: "kept" };
+  const ada = await character(other.gm, before), lin = await character(other.gm, { _v: 1, name: "Lin", ss: "Citizen", st0: true });
+  const start = await dump("#gm=" + other.gm, PRE + `
+await w(1500);window.confirm=q=>{o.asked=q;return true};const real=window.fetch;let raced=false;
+window.fetch=async(u,q)=>{if(!raced&&q&&q.method==='PUT'){raced=true;const s=(await(await real('/api/character',{headers:{'x-link-token':'${ada.edit}'}})).json()).sheet;s.hpt1=true;await real('/api/character',{method:'PUT',headers:{'x-link-token':'${ada.edit}','content-type':'application/json'},body:JSON.stringify({sheet:s,overwrite:true})})}return real(u,q)};
+document.getElementById('ts-gm-session').click();await w(3000);
+o.status=document.getElementById('ts-host-status').textContent;o.alert=document.querySelector('#ts-gm [role=alert]').textContent;o.inert=document.getElementById('ts-gm').inert;
+`);
+  const adaNow = (await api("GET", "/api/character", ada.edit)).body.sheet, linNow = (await api("GET", "/api/character", lin.edit)).body.sheet;
+  check("Start session asks once, for everyone", /all 2 characters/.test(start.asked) && start.status === "Session started" && !start.alert && !start.inert, start);
+  check("each character starts with their own Style", adaNow.st0 === true && !adaNow.st1 && !adaNow.cc2 && !adaNow.pdx && !linNow.st0, { adaNow, linNow });
+  const same = (s) => JSON.stringify(Object.entries(s).filter(([k]) => !/^(st\d|cc\d|pdx)$/.test(k)).sort());
+  check("nothing else changes, and a save made by the player meanwhile is kept", same(adaNow) === same({ ...before, hpt1: true }), adaNow);
+
+  // The builder's last button leads to Play, and a phone opens on the condensed view until the player chooses.
+  const built = await dump("#edit=" + punk.edit, PRE + `
+await w(1500);window.confirm=()=>true;document.getElementById('bb').click();await w(300);
+document.querySelectorAll('#bld .bc button')[13].click();const last=document.querySelector('#bld [data-a="next"]');o.words=last.textContent;last.click();await w(300);
+o.pressed=pressed();o.rolls=document.querySelectorAll('[data-ts-roll]').length;o.open=document.getElementById('bld').classList.contains('open');o.view=TSSheet.view;
+`);
+  check("the builder ends in Play, ready to roll", built.words === "Ready to play" && built.pressed === "Play" && built.rolls > 15 && !built.open && built.view === "full", built);
+  const small = await dump("", PRE + `
+const f=document.createElement('iframe');f.style.cssText='position:fixed;top:0;left:0;z-index:99;border:0;width:360px;height:740px';document.body.appendChild(f);
+const open=async()=>{f.src='about:blank';await w(100);f.src='/#edit=${vex.edit}';for(let i=0;i<100&&!f.contentDocument.querySelector('[data-ts-roll]');i++)await w(100);await w(300);return f.contentWindow};
+let p=await open();o.first=p.TSSheet.view;o.skill=[...p.document.querySelectorAll('[data-ts-roll="stealth"]')].find(x=>x.offsetParent).getBoundingClientRect().top;o.wide=p.document.documentElement.scrollWidth;
+p.document.getElementById('ts-mode-edit').click();o.edit=p.TSSheet.view;p.document.getElementById('ts-mode-play').click();
+p.document.querySelector('[data-view="full"]').click();p=await open();o.chosen=p.TSSheet.view;
+`, { webgl: true });
+  check("a phone opens with the skills on the first screen", small.first === "condensed" && small.skill < 740 && small.wide <= 360 && small.edit === "full", small);
+  check("a phone keeps the full sheet once the player has chosen it", small.chosen === "full", small);
 
   // Builder and Load from file switch to Edit first.
   const builder = await dump("#edit=" + vex.edit, PRE + `

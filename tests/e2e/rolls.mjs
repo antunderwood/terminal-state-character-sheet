@@ -68,6 +68,32 @@ for(const k of ['st2','st3'])box(k);id('ts-dice-style-down').click();id('ts-dice
   check("unticking Style on the sheet lowers it, down to none to spend", /^1 full/.test(style.one) && /^0 full: This character has no Style/.test(style.none), style);
   check("with more than 3 Style, 3 is still the most", /^3 full: Set before/.test(style.cap), style);
 
+  // A group sheet marks what a roll does: Style spent (core p.227), and after a failed push a Condition and 1 Style (p.225).
+  const die = (value) => ({ size: 8, value, kind: "base" });
+  const roll = { id: "x", roller: "Mark", label: "MELEE", createdAt: 1, request: { dice: [8, 8], modifier: 0, attribute: "body" }, result: { dice: [die(2), die(3)], successes: 0, success: false, passive: false, style: 0 } };
+  const spent = { ...roll, id: "y", request: { ...roll.request, styleSpent: 1 }, result: { ...roll.result, successes: 1, success: true } };
+  const pushed = { ...roll, result: { ...roll.result, push: { before: roll.result.dice, after: [die(2), die(3)], successes: 0, success: false, condition: "physical", styleGained: 1 } } };
+  const fake = `const f=window.fetch;window.fetch=(u,q)=>{const m=q&&q.method;if(m==='POST'&&/rolls.x.push$/.test(u))return Promise.resolve(new Response(${JSON.stringify(JSON.stringify(pushed))}));if(m==='POST'&&/rolls$/.test(u))return Promise.resolve(new Response(JSON.parse(q.body).styleSpent?${JSON.stringify(JSON.stringify(spent))}:${JSON.stringify(JSON.stringify(roll))}));if(!m&&/rolls$/.test(u))return Promise.resolve(new Response(${JSON.stringify(JSON.stringify({ rolls: [roll] }))}));return f(u,q)};`;
+  const STYLES = `const styles=()=>[0,1,2,3].filter(i=>TSSheet.collect()['st'+i]===true).length;const wounded=()=>TSSheet.collect().bodyc===true;`;
+  const mark = await character(gm, { _v: 1, name: "Mark", body: "D8", melee: "D8", st0: true, st1: true });
+  const marks = await dump("#edit=" + mark.edit, PRE + STYLES + `
+await w(1500);id('ts-dice-style-up').click();o.spend=await roll('melee');o.one=styles();
+await roll('melee');o.before=wounded();document.querySelector('#ts-roll-push-slot .ts-roll-push').click();await w(300);await done();o.push=id('ts-dice-detail').textContent;o.two=styles();o.wounded=wounded();o.reroll=!!id('ts-reroll-ask');await w(2000);
+`, { head: fake });
+  const markNow = (await api("GET", "/api/character", mark.edit)).body.sheet;
+  check("Style spent on a group roll comes off the sheet, and it says so", marks.one === 1 && /1 from Style, now off the sheet/.test(marks.spend), marks);
+  check("a failed push marks the Condition and the Style gained, and both are saved", !marks.before && marks.wounded && marks.two === 2 && /Wounded and 1 Style, now on the sheet/.test(marks.push) && markNow.bodyc === true && markNow.st0 && markNow.st1, { marks, markNow });
+  check("rolling again stays a solo thing", marks.reroll === false, marks);
+  // The Referee pushes someone else's roll from the log, then makes a free roll, while a character is open.
+  const open = await character(gm, { _v: 1, name: "Open", body: "D8", melee: "D8", st0: true, st1: true });
+  const bystander = await dump("#gm=" + gm, PRE + STYLES + `
+await w(1500);document.querySelector('[aria-label="Open Open"]').click();await w(1500);o.start=styles();
+id('ts-roll-log-btn').click();await w(500);document.querySelector('#ts-roll-log .ts-roll-push').click();await w(800);id('ts-roll-log').close();o.log=styles()+' '+wounded();
+id('ts-dice-style-up').click();await roll('melee');o.own=styles();
+id('ts-roll-free-btn').click();await w(200);id('ts-roll-free-a').value='8';id('ts-roll-label').value='Door';id('ts-dice-style-up').click();id('ts-roll-go').click();await w(100);await done();o.free=styles();
+`, { head: fake });
+  check("a Referee's rolls mark only the sheet they were made on", bystander.start === 2 && bystander.log === "2 false" && bystander.own === 1 && bystander.free === 1, bystander);
+
   // Every option under "Next roll", and that options for one roll are used up by it.
   const options = await dump("#edit=" + vex.edit, PRE + `
 await w(1500);
