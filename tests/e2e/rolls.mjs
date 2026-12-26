@@ -64,7 +64,7 @@ o.start=now();up.click();up.click();up.click();o.two=now();o.tall=id('ts-dice').
 box('st0');o.one=now();box('st1');o.none=now();
 for(const k of ['st0','st1','st2','st3'])box(k);for(let i=0;i<5;i++)up.click();o.cap=now();
 for(const k of ['st2','st3'])box(k);id('ts-dice-style-down').click();id('ts-dice-style-down').click();await w(2000);`);
-  check("Style stops at what the character has left, says so, and stays small", /^0 open: Set before/.test(style.start) && /^2 full: That is all/.test(style.two) && style.tall < 140, style);
+  check("Style stops at what the character has left, says so, and stays small", /^0 open: Set before/.test(style.start) && /^2 full: That is all/.test(style.two) && style.tall < 190, style);
   check("unticking Style on the sheet lowers it, down to none to spend", /^1 full/.test(style.one) && /^0 full: This character has no Style/.test(style.none), style);
   check("with more than 3 Style, 3 is still the most", /^3 full: Set before/.test(style.cap), style);
 
@@ -83,6 +83,12 @@ await roll('melee');o.before=wounded();document.querySelector('#ts-roll-push-slo
   const markNow = (await api("GET", "/api/character", mark.edit)).body.sheet;
   check("Style spent on a group roll comes off the sheet, and it says so", marks.one === 1 && /1 from Style, now off the sheet/.test(marks.spend), marks);
   check("a failed push marks the Condition and the Style gained, and both are saved", !marks.before && marks.wounded && marks.two === 2 && /Wounded and 1 Style, now on the sheet/.test(marks.push) && markNow.bodyc === true && markNow.st0 && markNow.st1, { marks, markNow });
+  // Style on a talent: the number set, off the sheet, and Edge for the Referee.
+  const onTalent = await dump("#edit=" + mark.edit, PRE + STYLES + `
+await w(1500);const b=id('ts-dice-talent');o.idle=b.hidden;id('ts-dice-style-up').click();o.one=b.textContent;let said='';window.confirm=t=>{said=t;return false};b.click();await w(300);o.asked=said;o.kept=styles();
+window.confirm=()=>true;id('ts-dice-style-up').click();o.two=b.textContent;b.click();await w(800);o.left=styles();o.said=id('ts-roll-result').textContent;o.hidden=b.hidden;await w(1500);`);
+  const edge = (await api("GET", "/api/table", gm)).body.edge;
+  check("Style is spent on a talent after a question, comes off the sheet and becomes Edge", onTalent.idle && /Spend 1 Style/.test(onTalent.one) && /gains 1 Edge/.test(onTalent.asked) && onTalent.kept === 2 && /Spend 2/.test(onTalent.two) && onTalent.left === 0 && /2 Style spent/.test(onTalent.said) && onTalent.hidden && edge === 2, { onTalent, edge });
   check("rolling again stays a solo thing", marks.reroll === false, marks);
   // The Referee pushes someone else's roll from the log, then makes a free roll, while a character is open.
   const open = await character(gm, { _v: 1, name: "Open", body: "D8", melee: "D8", st0: true, st1: true });

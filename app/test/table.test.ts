@@ -47,6 +47,20 @@ describe("the Referee's table", () => {
     expect(table).toMatchObject({ edge: 0, sessionAt: null, meters: null });
   });
 
+  it("gains the Style a character spends on a talent, and the player is not told the total", async () => {
+    const { gm, join } = await newCampaign(), other = await newCampaign();
+    const vex = await newCharacter(gm, { name: "Vex", st0: true });
+    const spent = await api("POST", "/api/style", vex.edit, { style: 2 });
+    expect([spent.status, await spent.text()]).toEqual([204, ""]);
+    expect((await api("POST", "/api/style", gm, { style: 1, characterId: vex.id })).status).toBe(204);
+    expect((await read(gm)).edge).toBe(3);
+    for (const style of [0, 4, -1, 1.5, "1", undefined]) expect((await api("POST", "/api/style", vex.edit, { style })).status).toBe(400);
+    expect((await api("POST", "/api/style", gm, { style: 1 })).status).toBe(404);
+    expect((await api("POST", "/api/style", other.gm, { style: 1, characterId: vex.id })).status).toBe(404);
+    expect((await api("POST", "/api/style", join, { style: 1 })).status).toBe(403);
+    expect((await read(gm)).edge).toBe(3);
+  });
+
   it("is for the Referee link alone, and only for its own Campaign", async () => {
     const a = await newCampaign(), b = await newCampaign();
     const vex = await newCharacter(a.gm, { name: "Vex" });
