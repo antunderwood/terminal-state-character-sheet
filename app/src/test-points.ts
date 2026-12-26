@@ -48,7 +48,9 @@ export const POINTS: TestPoint[] = [
   { name: "System Edge armed", try: "Edge is 3. Make the scene's Check, and the system spends.", steps: [vex, ["PUT", "/edge", { edge: 3 }], scene("The tenement")] },
   { name: "System about to spend", try: "Roll what the system spends, or draw an encounter.", steps: [vex, ["PUT", "/edge", { edge: 5 }], scene("The tenement"), check] },
   { name: "Last scene of a job", try: "Close the scene and tick Job finished.", steps: playing },
-  { name: "Job finished, debrief next", try: "Do the debrief.", steps: finished },
+  { name: "Job finished, debrief next", try: "The list under After the job: take downtime, debrief, spend AP, find the next job.", steps: [...finished, ["PUT", "/edge", { edge: 2 }]] },
+  { name: "Rested, debrief next", try: "Rest is ticked off and the Edge is empty. Debrief, and the list moves on to AP.", steps: [...finished, ["PUT", "/edge", { edge: 2 }], ["POST", "/scenes", { title: "The bathhouse", downtime: true }], ["POST", "/closes", {}]] },
+  { name: "Back after a break", try: "Your line is at the top. Make the Check, and it goes. Leave another at the bottom.", steps: [vex, scene("The tenement"), ["PUT", "/stop", { text: "On the stairs outside unit 9. Next: find out who is inside." }]] },
   {
     name: "Debriefed, AP to spend",
     try: "Press Spend AP. The sheet holds 15 AP, 3 of them from the debrief.",

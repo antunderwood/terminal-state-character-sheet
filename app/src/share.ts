@@ -34,7 +34,7 @@ export const MAX_BACKUP_CHARS = 5_000_000;
 const MAX_STORY_BYTES = 1_900_000; // D1 takes at most 2 MB in one value
 
 type Sheet = Record<string, unknown>;
-export type Backup = Levels & { terminalStateSolo: 1; name: string; spendDue: boolean; openEventId: string | null; crew: Sheet[]; events: Told[]; notes: Note[]; items: Item[]; aids: Aid[]; removals: (Removal & { id: string })[] };
+export type Backup = Levels & { terminalStateSolo: 1; name: string; spendDue: boolean; openEventId: string | null; stopLine: string; stopSeq: number; crew: Sheet[]; events: Told[]; notes: Note[]; items: Item[]; aids: Aid[]; removals: (Removal & { id: string })[] };
 
 // Every id an event holds of another event or of a character.
 function renameIds(event: Told, to: (id: string) => string): Told {
@@ -56,6 +56,8 @@ export function backupOf(a: Omit<Backup, "terminalStateSolo" | "crew">, crew: { 
     edge: a.edge,
     spendDue: a.spendDue,
     openEventId: a.openEventId && to(a.openEventId),
+    stopLine: a.stopLine,
+    stopSeq: a.stopSeq,
     crew: crew.map((c) => c.sheet),
     events: a.events.map((e) => renameIds(e, to)),
     notes: a.notes.map(({ afterSeq, content }) => ({ afterSeq, content })),
@@ -73,7 +75,7 @@ const every = (list: unknown, max: number, ok: (item: any, i: number) => boolean
 // The backup with new ids for its events and crew, or null for anything that is not one.
 export function readBackup(value: unknown, kinds: readonly string[]): (Backup & { crewIds: string[] }) | null {
   if (!isObject(value) || value.terminalStateSolo !== 1) return null;
-  const b = { ...value, removals: value.removals ?? [] } as Backup; // files made before anything could be removed have none
+  const b = { ...value, removals: value.removals ?? [], stopLine: value.stopLine ?? "", stopSeq: value.stopSeq ?? 0 } as Backup; // older files have none of these
   const isNote = (n: any) => isCount(n.afterSeq, b.events.length) && isJournalDoc(n.content);
   const sound =
     isText(b.name, 100, 1) &&
@@ -81,6 +83,8 @@ export function readBackup(value: unknown, kinds: readonly string[]): (Backup & 
     isCount(b.survival, MAX_METER) &&
     isCount(b.edge, 99) &&
     typeof b.spendDue === "boolean" &&
+    isText(b.stopLine, 300) &&
+    isCount(b.stopSeq, b.events.length) &&
     (!b.spendDue || b.edge >= ARMED_AT) &&
     every(b.crew, 20, (sheet) => !sheetProblem(sheet)) &&
     every(b.events, 100_000, (e, i) => e.id === `e${i + 1}` && e.seq === i + 1 && kinds.includes(e.kind) && isObject(e.data) && isCount(e.createdAt, Number.MAX_SAFE_INTEGER)) &&

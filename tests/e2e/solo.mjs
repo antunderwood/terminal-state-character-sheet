@@ -46,21 +46,33 @@ id('close-scene').click();o.canEnd=!!id('ended').offsetParent&&!id('ended').chec
 id('close-scene').click();o.unticked=!id('ended').checked;id('close-done').click();await w(800);o.closed=hint();o.stillOn=!!id('job').querySelector('[data-job="finish"]');
 id('scene-name').value='The street';document.querySelector('#next button.main').click();await w(800);
 id('close-scene').click();id('ended').click();id('close-done').click();await w(1600);o.finished=hint();o.story=cards().slice(-2).map(x=>x.textContent).join(' | ');
-o.debrief=!!id('job').querySelector('[data-job="debrief"]').offsetParent&&id('job').contains(document.activeElement);o.next=!!id('next').offsetParent;
+const after=()=>['rest','debrief','ap','job'].map(k=>id('after-'+k).classList.contains('done')?k:'').filter(Boolean).join();
+o.debrief=!!id('job').querySelector('[data-job="debrief"]').offsetParent;o.next=!!id('next').offsetParent;o.list=!!id('after').offsetParent&&!id('job-next').offsetParent;o.todo=after();o.rests=id('after-rest').textContent;id('after-rest-go').click();o.restGo=id('downtime').checked&&document.activeElement===id('scene-name');id('downtime').click();
 id('scene-name').value='The bathhouse';id('downtime').click();document.querySelector('#next button.main').click();await w(800);o.restFrame=hint();type('A bathhouse');await w(1200);
-id('check').click();await ask(id('question').value,'near-certain',12,9);id('continue').click();o.rest=hint();`, page);
+id('check').click();await ask(id('question').value,'near-certain',12,9);id('continue').click();o.rest=hint();o.away=!id('after').offsetParent;
+id('close-scene').click();id('close-done').click();await w(800);o.rested=after();
+id('after-debrief').querySelector('button').click();const form=id('job-body').querySelector('details');form.open=true;form.querySelector('[data-kind="ap"]').click();id('job-body').querySelector('[data-job="debrief"]').click();await w(50);await settled();await w(300);o.debriefed=after();o.ap=id('after-ap').textContent;o.find=id('after-job').textContent;
+const leave=t=>{id('stop-open').click();id('stop-line').value=t;document.querySelector('#stop button').click()};leave('At the bathhouse. Next: <b>rent</b>.');await w(800);o.stop=id('stopped').offsetParent&&id('stopped').querySelector('span').textContent;`, page);
+  check("the list after a job ticks itself off: rest, debrief, then AP with nothing to spend", fresh.away && fresh.rested === "rest" && fresh.debriefed === "rest,debrief,ap" && /has 1\. 5 AP buys one advance/.test(fresh.ap) && /Find a job/.test(fresh.find), fresh);
   check("a new adventure asks who you are, not what happens next, and shows the setup in place of the scene steps", /^Who are you/.test(fresh.hint) && fresh.setup && fresh.ticks === "", fresh);
   check("on a narrow phone the writing box comes first and the setup starts in the first view", fresh.first && fresh.width <= 320, fresh);
   check("each setup line shows what is settled, and where the meters came from", fresh.crew === "<b>Reyes</b>" && /&character=/.test(fresh.sheet) && /^On offer: /.test(fresh.offer) && fresh.unset === "crew,job" && fresh.set === "crew,job,meters" && /^Surveillance \d, Survival \d, from ./.test(fresh.meters) && /set by hand/.test(fresh.byHand), fresh);
   check("the writing box asks about the job, without the lie", /make of the offer/.test(fresh.offerHint) && /as the client tells it/.test(fresh.takenHint), fresh);
   check("the first scene takes over from the setup and asks for its frame", fresh.gone && /^Where are you, who is present/.test(fresh.scene), fresh);
-  check("closing a scene offers Job finished, and only a tick finishes the job", /^Job finished: .+\. The debrief comes next\.$/.test(fresh.canEnd) && fresh.unticked && fresh.stillOn, fresh);
-  check("ticked, it closes the scene, finishes the job and brings up the debrief", /The scene closes.* \| Job finished: /.test(fresh.story) && fresh.debrief && fresh.next, fresh);
+  check("closing a scene offers Job finished, and only a tick finishes the job", /^Job finished: .+\. Rest and the debrief come next\.$/.test(fresh.canEnd) && fresh.unticked && fresh.stillOn, fresh);
+  check("ticked, it closes the scene, finishes the job and lists what comes after", /The scene closes.* \| Job finished: /.test(fresh.story) && fresh.debrief && fresh.next && fresh.list && fresh.todo === "", fresh);
+  check("Rest says what skipping costs, and its button sets up a downtime scene", /Skip it and the meters stay as they are/.test(fresh.rests) && fresh.restGo, fresh);
   check("between scenes, after a job and in downtime the box asks what fits", /Where are you now, and what is next/.test(fresh.closed) && /How did the job end/.test(fresh.finished) && /^Where are you, who is present/.test(fresh.restFrame) && /What does the quiet look like/.test(fresh.rest), fresh);
   const order = await dump(fresh.hash, PRE + `
 const read=()=>[...document.querySelectorAll('#story .scene.past,#story .scene.wide,#title,#steps,#writer')].filter(x=>x.offsetParent).sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).map(x=>x.id==='title'?x.textContent:x.id==='steps'||x.id==='writer'?x.id:x.querySelector('span').textContent).join(' | ');
 o.shut=read();id('scene-0').parentNode.querySelectorAll('.scene.past')[1].querySelector('button').click();o.open=read();o.read=/The scene closes/.test(id('earlier').textContent);`, page);
   check("earlier scenes come first, in order, then the scene being played, also with an earlier one open", order.shut === "Before the first scene | Scene 1: The unit | Scene 2: The street | Scene 3: The bathhouse // downtime | steps | writer" && order.open === order.shut && order.read, order);
+  const later = await dump(fresh.hash, PRE + `
+await w(1200);o.top=id('stopped').offsetParent&&id('stopped').querySelector('span').textContent;o.above=id('stopped').getBoundingClientRect().top<id('title').getBoundingClientRect().top;
+id('scene-name').value='The market';document.querySelector('#next button.main').click();await w(900);o.passed=id('stopped').hidden;o.gone=id('after').hidden;
+id('close-scene').click();id('close-done').click();await w(800);o.still=id('after').hidden&&!!id('job-next').offsetParent;`, page);
+  check("a line left when stopping is at the top on return, and goes once the story moves on", fresh.stop === "At the bathhouse. Next: <b>rent</b>." && later.top === fresh.stop && later.above && later.passed, { fresh, later });
+  check("the list goes once an ordinary scene starts, and the job button is back", later.gone && later.still, later);
 
   // The player's own job, from the start of an adventure to its debrief, then one with only its ask and the player's own die.
   const ownJob = await dump("", PRE + `
