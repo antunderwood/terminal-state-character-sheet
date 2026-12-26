@@ -64,7 +64,7 @@ const rolls = (who: number, label: string, attribute: string, more: object = {})
 export const GROUP_POINTS: GroupPoint[] = [
   {
     name: "Three players at the table",
-    try: "The Referee's view in mid-session, with 3 Edge. Then open one of the three from the start page in a second window and roll: the roll, the Style and the Edge show up at the table. Style spent on a talent does too: set the Style under the dice, and a button for it appears. Press End session for the debrief: Vex has 4 AP, so 1 more buys an advance. Under Encounters and downtime, draw a card for 1 Edge.",
+    try: "The Referee's view in mid-session, with 3 Edge. Then open one of the three from the start page in a second window and roll: the roll, the Style and the Edge show up at the table. Style spent on a talent does too: set the Style under the dice, and a button for it appears. Press Roll for an NPC for dice only you see. Press End session for the debrief: Vex has 4 AP, so 1 more buys an advance. Under Encounters and downtime, draw a card for 1 Edge.",
     steps: [
       player("Vex", 2, { ap: "4" }),
       player("Juno", 4, { co: "Hacker", pr: "Black Hat", hpt0: true, hpt1: true, bodyc: true, rst0: true }),

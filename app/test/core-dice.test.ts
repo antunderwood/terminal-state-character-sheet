@@ -124,6 +124,7 @@ describe("pushing with a weapon", () => {
     const gm = await newCampaign();
     fixed([3, 10], [3, 8], [4, 10], [5, 10]);
     const { entry } = await send(gm, "/api/rolls", { ...shoot, attack: "called" });
+    await api("PATCH", "/api/table", gm, { edge: 2 }); // the Referee pays to push
     fixed([1, 10], [2, 8], [1, 10]);
     const { entry: after } = await send(gm, `/api/rolls/${entry.id}/push`);
     expect(after.result.push?.after.map((d) => d.value)).toEqual([1, 2, 4, 5]);

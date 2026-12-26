@@ -98,7 +98,7 @@ window.confirm=()=>true;id('ts-dice-style-up').click();o.two=b.textContent;b.cli
 await w(1500);document.querySelector('[aria-label="Open Open"]').click();await w(1500);o.start=styles();
 id('ts-roll-log-btn').click();await w(500);document.querySelector('#ts-roll-log .ts-roll-push').click();await w(800);id('ts-roll-log').close();o.log=styles()+' '+wounded();
 id('ts-dice-style-up').click();await roll('melee');o.own=styles();
-id('ts-roll-free-btn').click();await w(200);id('ts-roll-free-a').value='8';id('ts-roll-label').value='Door';id('ts-dice-style-up').click();id('ts-roll-go').click();await w(100);await done();o.free=styles();
+id('ts-roll-free-btn').click();await w(200);id('ts-roll-free-a').value='8';id('ts-roll-label').value='Door';id('ts-roll-go').click();await w(100);await done();o.free=styles();
 `, { head: fake });
   check("a Referee's rolls mark only the sheet they were made on", bystander.start === 2 && bystander.log === "2 false" && bystander.own === 1 && bystander.free === 1, bystander);
 
@@ -176,16 +176,16 @@ document.querySelector('[data-k="vMnvr"]').value='';row('mv').click();await w(20
   const free = await dump("#gm=" + gm, PRE + `
 await w(1500);
 id('ts-roll-free-btn').click();await w(300);
-o.style=!id('ts-dice-style-up').disabled;
+o.style=!id('ts-dice-style-line').offsetHeight;
 id('ts-roll-free-a').value='8';
 id('ts-roll-go').click();await w(300);
 o.needsLabel=id('ts-dice-detail').textContent;
 id('ts-roll-label').value='Security door';
 id('ts-roll-go').click();await w(100);await done();
-o.result=id('ts-dice-detail').textContent;
+o.result=id('ts-dice-detail').textContent;o.again=id('ts-reroll').textContent;
 id('ts-roll-free-close').click();o.closed=id('ts-dice').hidden;
 `);
-  check("a free roll needs a label, then rolls as Referee", /needs a label/.test(free.needsLabel) && /^Security door: D8 = \d+/.test(free.result) && free.closed && free.style && (await log())[0].roller === "Referee", free);
+  check("a roll for an NPC needs a label, spends no Style, rolls as Referee and is hidden", /who or what/.test(free.needsLabel) && /^Security door: D8 = \d+/.test(free.result) && free.closed && free.style && /Only you can see this/.test(free.again) && (await log())[0].roller === "Referee" && (await log())[0].hidden, free);
 
   // Rolls logged before the mishap rule was corrected stored a mishap for any 1.
   const old = await dump("#edit=" + vex.edit, PRE + `

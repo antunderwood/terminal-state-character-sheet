@@ -61,6 +61,41 @@ describe("the Referee's table", () => {
     expect((await read(gm)).edge).toBe(3);
   });
 
+  it("keeps the Referee's hidden roll from the players until it is shown", async () => {
+    const { gm, join } = await newCampaign(), other = await newCampaign();
+    const vex = await newCharacter(gm, { name: "Vex" });
+    const log = async (token: string) => ((await (await api("GET", "/api/rolls", token)).json()) as { rolls: { label: string; npc: boolean; hidden: boolean }[] }).rolls.map((r) => [r.label, r.npc, r.hidden]);
+    const made = (await (await api("POST", "/api/rolls", gm, { label: "Guard", dice: [8, 8], modifier: 0, hidden: true })).json()) as { id: string; npc: boolean; hidden: boolean };
+    expect(made).toMatchObject({ npc: true, hidden: true });
+    await roll(vex.edit);
+    for (const token of [vex.edit, join]) {
+      expect(await log(token)).toEqual([["STEALTH", false, false]]);
+      expect((await api("POST", `/api/rolls/${made.id}/show`, token)).status).toBe(403);
+    }
+    expect(await log(gm)).toEqual([["STEALTH", false, false], ["Guard", true, true]]);
+    expect((await read(gm)).rolls.map((r) => r.label)).toEqual(["STEALTH", "Guard"]);
+    expect((await api("POST", `/api/rolls/${made.id}/show`, other.gm)).status).toBe(404);
+    expect((await api("POST", `/api/rolls/${made.id}/show`, gm)).status).toBe(204);
+    expect(await log(vex.edit)).toEqual([["STEALTH", false, false], ["Guard", true, false]]);
+    expect((await roll(vex.edit, { hidden: true })).status).toBe(400);
+    expect((await roll(gm, { hidden: true, characterId: vex.id })).status).toBe(400);
+  });
+
+  it("charges the Referee 2 Edge to roll again for an NPC, and nothing for a character", async () => {
+    const { gm } = await newCampaign();
+    const vex = await newCharacter(gm, { name: "Vex" });
+    setRandomSource(() => 0.3);
+    const push = async (more: object) => (await api("POST", `/api/rolls/${((await (await roll(gm, more)).json()) as { id: string }).id}/push`, gm)).status;
+    await change(gm, { edge: 1 });
+    expect(await push({})).toBe(409);
+    expect((await read(gm)).edge).toBe(1);
+    await change(gm, { edge: 2 });
+    expect(await push({})).toBe(200);
+    expect((await read(gm)).edge).toBe(1);
+    expect(await push({ characterId: vex.id })).toBe(200);
+    expect((await read(gm)).edge).toBe(1);
+  });
+
   it("is for the Referee link alone, and only for its own Campaign", async () => {
     const a = await newCampaign(), b = await newCampaign();
     const vex = await newCharacter(a.gm, { name: "Vex" });

@@ -186,8 +186,9 @@ _Avoid_: Roll panel
 **Check**:
 A throw of dice from the sheet that is not a skill Roll: armor, Firewall, ammo or credit. It is written to the Roll log and cannot be Pushed. The app says what it means and never changes the sheet.
 
-**Free roll**:
-A Roll the Referee makes with no character: the roller is shown as Referee, the dice are entered by hand and a label is required. Player links cannot make one.
+**NPC roll**:
+A Roll the Referee makes with no character, for an NPC or anything else without a sheet: the roller is shown as Referee, the dice are entered by hand and a label is required. Hidden from the players until the Referee shows it. NPCs have no Style, and a Push costs the Referee 2 Edge.
+_Avoid_: Free roll
 
 **Mishap**:
 A 1 on every base die: on both, or on the only one. It stops a Push. A single 1 beside another base die is not a Mishap.

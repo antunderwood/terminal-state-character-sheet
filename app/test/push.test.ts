@@ -15,6 +15,7 @@ async function api(method: string, path: string, token?: string, body?: object) 
 
 async function newCampaign() {
   const body = (await (await api("POST", "/api/campaigns", undefined, { name: "Neon Rain" })).json()) as { gmLink: string; joinLink: string };
+  await api("PATCH", "/api/table", tokenOf(body.gmLink), { edge: 99 }); // the Referee pays for each push here (core p.257)
   return { gm: tokenOf(body.gmLink), join: tokenOf(body.joinLink) };
 }
 
