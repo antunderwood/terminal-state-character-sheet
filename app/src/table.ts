@@ -3,7 +3,8 @@
 import { STYLE, addAdvancement } from "./crew";
 import { DOWNTIME_EVENTS, SUITS, drawEncounter, type Place } from "./encounters";
 import { MAX_METER } from "./proxie";
-import { random, recentRolls } from "./rolls";
+import { MAX_STYLE_SPEND } from "./roll";
+import { random, recentRolls, type RollCaller } from "./rolls";
 import { DEBRIEF, earned } from "./triggers";
 
 const MAX_BODY_CHARS = 32768;
@@ -133,6 +134,18 @@ export async function handleTable(request: Request, env: Env, campaignId: string
   }
   if (typeof body !== "object" || body === null) return error(400, "Body must be a JSON object");
   return action(env, campaignId, body as Record<string, unknown>);
+}
+
+// POST /api/style: a character's Style spent on what the app does not roll, such as a talent. As with a roll, the page takes it
+// off the sheet (ADR 0016). Body: {style, characterId}, the second for a Referee with a sheet open. The answer says nothing of Edge.
+export async function spendStyle(request: Request, env: Env, caller: RollCaller): Promise<Response> {
+  if (caller.kind === "join" || (caller.kind === "edit" && caller.meters)) return error(403, "This link cannot do that");
+  const body = (await request.json().catch(() => null)) as { style?: unknown; characterId?: unknown } | null;
+  const style = body?.style;
+  if (!Number.isInteger(style) || (style as number) < 1 || (style as number) > MAX_STYLE_SPEND) return error(400, `style must be a whole number from 1 to ${MAX_STYLE_SPEND}`);
+  if (caller.kind === "gm" && !(await listCharacters(env, caller.campaignId)).some((c) => c.id === body?.characterId)) return error(404, "Not found");
+  await addEdge(env, caller.campaignId, style as number).run();
+  return new Response(null, { status: 204 });
 }
 
 // The statement that gives the Referee Edge equal to the Style a player spent (core p.257), run with the roll's own.
