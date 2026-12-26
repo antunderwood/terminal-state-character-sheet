@@ -60,7 +60,7 @@ id('check').click();await ask(id('question').value,'near-certain',12,9);id('cont
   const order = await dump(fresh.hash, PRE + `
 const read=()=>[...document.querySelectorAll('#story .scene.past,#story .scene.wide,#title,#steps,#writer')].filter(x=>x.offsetParent).sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).map(x=>x.id==='title'?x.textContent:x.id==='steps'||x.id==='writer'?x.id:x.querySelector('span').textContent).join(' | ');
 o.shut=read();id('scene-0').parentNode.querySelectorAll('.scene.past')[1].querySelector('button').click();o.open=read();o.read=/The scene closes/.test(id('earlier').textContent);`, page);
-  check("earlier scenes come first, in order, then the scene being played, also with an earlier one open", order.shut === "Before the first scene | Scene 1: The unit | Scene 2: The street | Scene 3: The bathhouse | steps | writer" && order.open === order.shut && order.read, order);
+  check("earlier scenes come first, in order, then the scene being played, also with an earlier one open", order.shut === "Before the first scene | Scene 1: The unit | Scene 2: The street | Scene 3: The bathhouse // downtime | steps | writer" && order.open === order.shut && order.read, order);
 
   // The player's own job, from the start of an adventure to its debrief, then one with only its ask and the player's own die.
   const ownJob = await dump("", PRE + `
@@ -276,14 +276,16 @@ o.strain=!id('lie-now').hidden;id('lie-wait').click();o.waits=id('lie-now').hidd
   // Closing: what happened moves the meters. Then a downtime scene brings one down, and empties the Edge.
   const close = await dump(made.hash, PRE + `
 id('close-scene').click();o.noJob=id('ended-line').hidden;o.oneDrop=id('closing-triggers').textContent.includes('Laying low')&&!id('closing-triggers').firstChild.open;const box=(m,r)=>id('closing-triggers').querySelector('[data-meter="'+m+'"][data-row="'+r+'"]');box('surveillance',2).click();o.sum=id('closing-sum').textContent;id('close-done').click();await w(800);o.closed=newest();o.step=document.querySelector('[aria-current]').textContent;
-document.querySelector('[data-edge="1"]').click();await w(1500);
-id('scene-name').value='The bathhouse';id('downtime').click();document.querySelector('#next button.main').click();await w(800);o.title=newest();o.early=id('quiet').hidden;
+document.querySelector('[data-edge="1"]').click();const scenes=async()=>(await server('GET','')).events.filter(e=>e.kind==='scene').length,had=await scenes();
+id('scene-name').value='The bathhouse';id('downtime').click();const go=document.querySelector('#next button.main');go.click();go.click();await w(1500);o.started=await scenes()-had;o.title=id('title').textContent;o.why=id('check-now').textContent;o.early=id('quiet').hidden;
 own(true);id('check').click();await ask(id('question').value,'even',9);id('continue').click();await w(100);o.offered=!id('quiet').hidden;
 id('quiet-typed').querySelector('input').value=6;id('quiet-go').click();await w(50);await settled();o.quiet=newest();o.once=id('quiet').hidden;if(id('roll').open)id('continue').click();
 id('close-scene').click();box('surveillance',22).click();box('survival',18).click();id('close-done').click();await w(800);o.rest=newest();o.edge=id('edge').textContent;`, page);
   check("closing a scene moves the meters by what happened, and offers no Job finished without a job", close.noJob && close.oneDrop && /Surveillance 0 to 2/.test(close.sum) && /Violence with witnesses or cameras \(\+2\)/.test(close.closed) && close.step === "5 Close", close);
-  check("a downtime scene takes one recovery and empties the Edge after a job", /downtime/.test(close.title) && /Survival 2 to 1/.test(close.rest) && !/Surveillance/.test(close.rest) && close.edge === "0", close);
+  check("a downtime scene takes one recovery and empties the Edge after a job", /: The bathhouse \/\/ downtime$/.test(close.title) && /Survival 2 to 1/.test(close.rest) && !/Surveillance/.test(close.rest) && close.edge === "0", close);
 
+  check("pressing Start twice, with a meter still to save, starts one downtime scene", close.started === 1 && /downtime$/.test(close.title), close);
+  check("the Check says why downtime needs it too", /even rest can go sideways/.test(close.why), close);
   check("a downtime scene offers one event roll after its Check, and tells it in the story", close.early && close.offered && /Bathhouse Break/.test(close.quiet) && /Steam and silence/.test(close.quiet) && close.once, close);
 
   // An Encounter is a real card, from the deck for the place the player picks, and the page remembers the place.

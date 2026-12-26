@@ -192,7 +192,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     <ol id="steps" aria-label="Where you are in this scene"></ol>
     <div id="tools" role="toolbar" aria-label="Formatting"><button type="button" data-format="heading" title="Heading" aria-label="Heading">H</button><button type="button" data-format="bold" title="Bold" aria-label="Bold" style="font-weight:800">B</button><button type="button" data-format="italic" title="Italic" aria-label="Italic" style="font-style:italic">I</button><button type="button" data-format="bullets" title="Bulleted list" aria-label="Bulleted list"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="3" cy="4" r="2.4"/><circle cx="3" cy="14" r="2.4"/><path d="M8 3h10v2H8zM8 13h10v2H8z"/></svg></button><button type="button" data-format="numbers" title="Numbered list" aria-label="Numbered list"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 0h2v8H2V2.4L.6 3V1zM0 10h5v4.2H2V16h3v2H0v-5.2h3V12H0zM8 3h10v2H8zM8 13h10v2H8z"/></svg></button><button type="button" data-format="quote" title="Quote" aria-label="Quote"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 3h7v7l-3 5H2l2-5H1zM10 3h7v7l-3 5h-3l2-5h-3z"/></svg></button><span id="saved" role="status"></span></div>
     <div id="log"></div>
-    <div id="check-now" hidden><p class="plain"><b>Next, the Check:</b> does the scene start the way you expect? It is the one roll every scene needs.</p><button type="button" id="check" class="main">Make the Check</button></div>
+    <div id="check-now" hidden><p class="plain"><b>Next, the Check:</b> <span id="check-why"></span></p><button type="button" id="check" class="main">Make the Check</button></div>
     <form id="quiet" class="stack" style="gap:12px" hidden><p class="plain"><b>What does the quiet look like?</b> Roll a downtime event for some color. It changes no numbers.</p><div class="row"><button class="main" id="quiet-go">Roll a downtime event</button><span id="quiet-typed"></span></div></form>
     <div id="lie-now" hidden><p class="plain"><b id="strains">The job strains.</b> <span id="strains-ask"></span></p><button type="button" id="lie-out" class="main">The lie surfaces</button><button type="button" data-open="scenario" id="secrets-look">Look at your secrets</button><button type="button" id="lie-wait">Not yet</button></div>
     <form id="spend-now" hidden>
@@ -1103,7 +1103,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
   function showScenes() {
     var all = scenes(), now = all[all.length - 1];
     var checked = !!now && state.events.some(function (e) { return e.seq > now.seq && e.data.check; });
-    $("title").textContent = now ? "Scene " + all.length + ": " + now.data.title : state.name;
+    $("title").textContent = now ? sceneName(now) : state.name;
     var shut = !!now && state.events.some(function (e) { return e.kind === "close" && e.seq > now.seq; });
     if (shut) closing = false;
     var at = !now ? 0 : closing || shut ? 4 : state.spendDue ? 2 : checked ? 3 : 1;
@@ -1111,6 +1111,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       return el("li", i + 1 + " " + s, i === at ? { "aria-current": "step" } : i < at ? { "class": "done" } : {});
     }));
     $("check-now").hidden = at !== 1;
+    // Downtime uses the same loop, Check included (p.18, 7.3).
+    $("check-why").textContent = isDowntime() ? "does the downtime scene start the way you expect? Downtime needs this roll too, because even rest can go sideways." : "does the scene start the way you expect? It is the one roll every scene needs.";
     $("spend-now").hidden = !state.spendDue || !!state.openEventId;
     $("quiet").hidden = at !== 3 || !now.data.downtime || !!state.openEventId || state.events.some(function (e) { return e.seq > now.seq && e.kind === "downtime"; });
     $("close-scene").hidden = !now || closing || shut; $("remove-scene").hidden = !now || closing;
@@ -1497,9 +1499,12 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       if (JSON.stringify(now.crew) !== JSON.stringify(state.crew)) { state.crew = now.crew; showCrew(); }
     }).catch(function () { /* the next action will tell */ });
   }
+  var starting = false; // a second press while the meters are still being saved would start the scene twice
   function startScene(title) {
-    if (busy) return;
-    saveMeters().then(function () { return run(api("POST", "/api/solo/scenes", $("downtime").checked ? { title: title, downtime: true } : { title: title })); }).then(function (done) {
+    if (busy || starting) return;
+    starting = true;
+    var scene = $("downtime").checked ? { title: title, downtime: true } : { title: title };
+    saveMeters().then(function () { return run(api("POST", "/api/solo/scenes", scene)); }).finally(function () { starting = false; }).then(function (done) {
       if (!done) { notice($("again").textContent); return; }
       closing = false; $("downtime").checked = false; $("scene-name").value = ""; showScenes();
     });
