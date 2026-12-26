@@ -25,6 +25,7 @@ const MAX_NAME_CHARS = 100;
 const MAX_QUESTION_CHARS = 500;
 const MAX_NOTE_CHARS = 100_000;
 const MAX_ITEM_CHARS = 300;
+const MAX_DOCTRINE_CHARS = 300;
 const MAX_ITEMS = 200;
 const MAX_AID_CHARS = 1000;
 const MAX_AIDS = 50;
@@ -611,14 +612,23 @@ async function closeScene(env: Env, adventure: Adventure, body: Record<string, u
   return record(env, adventure, "close", data, { meters: to, ...(empties && { edge: 0 }) });
 }
 
-// How an enemy fights (p.21): rolled on the table for where the scene is, or one of the printed profiles.
+// How an enemy fights (p.21): rolled on the table for where the scene is, one of the printed profiles, or the player's own three lines (pp.21 and 22).
 async function setDoctrine(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
   const from = String(body.from);
   const printed = Object.hasOwn(PROFILES, from) ? PROFILES[from as keyof typeof PROFILES] : null;
-  if (!printed && !Object.hasOwn(DOCTRINES, from)) return error(400, "from must be a doctrine table or a printed profile");
+  if (!printed && from !== "own" && !Object.hasOwn(DOCTRINES, from)) return error(400, "from must be a doctrine table, a printed profile or own");
   const name = body.name == null || body.name === "" ? "" : readText(body.name, "name", MAX_NAME_CHARS);
   if (name instanceof Response) return name;
   if (printed) return record(env, adventure, "doctrine", { ...printed, name: name || printed.name, from });
+  if (from === "own") {
+    const lines = { prefers: "", breaks: "", never: "" };
+    for (const field of ["prefers", "breaks", "never"] as const) {
+      const line = readText(body[field], field, MAX_DOCTRINE_CHARS);
+      if (line instanceof Response) return line;
+      lines[field] = line.replace(/\s+/g, " ");
+    }
+    return record(env, adventure, "doctrine", { ...lines, name: name || "The opposition", from });
+  }
   const values = rollOrTyped([10], body.typed);
   if (values instanceof Response) return values;
   return record(env, adventure, "doctrine", { ...DOCTRINES[from as DoctrineTable][values[0] - 1], name: name || "The opposition", from, roll: values[0], typed: body.typed != null });

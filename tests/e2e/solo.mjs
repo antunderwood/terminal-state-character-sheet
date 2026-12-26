@@ -57,7 +57,7 @@ id('check').click();await ask(id('question').value,'near-certain',12,9);id('cont
   const ownJob = await dump("", PRE + `
 id('new-name').value='Own job';document.querySelector('#create button').click();await w(1500);const press=x=>id('job').querySelector('[data-job="'+x+'"]').click(),line=()=>id('setup-job').querySelector('p').textContent;
 id('setup-own').click();o.open=id('own-job').open;o.noMeters=id('own-meters-line').hidden;id('own-ask').value='Get the <b>chip</b> back';id('own-client').value='Odalys';id('own-sector').value='15';id('own-sector').dispatchEvent(new Event('change'));o.meters=id('own-meters-line').textContent;id('own-payout').value='Debt cleared';
-id('own-job').querySelector('.main').click();await w(100);await settled();o.shut=!id('own-job').open;o.said=id('said').textContent;o.lie=/D10 = /.test(id('told').textContent);id('continue').click();
+id('own-job').querySelector('.main').click();await w(100);await settled();o.shut=!id('own-job').open;o.said=id('said').textContent;o.lie=/D10 = /.test(id('told').textContent);o.unpaid=/D10 = 4\\D/.test(id('told').textContent);id('continue').click();
 o.card=id('log').querySelector('.card').textContent;o.line=line();o.done=id('setup-job').classList.contains('done')&&id('setup-own').hidden;o.levels=id('surveillance').textContent+id('survival').textContent;o.cast=[...id('cast').querySelectorAll('textarea')].some(t=>t.value==='Client: Odalys');o.noTarget=!/Target/.test(id('job-body').textContent);
 press('finish');await w(800);o.finished=newest();o.pay=id('job-body').textContent;press('debrief');await w(800);
 own(true);press('own');id('own-ask').value='Find my sister';id('own-job').querySelector('.main').click();await w(1000);o.typed=id('job-typed').querySelectorAll('input').length;id('job-typed').querySelector('input').value=5;press('take');await w(50);await settled();o.second=id('told').textContent;id('continue').click();o.key=id('job-key').textContent;own(false);
@@ -68,7 +68,8 @@ g('own-cancel').click();g('setup-own').click();o.keeps=g('own-ask').value===long
 g('own-job').scrollTop=9999;const t=g('own-job').querySelector('.main').getBoundingClientRect();o.reach=t.bottom<=600;`, page);
   check("the player can make up a job where one is rolled, and it gets its lie, meters and client", ownJob.open && ownJob.noMeters && /surveillance 0, survival 2/.test(ownJob.meters) && ownJob.shut && ownJob.said === "The lie" && ownJob.lie && ownJob.levels === "02" && ownJob.cast, ownJob);
   check("it is shown as the player's own, in the player's words", /A job of your own.*Get the <b>chip<\/b> back/.test(ownJob.card) && ownJob.line === "Get the <b>chip</b> back, The Hollows." && ownJob.done && ownJob.noTarget, ownJob);
-  check("it is finished and debriefed as any job", /Job finished: Get the <b>chip<\/b> back, The Hollows/.test(ownJob.finished) && /pay you wrote down/.test(ownJob.pay), ownJob);
+  // The lie is really rolled here, and on a 4 the payment never existed.
+  check("it is finished and debriefed as any job", /Job finished: Get the <b>chip<\/b> back, The Hollows/.test(ownJob.finished) && (ownJob.unpaid ? /payment did not exist/ : /pay you wrote down/).test(ownJob.pay), ownJob);
   check("with their own dice the player types the lie's die, and only the ask is needed", ownJob.typed === 1 && /The job is bait/.test(ownJob.second) && ownJob.key === "Find my sister", ownJob);
   check("the form fits a narrow phone", ownJob.fits, ownJob);
   check("a long job has room, survives closing the form, and the button is still in reach", ownJob.grows && ownJob.keeps && ownJob.longFits && ownJob.reach, ownJob);
@@ -276,7 +277,13 @@ id('close-scene').click();box('surveillance',22).click();box('survival',18).clic
   const foes = await dump(made.hash, PRE + `
 own(true);id('foe').value='Two <i>guards</i>';id('doctrine-from').value='street';id('doctrine-from').dispatchEvent(new Event('change'));id('doctrine-typed').querySelector('input').value=1;id('doctrine-go').click();await w(50);await settled();o.told=id('roll').innerText;id('continue').click();
 id('doctrine-from').value='corpsec';id('doctrine-from').dispatchEvent(new Event('change'));o.noDie=!id('doctrine-typed').querySelector('input');id('doctrine-go').click();await w(800);o.newest=newest();o.panel=id('foes').innerText;const help=[...id('foes').querySelectorAll('.q-tip')].at(-1),word=cards().at(-1).querySelector('.tw');help.click();word.click();o.help=help.parentNode.querySelector('.tt').textContent;o.word=word.textContent+': '+word.parentNode.querySelector('.tt').textContent;word.click();o.shut=!word.parentNode.querySelector('.tt');
-id('scene-name').value='The roof';document.querySelector('#next button.main').click();await w(800);o.next=id('foes').textContent;`, page);
+id('scene-name').value='The roof';document.querySelector('#next button.main').click();await w(800);o.next=id('foes').textContent;
+const choose=v=>{id('doctrine-from').value=v;id('doctrine-from').dispatchEvent(new Event('change'))};
+o.ownHidden=id('own-doctrine').hidden;choose('own');o.ownShown=!id('own-doctrine').hidden&&!id('doctrine-typed').querySelector('input');
+id('foe').value='Gate <i>crew</i>';id('own-prefers').value='talking <b>first</b>';id('own-breaks').value='when one is hurt';id('doctrine-go').click();await w(500);o.unfinished=id('foes').textContent;
+id('own-never').value='leaves the gate';id('doctrine-go').click();await w(800);o.ownPanel=id('foes').innerText;o.ownCard=newest();o.cleared=!id('own-prefers').value&&!id('own-never').value;
+choose('street');o.rollsAgain=id('own-doctrine').hidden&&id('doctrine').checkValidity()===false&&!!id('doctrine-typed').querySelector('input')&&!id('own-doctrine').querySelector(':invalid');choose('own');`, page);
+  check("the player can write a doctrine, all three lines, and it joins the panel and the story", foes.ownHidden && foes.ownShown && foes.unfinished === "" && /Gate <i>crew<\/i>[^]*talking <b>first<\/b>[^]*leaves the gate/.test(foes.ownPanel) && /Doctrine \/\/ Your own/.test(foes.ownCard) && /when one is hurt/.test(foes.ownCard) && foes.cleared && foes.rollsAgain, foes);
   check("doctrine terms and setting words explain themselves on a press", /possible way out/.test(foes.help) && /^datalink: The nano-organic/.test(foes.word) && foes.shut, foes);
   check("an enemy gets a doctrine, rolled or ready made, and the panel keeps it for the scene", /Two <i>guards<\/i>/.test(foes.told) && /loud show of force/.test(foes.told) && foes.noDie && /below street level/.test(foes.newest) && /guards[^]*Corpsec patrol/.test(foes.panel) && foes.next === "", foes);
 
