@@ -61,13 +61,13 @@ _Avoid_: Home, dashboard (that is the Referee's)
 The campaign link that lets a Player create their own character and receive its Edit link. The Referee dashboard always shows it.
 
 **Edit mode**:
-The app's sheet mode in which every field is editable, as the standalone sheet always is. A new character and the builder open in it. The mode is shown and switched by an Edit | Play toggle that the app adds, never printed and absent from the standalone sheet. Saved character data does not record it. It has no roll controls.
+The app's sheet mode in which every field is editable, as the standalone sheet always is. A new character and the builder open in it; the builder's last button, Ready to play, goes to Play mode. The mode is shown and switched by an Edit | Play toggle that the app adds, never printed and absent from the standalone sheet. Saved character data does not record it. It has no roll controls.
 
 **Play mode**:
-The app's sheet mode in which the text, number, select and dice fields are locked (read-only, or disabled for selects, and announced as such) so a stray click cannot change the character. Tick boxes and toggles stay clickable and still autosave: the Health, Resolve and Firewall tracks (Crits/Damage, Trauma/Stress, Glitches/Breach), Style, the four Conditions (Wounded, Fatigued, Confused, Unnerved), Credit checks, Radiation, Dependency / tolerance and Overdose, the Hazards, Wrecked? (drone and vehicle), Broken? and the reliability track (weapons), On the NOR, and the Contacts and Rivals tick boxes. An existing character opens in it (from an Edit link or the GM dashboard). Nothing is remembered between characters; opening the builder or loading a file switches to Edit mode first. Clear sheet, New session and Re-run auto-fill are hidden in Play mode. Each of the four attributes and twelve skills (not Drive), and the armor, Firewall, ammo and credit boxes, is a click target that rolls at once in the Dice panel, by mouse or by Enter or Space; there are no Roll buttons.
+The app's sheet mode in which the text, number, select and dice fields are locked (read-only, or disabled for selects, and announced as such) so a stray click cannot change the character. Tick boxes and toggles stay clickable and still autosave: the Health, Resolve and Firewall tracks (Crits/Damage, Trauma/Stress, Glitches/Breach), Style, the four Conditions (Wounded, Fatigued, Confused, Unnerved), Credit checks, Radiation, Dependency / tolerance and Overdose, the Hazards, Wrecked? (drone and vehicle), Broken? and the reliability track (weapons), On the NOR, and the Contacts and Rivals tick boxes. An existing character opens in it (from an Edit link or the GM dashboard). Nothing is remembered between characters; opening the builder or loading a file switches to Edit mode first. Clear sheet and Recalculate are hidden in Play mode; New session and New scenario are there, and ask first. Each of the four attributes and twelve skills (not Drive), and the armor, Firewall, ammo and credit boxes, is a click target that rolls at once in the Dice panel, by mouse or by Enter or Space; there are no Roll buttons.
 
 **Condensed view**:
-The one-page view of the Character sheet for use in play: identity, attributes and skills, Health, Resolve, Firewall, armor, Style, talents, augments and equipment. Switched by the Full sheet | Condensed toggle and drawn from the full sheet, which holds the data. Health, Resolve and Firewall show what is left, not the maximum, and an attribute with a Condition shows its stepped-down die.
+The one-page view of the Character sheet for use in play: identity, attributes and skills, Health, Resolve, Firewall, armor, Style, talents, augments and equipment. Switched by the Full sheet | Condensed toggle and drawn from the full sheet, which holds the data. On a phone, Play mode opens in it until the player has chosen one. Health, Resolve and Firewall show what is left, not the maximum, and an attribute with a Condition shows its stepped-down die.
 _Avoid_: Compact sheet, summary, second sheet
 
 **Roster**:
@@ -146,11 +146,11 @@ One move up or down the die ladder D6, D8, D10, D12. On a Roll, a Step up raises
 A lasting penalty tied to one attribute (Wounded, Fatigued, Confused, Unnerved). Steps down that attribute's die, not its skills.
 
 **Roll**:
-Rolling the attribute die and the skill die (the base dice) for an action. A 6 or higher is a success, a 10 or higher on a single die is two, and a 1 on every base die is a Mishap. A Step modifier changes the dice first; with no dice left it rolls 2D6 and both must show a success. The app rolls on the Worker and writes the Roll to the Roll log. It never changes the sheet.
+Rolling the attribute die and the skill die (the base dice) for an action. A 6 or higher is a success, a 10 or higher on a single die is two, and a 1 on every base die is a Mishap. A Step modifier changes the dice first; with no dice left it rolls 2D6 and both must show a success. The app rolls on the Worker and writes the Roll to the Roll log. The sheet it was made on then marks the Style spent or gained, and the Condition after a Mishap without gear; the player can change any of them.
 _Avoid_: Check, throw
 
 **Push**:
-Re-rolling every die except accuracy, ammo and datalink dice, once (twice with some talents), after a Roll that had no mishap on the base dice. Not allowed on a passive roll, or for a Fabricant on a skill below D8. All dice count after the Push. Success with no 1s has no ill effect and its surplus successes can buy Style. Failure costs a Condition (physical for BODY and FLEX, mental for TECH and COOL) and gives 1 Style; with gear, a reliability die is rolled and a 1 lowers reliability one Step. A 1 on any of the roller's own dice after the Push, re-rolled or not, is a fumble, or a jam with gear, and on a hack also a Glitch. The app records the outcome on the same Roll log entry and never changes the sheet; the word is the rulebook's (pushing your roll).
+Re-rolling every die except accuracy, ammo and datalink dice, once (twice with some talents), after a Roll that had no mishap on the base dice. Not allowed on a passive roll, or for a Fabricant on a skill below D8. All dice count after the Push. Success with no 1s has no ill effect and its surplus successes can buy Style. Failure costs a Condition (physical for BODY and FLEX, mental for TECH and COOL) and gives 1 Style; with gear, a reliability die is rolled and a 1 lowers reliability one Step. A 1 on any of the roller's own dice after the Push, re-rolled or not, is a fumble, or a jam with gear, and on a hack also a Glitch. The app records the outcome on the same Roll log entry, and the sheet marks the Condition and Style (not reliability); the word is the rulebook's (pushing your roll).
 
 **Pride re-roll**:
 A failed Roll made again with an extra D12, once per session, when the character's Pride fits. No Style, and no Push. If it fails too, the character loses their Pride. The app marks it as used on the sheet; New session clears the mark.
@@ -231,7 +231,7 @@ A session resource, from 0 up to a maximum of 10.
 The combined cost of the chosen lifestyle level, dress code and accommodation. If it exceeds Rep, Cred drops one step per point over.
 
 **Session**:
-One play session. Resets Credit checks and grants some Style.
+One play session. Resets Credit checks and Pride, and puts Style back to its start. Begun by New session on one sheet, or by the Referee's Start session for every character of a Campaign. Never automatic.
 
 **Adventure**:
 A solo game run with PROXIE: a campaign row with both Game Meters and its own log, opened by one secret link. It has a Crew, but no Referee and no Join link.
