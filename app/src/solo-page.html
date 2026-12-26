@@ -87,7 +87,8 @@ button.tw{display:inline;font:inherit;letter-spacing:inherit;color:inherit;backg
 .clash{border:2px solid var(--red);padding:12px 14px;display:flex;flex-direction:column;gap:10px;margin-top:10px;cursor:default}.clash .note{background:var(--grey);padding:10px}
 #next{border:1px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:12px}#spend-now{background:var(--ink);color:#fff;padding:16px;display:flex;flex-direction:column;gap:12px}#spend-now .pick>div{display:flex;gap:3px}#spend-now .pick label{flex:1 1 0;justify-content:center;background:#fff;color:var(--ink);margin:0;min-height:44px}#spend-now .pick label:has(:checked){background:var(--cyan)}#spend-now legend{color:#fff}#spend-now select{width:auto}
 #quiet{background:var(--pale);padding:14px 16px}#quiet[hidden]{display:none}#check-now{background:var(--pale);padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}#check-now p{flex:1 1 260px}
-#setup{border:1px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:12px}#setup ul{list-style:none;margin:0;padding:0}#setup li{border-top:1px solid #ccc;padding:12px 0;display:flex;flex-direction:column;gap:8px}#setup li:last-child{padding-bottom:0}#setup li>b{font-size:14px}#setup li.done>b::after{content:" \2713" / " (done)"}#setup li p{overflow-wrap:anywhere}#setup li p a{color:inherit}#setup .row{gap:6px}#setup button{min-height:40px}
+:is(#setup,#after){border:1px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:12px}:is(#setup,#after) ul{list-style:none;margin:0;padding:0}:is(#setup,#after) li{border-top:1px solid #ccc;padding:12px 0;display:flex;flex-direction:column;gap:8px}:is(#setup,#after) li:last-child{padding-bottom:0}:is(#setup,#after) li>b{font-size:14px}:is(#setup,#after) li.done>b::after{content:" \2713" / " (done)"}:is(#setup,#after) li p{overflow-wrap:anywhere}:is(#setup,#after) li p a{color:inherit}:is(#setup,#after) .row{gap:6px}:is(#setup,#after) button{min-height:40px}#after a.open{min-height:40px}
+#stopped{border-left:4px solid var(--ink);padding:4px 0 4px 14px;display:flex;flex-direction:column;gap:8px}#stopped p{overflow-wrap:anywhere}#stopped .row button{min-height:36px}.in-text{min-height:32px;padding:0 10px;margin:3px 2px}#stop .row{flex-wrap:nowrap}#stop input{flex:1;min-width:0}
 #closing ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0}
 /* Taking things out of the story: the button beside each entry, the question, and the list of what is out */
 .entry{position:relative}.entry>.card,.entry>.move{padding-right:44px}.entry>.take-out{position:absolute;top:0;right:0}.entry>.move+.take-out{top:-9px}.take-out{min-height:40px;min-width:40px;padding:0;border:0;background:none;color:#555;font-size:16px}.take-out:hover{color:var(--red)}
@@ -136,7 +137,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
 #view{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:16px;max-width:1180px;margin:0 auto;align-items:start}#view aside{display:flex;flex-direction:column;gap:14px;position:sticky;top:calc(var(--bar) + 16px);max-height:calc(100vh - var(--bar) - 32px);overflow-y:auto}
 #view #view-story{gap:14px;padding:20px 28px 28px}#view aside ul{margin:0;padding-left:20px;font:400 14px/1.6 var(--mono);letter-spacing:0;overflow-wrap:anywhere}#view .finished{color:#555;text-decoration:line-through}
 @media(max-width:800px){#view{display:flex;flex-direction:column;align-items:stretch;gap:8px}#view #view-story{padding:16px}#view aside{position:static;max-height:none}}
-@media print{#view{display:block}.next,.q-tip,.tt,.reroll{display:none!important}.tw{border-bottom:0!important}header,.side,#left,#tools,#steps,#setup,#next,#check-now,#quiet,#closing,#lie-now,#spend-now,#phone,.gap,#notice,.take-out,.scene-out,.written>div:last-child{display:none!important}.entry>.card,.entry>.move{padding-right:16px}#play{display:block}}
+@media print{#view{display:block}.next,.q-tip,.tt,.reroll{display:none!important}.tw{border-bottom:0!important}header,.side,#left,#tools,#steps,#setup,#after,#stopped,#stop,#stop-open,#next,#check-now,#quiet,#closing,#lie-now,#spend-now,#phone,.gap,#notice,.take-out,.scene-out,.written>div:last-child{display:none!important}.entry>.card,.entry>.move{padding-right:16px}#play{display:block}}
 </style>
 </head>
 <body>
@@ -192,6 +193,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     <button type="button" id="table-close">Back to the story</button>
   </div>
   <section class="panel" id="story" aria-label="Journal">
+    <div id="stopped" role="note" aria-label="Where you stopped" hidden><p class="plain"><b>Where you stopped:</b> <span></span></p><p class="hint">Before you play on, look over your <button type="button" data-open="threads" class="in-text">Threads</button>, <button type="button" data-open="people" class="in-text">Cast</button> and <button type="button" data-open="pressure" class="in-text">meters</button>.</p></div>
     <div id="earlier"></div>
     <h1 id="title"></h1>
     <ol id="steps" aria-label="Where you are in this scene"></ol>
@@ -226,6 +228,15 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
         <li id="setup-meters"><b>Starting meters</b><p class="plain"></p><div class="row"><button type="button" data-open="pressure"></button></div></li>
       </ul>
     </section>
+    <section id="after" aria-labelledby="after-title" hidden>
+      <h2 id="after-title">After the job</h2>
+      <ul>
+        <li id="after-rest"><b>1. Rest</b><p class="plain"></p><div class="row"><button type="button" id="after-rest-go">Take downtime</button></div></li>
+        <li id="after-debrief"><b>2. Debrief</b><p class="plain"></p><div class="row"><button type="button" data-open="job">Debrief</button></div></li>
+        <li id="after-ap"><b>3. Spend AP</b><p class="plain"></p><div class="row"></div></li>
+        <li id="after-job"><b>4. The next job</b><p class="plain"></p><div class="row"><button type="button" data-open="job"></button></div></li>
+      </ul>
+    </section>
     <form id="next" hidden>
       <h2 id="next-title">Frame the next scene</h2>
       <button type="button" id="job-next" data-open="job" style="align-self:flex-start" hidden></button>
@@ -235,6 +246,8 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
       <label class="tick" id="downtime-line"><input type="checkbox" id="downtime">A downtime scene: rest between jobs</label>
       <div class="row"><button class="main">Start the scene</button></div>
     </form>
+    <button type="button" id="stop-open" style="align-self:flex-start">Stopping? Leave yourself a line</button>
+    <form id="stop" class="stack" style="gap:8px" hidden><label class="label" for="stop-line" style="margin:0">Where are you, and what is next?</label><div class="row"><input type="text" id="stop-line" maxlength="300" autocomplete="off" placeholder="Outside the loading dock. Next: find Teo."><button class="main">Keep</button></div><p class="hint" id="stop-hint"></p></form>
   </section>
   <div class="side" id="right">
     <section class="panel oracle fold" id="asking" aria-label="Ask PROXIE"><h2><button type="button" class="fold-by" aria-expanded="false"><span>Ask PROXIE</span><span class="key" id="asking-key"></span></button></h2>
@@ -706,7 +719,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     body.querySelectorAll("button").forEach(function (b) { b.disabled = busy || !!state.openEventId || state.spendDue; });
     // Closing a scene offers it too, while there is a job to finish.
     $("ended-line").hidden = !jobOn();
-    $("ended-line").querySelector("span").textContent = jobOn() ? "Job finished: " + jobName(job.offer) + ". The debrief comes next." : "";
+    $("ended-line").querySelector("span").textContent = jobOn() ? "Job finished: " + jobName(job.offer) + ". Rest and the debrief come next." : "";
     $("lie-out").hidden = !lieHeld();
     $("secrets-look").hidden = holding().length === (lieHeld() ? 1 : 0);
     $("strains").textContent = lieHeld() ? "The job strains." : "The story strains.";
@@ -1205,10 +1218,40 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     $("scenario-key").textContent = tracks.map(function (t) { return t.name + " " + t.at; }).concat(held ? held + (held === 1 ? " secret" : " secrets") : []).join(", ") || "none";
     $("so-far-key").textContent = all.length + (all.length === 1 ? " scene" : " scenes");
     $("settings-key").textContent = $("own").checked ? "your own dice" : "";
-    $("job-next").hidden = !now || !!job && !!job.taken && !job.finished;
+    showAfter();
+    $("job-next").hidden = !$("after").hidden || !now || !!job && !!job.taken && !job.finished;
     $("job-next").textContent = !job ? "Roll or make up a job" : job.finished ? "Debrief the finished job" : "Answer the job offer";
     showLevels();
     $("crew-add").classList.toggle("first", !state.crew.length);
+  }
+  // ---- After a job, until the next one is taken or an ordinary scene starts (pp.18 and 19) ----
+  // Rest comes first, as in the book's example (p.31). Nothing here is required, so each line says what skipping costs.
+  function showAfter() {
+    var end = state.events.filter(function (e) { return e.kind === "finish"; }).pop(), since = end ? state.events.filter(function (e) { return e.seq > end.seq; }) : [];
+    var on = !!end && !jobOn() && !since.some(function (e) { return e.kind === "scene" && !e.data.downtime; });
+    $("after").hidden = !on || $("next").hidden;
+    if ($("after").hidden) return;
+    var has = function (kind) { return since.some(function (e) { return e.kind === kind; }); }, job = state.job;
+    var rested = has("scene") && has("close"), due = !!job && !!job.finished, debriefed = has("debrief"), rich = state.crew.filter(function (c) { return Number(c.ap) >= 5; });
+    function line(id, done, text) { $(id).classList.toggle("done", !!done); $(id).querySelector("p").textContent = text; }
+    line("after-rest", rested, rested ? "Each further downtime scene can bring a meter down again." : "One downtime scene can bring a meter down by one entry" + (state.edge ? ", and empties the System Edge, now " + state.edge : "") + ". Skip it and " + (state.edge ? "both stay" : "the meters stay") + " as they are, and staying on the run is itself a reason for Survival to rise.");
+    $("after-rest-go").textContent = rested ? "Take more downtime" : "Take downtime";
+    line("after-debrief", debriefed, debriefed ? "The AP and Rep are on the sheets." : due ? "Once per job: answer the questions that earn AP and Rep. A new job offer closes the chance." : "Skipped. That job gave no AP or Rep.");
+    $("after-debrief").querySelector(".row").hidden = !due;
+    line("after-ap", debriefed && !rich.length, !state.crew.length ? "Nobody in the crew yet." : state.crew.map(function (c) { return memberName(c) + " has " + (Number(c.ap) || 0); }).join(", ") + ". 5 AP buys one advance, and AP keeps until you spend it.");
+    $("after-ap").querySelector(".row").replaceChildren.apply($("after-ap").querySelector(".row"), rich.map(function (c) { return sheetLink(c, rich.length > 1 ? "Spend AP: " + memberName(c) : "Spend AP", { "class": "open" }); }));
+    $("after-ap").querySelector(".row").hidden = !rich.length;
+    line("after-job", false, job && !due ? "On offer: " + jobName(job.offer) + "." : "PROXIE rolls an offer, or you make up your own. Or play a scene without one: name it below.");
+    $("after-job").querySelector(".row").hidden = due;
+    $("after-job").querySelector("button").textContent = job && !due ? "Answer the job offer" : "Find a job";
+    if (due) $("after-job").querySelector("p").textContent = "Once the debrief is done or skipped.";
+  }
+  // ---- The line left for next time (p.18) ----
+  // At the top when the adventure is opened, until something happens in the story.
+  function showStop() {
+    var text = state.stopSeq === lastSeq() ? state.stopLine : "";
+    $("stopped").hidden = !text; $("stopped").querySelector("span").textContent = text;
+    $("stop-open").textContent = text ? "Change the line for next time" : "Stopping? Leave yourself a line";
   }
   // Brings a panel up from anywhere: on a small screen, over the story.
   function openPanel(id) {
@@ -1271,7 +1314,7 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     $("tracks").replaceChildren.apply($("tracks"), state.aids.filter(function (a) { return a.kind === "track"; }).map(trackRow));
     showFolds();
   }
-  function show() { showMeters(); showEdge(); showCrew(); showJob(); showFoes(); showLog(); lock(); saved(); }
+  function show() { showMeters(); showEdge(); showCrew(); showJob(); showFoes(); showLog(); showStop(); lock(); saved(); }
 
   // ---- Threads and Cast ----
   var allThreads = false;
@@ -1596,12 +1639,27 @@ main{padding:8px 8px 110px}#play{display:flex;flex-direction:column;align-items:
     saveMeters().then(function () { return run(api("POST", "/api/solo/closes", { triggers: pickedTriggers() })); }).then(function (done) {
       if (!done) { notice($("again").textContent); return; }
       closing = false; showScenes(); $("next").scrollIntoView({ block: "nearest" });
-      // The scene first, so the writing box then asks how the job ended. Its debrief is in the panel.
-      if (ended) jobDo("finish", {}).then(function (finished) { if (finished) openPanel("job"); });
+      // The scene first, so the writing box then asks how the job ended. What to do now is listed under it.
+      if (ended) jobDo("finish", {}).then(function (finished) { if (finished) $("after").scrollIntoView({ block: "nearest" }); });
     });
   });
   $("next-cancel").addEventListener("click", function () { closing = false; showScenes(); });
   $("next").addEventListener("submit", function (e) { e.preventDefault(); startScene($("scene-name").value); });
+  $("after-rest-go").addEventListener("click", function () { $("downtime").checked = true; $("scene-name").focus(); });
+  $("stop-open").addEventListener("click", function () {
+    var all = scenes(), now = all[all.length - 1];
+    $("stop-line").value = state.stopSeq === lastSeq() ? state.stopLine : "";
+    $("stop-hint").textContent = now && $("next").hidden ? "It is at the top when you come back. If you can, close the scene first." : "It is at the top when you come back.";
+    $("stop-open").hidden = true; $("stop").hidden = false; $("stop-line").focus();
+  });
+  $("stop").addEventListener("submit", function (e) {
+    e.preventDefault();
+    // Writing and meters first: a move saved after the line would already have the story past it.
+    everythingSaved().then(function () { return api("PUT", "/api/solo/stop", { text: $("stop-line").value }); }).then(function (out) {
+      Object.assign(state, out);
+      $("stop").hidden = true; $("stop-open").hidden = false; showStop(); $("stop-open").focus();
+    }, function (err) { notice(err.message); });
+  });
   $("phone-ask").addEventListener("click", function () { showSheet(true); });
   ["sheet-close", "table-close"].forEach(function (id) { $(id).addEventListener("click", function () { showSheet(false); }); });
   $("phone-table").addEventListener("click", function () { document.body.classList.add("table"); $("left").scrollTop = 0; $("left").querySelector(".fold-by").focus(); });

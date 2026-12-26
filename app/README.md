@@ -117,6 +117,7 @@ JSON over HTTP. Tokens are sent in the `x-link-token` header, never in the URL.
 | `POST /api/sign-in` with an emailed token in `x-link-token` | 200 `{email}` and the session cookie. Works once, within 15 minutes; otherwise 401 |
 | `PUT /api/solo/share` with an adventure token, body `{on}` | 200 `{viewLink}`; makes the view-only link, or keeps the one there is. `on: false` ends it, answers null, and the next one is different. `GET /api/solo` gives it too |
 | `GET /api/solo/view` with a view-only token in `x-link-token` | 200 `{name, surveillance, survival, edge, crew, job, tracks, events, notes, items}`: the story to read, without the job's lie or any secret still held, and without ids or sheets of the crew. The only thing that token opens (ADR 0008) |
+| `PUT /api/solo/stop` with an adventure token, body `{text}` | 200 `{stopLine, stopSeq}`: the line left for next time, up to 300 characters, and the newest event then. Empty takes it away |
 | `GET /api/solo/backup` with an adventure token | 200, the whole adventure as JSON, what is held back and the crew's sheets included |
 | `POST /api/solo/restore` body: a backup | 201 `{name, link}`; a separate copy as a new adventure, for whoever may `POST /api/solo`. 400 for any other file, 413 over 5,000,000 characters |
 | `GET /api/session` | 200 `{available, email, solo, saved: [{id, name, kind: "campaign" or "solo", createdAt}]}`, newest first; `email` is null when signed out. `solo` says whether that address can start solo adventures. `available` is false without a Resend key |
