@@ -64,6 +64,15 @@ const EXPECTED: Record<string, (p: Played) => void | Promise<void>> = {
     expect(story.job.finished).toBeTruthy();
     expect(kinds).not.toContain("debrief");
   },
+  "Rested, debrief next": ({ story, last }) => {
+    expect(last).toMatchObject({ kind: "close", data: { emptied: 2 } });
+    expect(story.job.finished).toBeTruthy();
+    expect(story.edge).toBe(0);
+  },
+  "Back after a break": ({ story, last }) => {
+    expect(story.stopLine).toMatch(/^On the stairs/);
+    expect(story.stopSeq).toBe(last.seq);
+  },
   "Debriefed, AP to spend": async ({ story, headers, last }) => {
     expect(last).toMatchObject({ kind: "debrief", data: { members: [{ name: "Vex", ap: 3, rep: 1 }] } });
     expect((await call("GET", "/api/character", { ...headers, "x-character": story.crew[0].id })).sheet).toMatchObject({ ap: "15", rep: "2" });

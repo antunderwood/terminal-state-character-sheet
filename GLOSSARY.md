@@ -278,6 +278,12 @@ A roll on the core book's table for what a Downtime scene looks like. Colour onl
 **Encounter**:
 A random card from the core book, drawn when the system spends its Edge on one. Four decks, one for each kind of place. Its printed meter changes happen at once.
 
+**After the job**:
+The list between a finished job and the next one: rest, debrief, spend AP, next job. It ticks itself off, any of it can be skipped, and it goes when a job is taken or an ordinary scene starts.
+
+**Stop line**:
+One line the player leaves on where they are and what is next (PROXIE p.18). Shown at the top of the journal until the next event in the story. Never shown to a viewer or put in the Markdown.
+
 **Debrief**:
 The questions asked after a finished Job. Each yes is AP or a change of Rep, added to the character's sheet. It leads to each sheet, where AP buys Advances.
 

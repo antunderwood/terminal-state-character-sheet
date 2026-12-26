@@ -90,6 +90,26 @@ describe("a view-only link", () => {
   });
 });
 
+describe("the line for next time", () => {
+  it("is kept with where the story was, goes into a backup, and is not shown to a viewer", async () => {
+    const { api } = await played();
+    const before = (await api("GET", "")).body;
+    expect(before.stopLine).toBe("");
+    const seq = before.events.at(-1).seq;
+    expect(await api("PUT", "/stop", { text: "  On the roof. Next: the bomb.  " })).toMatchObject({ status: 200, body: { stopLine: "On the roof. Next: the bomb.", stopSeq: seq } });
+    const { viewLink } = (await api("PUT", "/share", { on: true })).body;
+    expect((await view(viewLink)).text).not.toContain("On the roof");
+    const file = (await api("GET", "/backup")).body;
+    const copy = opener((await call("POST", "/api/solo/restore", SIGNED_IN, file)).body.link);
+    expect((await copy("GET", "")).body).toMatchObject({ stopLine: "On the roof. Next: the bomb.", stopSeq: seq });
+    const { stopLine: _, stopSeq: __, ...older } = file;
+    expect((await call("POST", "/api/solo/restore", SIGNED_IN, older)).status).toBe(201);
+    expect((await call("POST", "/api/solo/restore", SIGNED_IN, { ...file, stopSeq: 9999 })).status).toBe(400);
+    expect((await api("PUT", "/stop", { text: "x".repeat(301) })).status).toBe(400);
+    expect((await api("PUT", "/stop", { text: "" })).body.stopLine).toBe("");
+  });
+});
+
 describe("a backup file", () => {
   const restore = (file: object, headers: Record<string, string> = SIGNED_IN) => call("POST", "/api/solo/restore", headers, file);
 

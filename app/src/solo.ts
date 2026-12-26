@@ -34,7 +34,7 @@ const MAX_AIDS = 50;
 const MAX_EDGE = 99;
 const LOG_LIMIT = 2000; // the page shows this many events; Markdown has them all
 
-type Adventure = Meters & { id: string; name: string; openEventId: string | null; seq: number; edge: number; spendDue: number; viewToken: string | null; ask?: Ask }; // ask: the request being answered, if its roll can be made again
+type Adventure = Meters & { id: string; name: string; openEventId: string | null; seq: number; edge: number; spendDue: number; viewToken: string | null; stopLine: string; stopSeq: number; ask?: Ask }; // ask: the request being answered, if its roll can be made again
 const EVENT_KINDS = ["query", "push", "accept", "meters", "keywords", "scene", "edge", "spend", "style", "roll", "job", "decline", "take", "surface", "finish", "doctrine", "close", "debrief", "secret", "track", "table", "downtime"] as const;
 type EventKind = (typeof EVENT_KINDS)[number];
 type Who = { id: string; name: string };
@@ -92,6 +92,13 @@ async function rename(env: Env, adventure: Adventure, body: Record<string, unkno
   return Response.json({ name });
 }
 
+// One line on where the player stopped and what is next (p.18). Empty takes it away.
+async function setStopLine(env: Env, adventure: Adventure, body: Record<string, unknown>): Promise<Response> {
+  if (typeof body.text !== "string" || body.text.trim().length > MAX_ITEM_CHARS) return error(400, `text must be at most ${MAX_ITEM_CHARS} characters`);
+  const row = await env.DB.prepare("UPDATE solo_adventure SET stop_line = ?, stop_seq = seq WHERE campaign_id = ? RETURNING stop_line AS stopLine, stop_seq AS stopSeq").bind(body.text.trim(), adventure.id).first();
+  return Response.json(row);
+}
+
 // A new adventure from a backup file: the same rule for who may, and a separate copy with ids of its own (ADR 0008).
 async function restoreAdventure(request: Request, env: Env): Promise<Response> {
   const email = await sessionEmail(request, env);
@@ -109,8 +116,8 @@ async function restoreAdventure(request: Request, env: Env): Promise<Response> {
   const col = (name: string) => `json_extract(value, '$.${name}')`;
   await env.DB.batch([
     env.DB.prepare("INSERT INTO campaign (id, name, created_at) VALUES (?, ?, ?)").bind(id, b.name, now),
-    env.DB.prepare("INSERT INTO solo_adventure (campaign_id, token_hash, created_at, surveillance, survival, open_event_id, seq, edge, spend_due) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, await hashToken(token), now, b.surveillance, b.survival, b.openEventId, b.events.length, b.edge, Number(b.spendDue)),
+    env.DB.prepare("INSERT INTO solo_adventure (campaign_id, token_hash, created_at, surveillance, survival, open_event_id, seq, edge, spend_due, stop_line, stop_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, await hashToken(token), now, b.surveillance, b.survival, b.openEventId, b.events.length, b.edge, Number(b.spendDue), b.stopLine, b.stopSeq),
     saveStatement(env, id, email),
     ...(await Promise.all(b.crew.map(async (sheet, i) => insertCharacter(env, b.crewIds[i], id, await hashToken(newToken()), sheet)))),
     rows(`INSERT INTO solo_event (id, campaign_id, seq, kind, data, created_at, removed_by) SELECT ${col("id")}, ?1, ${col("seq")}, ${col("kind")}, ${col("data")}, ${col("createdAt")}, ${col("removedBy")}`, b.events),
@@ -124,8 +131,8 @@ async function restoreAdventure(request: Request, env: Env): Promise<Response> {
 
 async function backup(env: Env, adventure: Adventure): Promise<Response> {
   const { results } = await env.DB.prepare("SELECT id, sheet FROM character WHERE campaign_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid").bind(adventure.id).all<{ id: string; sheet: string }>();
-  const { name, surveillance, survival, edge, openEventId } = adventure;
-  const story = { name, surveillance, survival, edge, openEventId, spendDue: adventure.spendDue === 1, aids: await listAids(env, adventure.id), ...(await readStory(env, adventure, -1, true)), removals: await listRemovals(env, adventure.id) };
+  const { name, surveillance, survival, edge, openEventId, stopLine, stopSeq } = adventure;
+  const story = { name, surveillance, survival, edge, openEventId, stopLine, stopSeq, spendDue: adventure.spendDue === 1, aids: await listAids(env, adventure.id), ...(await readStory(env, adventure, -1, true)), removals: await listRemovals(env, adventure.id) };
   return Response.json(backupOf(story, results.map((c) => ({ id: c.id, sheet: JSON.parse(c.sheet) }))));
 }
 
@@ -148,7 +155,7 @@ async function viewAdventure(request: Request, env: Env): Promise<Response> {
 }
 
 const ADVENTURE =
-  "SELECT campaign.id AS id, campaign.name AS name, surveillance, survival, open_event_id AS openEventId, seq, edge, spend_due AS spendDue, view_token AS viewToken " +
+  "SELECT campaign.id AS id, campaign.name AS name, surveillance, survival, open_event_id AS openEventId, seq, edge, spend_due AS spendDue, view_token AS viewToken, stop_line AS stopLine, stop_seq AS stopSeq " +
   "FROM solo_adventure JOIN campaign ON campaign.id = solo_adventure.campaign_id WHERE campaign.deleted_at IS NULL AND ";
 
 async function identify(request: Request, env: Env): Promise<Adventure | Response> {
@@ -927,6 +934,7 @@ async function act(request: Request, env: Env, adventure: Adventure, asked: Ask)
     "POST queries/id/push": (body) => pushQuery(env, adventure, id, body),
     "POST queries/id/accept": () => accept(env, adventure, id),
     "PUT name": (body) => rename(env, adventure, body),
+    "PUT stop": (body) => setStopLine(env, adventure, body),
     "PUT share": (body) => setShared(request, env, adventure, body),
     "PUT meters": (body) => setMeters(env, adventure, body),
     "PUT edge": (body) => setEdge(env, adventure, body),
