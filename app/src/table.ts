@@ -1,10 +1,11 @@
 // The Referee's table: what a group's Referee watches and changes during play (ADR 0017). index.ts has checked that the
 // caller holds the Referee link and passes in its Campaign. Nothing here is ever sent to a Join or Edit link.
-import { STYLE } from "./crew";
+import { STYLE, addAdvancement } from "./crew";
 import { MAX_METER } from "./proxie";
 import { recentRolls } from "./rolls";
+import { DEBRIEF, earned } from "./triggers";
 
-const MAX_BODY_CHARS = 4096;
+const MAX_BODY_CHARS = 32768;
 const MAX_EDGE = 99;
 const SHOWN_ROLLS = 20;
 
@@ -22,12 +23,12 @@ export async function listCharacters(env: Env, campaignId: string) {
       "FROM character WHERE campaign_id = ? AND deleted_at IS NULL ORDER BY created_at, id",
   )
     .bind(campaignId)
-    .all<Record<string, unknown> & Record<"body" | "flex" | "tech" | "cool", number>>();
+    .all<{ id: string; name: string | null } & Record<"body" | "flex" | "tech" | "cool", number>>();
   return results.map(({ body, flex, tech, cool, ...row }) => ({ ...row, conditions: Object.entries({ body, flex, tech, cool }).flatMap(([attribute, on]) => (on ? [attribute] : [])) }));
 }
 
-type State = { edge: number; sessionAt: number | null; metersOn: number; surveillance: number; survival: number };
-const STATE = "table_edge AS edge, session_at AS sessionAt, meters_on AS metersOn, table_surveillance AS surveillance, table_survival AS survival";
+type State = { edge: number; sessionAt: number | null; debriefedAt: number | null; metersOn: number; surveillance: number; survival: number };
+const STATE = "table_edge AS edge, session_at AS sessionAt, debriefed_at AS debriefedAt, meters_on AS metersOn, table_surveillance AS surveillance, table_survival AS survival";
 const shown = ({ metersOn, surveillance, survival, ...rest }: State) => ({ ...rest, meters: metersOn ? { surveillance, survival } : null });
 
 async function show(env: Env, campaignId: string): Promise<Response> {
@@ -38,16 +39,8 @@ async function show(env: Env, campaignId: string): Promise<Response> {
 
 // Body: {meters: true or false} to use the Game Meters or not, or whole numbers to add to edge, surveillance and survival.
 // Changes, not totals, so that Style spent at the same moment is not lost.
-async function change(request: Request, env: Env, campaignId: string): Promise<Response> {
-  const text = await request.text();
-  if (text.length > MAX_BODY_CHARS) return error(413, "Request too large");
-  let body: Record<string, unknown> | null;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    return error(400, "Body must be JSON");
-  }
-  const { meters, edge = 0, surveillance = 0, survival = 0 } = body ?? {};
+async function change(env: Env, campaignId: string, body: Record<string, unknown>): Promise<Response> {
+  const { meters, edge = 0, surveillance = 0, survival = 0 } = body;
   if (meters !== undefined && typeof meters !== "boolean") return error(400, "meters must be true or false");
   if (![edge, surveillance, survival].every((n) => Number.isInteger(n) && Math.abs(n as number) <= MAX_EDGE)) return error(400, "edge, surveillance and survival must be whole numbers to add");
   const state = await env.DB.prepare(
@@ -65,14 +58,51 @@ async function startSession(env: Env, campaignId: string): Promise<Response> {
   return Response.json(shown(state!));
 }
 
+// The end of a session (core p.274). Body: {members: [{id, ap: [rows], rep: [rows]}], last}, the questions each character can
+// answer yes to, and the debriefedAt the page last saw. The AP and Rep go on the sheets, and Edge is lost with the session.
+async function debrief(env: Env, campaignId: string, body: Record<string, unknown>): Promise<Response> {
+  const characters = await listCharacters(env, campaignId);
+  const answers = Array.isArray(body.members) ? (body.members as ({ id?: unknown; ap?: unknown; rep?: unknown } | null)[]) : [];
+  const members = [];
+  for (const answer of answers) {
+    const character = characters.find((c) => c.id === answer?.id);
+    const sums = earned(answer);
+    if (!character || !sums) return error(400, "members must list the questions answered yes, for characters in the Campaign");
+    members.push({ id: character.id, name: character.name, ...sums });
+  }
+  if (!members.length || new Set(members.map((m) => m.id)).size < members.length) return error(400, "members must hold each character once");
+  const last = body.last ?? null;
+  if (last !== null && !Number.isInteger(last)) return error(400, "last must be a time or null");
+  const state = await env.DB.prepare(`UPDATE campaign SET debriefed_at = ?1, table_edge = 0 WHERE id = ?2 AND debriefed_at IS ?3 RETURNING ${STATE}`).bind(Date.now(), campaignId, last).first<State>();
+  if (!state) return error(409, "The debrief was already done on another page");
+  try {
+    await env.DB.batch(members.flatMap((m) => addAdvancement(env, m.id, m.ap, m.rep)));
+  } catch (e) {
+    await env.DB.prepare("UPDATE campaign SET debriefed_at = ? WHERE id = ?").bind(last, campaignId).run(); // nothing was given, so it can be sent again
+    throw e;
+  }
+  return Response.json({ ...shown(state), members });
+}
+
 export const isTablePath = (pathname: string) => pathname === "/api/table" || pathname.startsWith("/api/table/");
 
 export async function handleTable(request: Request, env: Env, campaignId: string, pathname: string): Promise<Response> {
   const route = `${request.method} ${pathname}`;
   if (route === "GET /api/table") return show(env, campaignId);
-  if (route === "PATCH /api/table") return change(request, env, campaignId);
+  if (route === "GET /api/table/debrief") return Response.json(DEBRIEF);
   if (route === "POST /api/table/session") return startSession(env, campaignId);
-  return error(404, "Not found");
+  const action = { "PATCH /api/table": change, "POST /api/table/debrief": debrief }[route];
+  if (!action) return error(404, "Not found");
+  const text = await request.text();
+  if (text.length > MAX_BODY_CHARS) return error(413, "Request too large");
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return error(400, "Body must be JSON");
+  }
+  if (typeof body !== "object" || body === null) return error(400, "Body must be a JSON object");
+  return action(env, campaignId, body as Record<string, unknown>);
 }
 
 // The statement that gives the Referee Edge equal to the Style a player spent (core p.257), run with the roll's own.

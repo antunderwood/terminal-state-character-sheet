@@ -98,6 +98,39 @@ describe("Edge", () => {
   });
 });
 
+describe("the end of a session", () => {
+  const sheetOf = async (edit: string) => ((await (await api("GET", "/api/character", edit)).json()) as { sheet: Record<string, unknown> }).sheet;
+
+  it("puts AP and Rep on every sheet, once, and empties Edge", async () => {
+    const { gm } = await newCampaign();
+    const vex = await newCharacter(gm, { name: "Vex", ap: "2", rep: "3" }), moth = await newCharacter(gm, { name: "Moth", ap: "0", rep: "0" });
+    await change(gm, { edge: 4 });
+    const body = { last: null, members: [{ id: vex.id, ap: [0, 1, 5], rep: [0, 1] }, { id: moth.id, ap: [], rep: [5] }] };
+    const res = await api("POST", "/api/table/debrief", gm, body);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ edge: 0, members: [{ name: "Vex", ap: 3, rep: 2 }, { name: "Moth", ap: 0, rep: -1 }] });
+    expect(await sheetOf(vex.edit)).toMatchObject({ ap: "5", rep: "5" });
+    expect(await sheetOf(moth.edit)).toMatchObject({ ap: "0", rep: "0" });
+    // The same form sent again, from another page that has not seen it done.
+    expect((await api("POST", "/api/table/debrief", gm, body)).status).toBe(409);
+    expect(await sheetOf(vex.edit)).toMatchObject({ ap: "5" });
+    const { debriefedAt } = (await read(gm)) as Table & { debriefedAt: number };
+    expect((await api("POST", "/api/table/debrief", gm, { last: debriefedAt, members: [{ id: vex.id, ap: [0], rep: [] }] })).status).toBe(200);
+    expect(await sheetOf(vex.edit)).toMatchObject({ ap: "6" });
+  });
+
+  it("refuses answers that are not answers, other Campaigns' characters, and players", async () => {
+    const a = await newCampaign(), b = await newCampaign();
+    const vex = await newCharacter(a.gm, { name: "Vex" }), other = await newCharacter(b.gm, { name: "Juno", ap: "1" });
+    const one = { id: vex.id, ap: [0], rep: [] };
+    for (const members of [undefined, [], [null], [one, one], [{ ...one, ap: [7] }], [{ ...one, ap: [0, 0] }], [{ ...one, rep: [-1] }], [one, { ...one, id: other.id }]]) expect((await api("POST", "/api/table/debrief", a.gm, { members })).status).toBe(400);
+    expect((await api("POST", "/api/table/debrief", vex.edit, { members: [one] })).status).toBe(403);
+    expect((await api("GET", "/api/table/debrief", vex.edit)).status).toBe(403);
+    expect(await sheetOf(other.edit)).toMatchObject({ ap: "1" });
+    expect(((await (await api("GET", "/api/table/debrief", a.gm)).json()) as { ap: string[]; rep: object[] }).ap).toHaveLength(7);
+  });
+});
+
 describe("Game Meters in a group", () => {
   it("do nothing until the Referee uses them, then take Steps off characters' rolls from level 3", async () => {
     const { gm } = await newCampaign();

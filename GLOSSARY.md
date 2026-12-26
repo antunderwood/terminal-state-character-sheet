@@ -74,8 +74,11 @@ _Avoid_: Compact sheet, summary, second sheet
 The tab of the Referee's page for running the game: Edge, the Game Meters if used, each character's Health, Resolve, Firewall, Style and Conditions, and Rolls as they are made. Everything else is on the Setup tab. Players never see it.
 _Avoid_: Dashboard (the whole page), party
 
+**End session**:
+The Referee's debrief after a session (core p.274): its questions, answered for each character, put AP and Rep on every sheet. Edge is lost with the session.
+
 **Edge**:
-The Referee's pool of points in a group (core p.257). Every Style a player spends on a Roll adds 1; the Referee adds what is spent on talents and takes off what they spend. Start session sets it to 0.
+The Referee's pool of points in a group (core p.257). Every Style a player spends on a Roll adds 1; the Referee adds what is spent on talents and takes off what they spend. Start session and End session set it to 0.
 _Avoid_: System Edge (PROXIE's, solo only)
 
 **Roster**:

@@ -64,9 +64,9 @@ const rolls = (who: number, label: string, attribute: string, more: object = {})
 export const GROUP_POINTS: GroupPoint[] = [
   {
     name: "Three players at the table",
-    try: "The Referee's view in mid-session, with 3 Edge. Then open one of the three from the start page in a second window and roll: the roll, the Style and the Edge show up at the table.",
+    try: "The Referee's view in mid-session, with 3 Edge. Then open one of the three from the start page in a second window and roll: the roll, the Style and the Edge show up at the table. Press End session for the debrief: Vex has 4 AP, so 1 more buys an advance.",
     steps: [
-      player("Vex", 2),
+      player("Vex", 2, { ap: "4" }),
       player("Juno", 4, { co: "Hacker", pr: "Black Hat", hpt0: true, hpt1: true, bodyc: true, rst0: true }),
       player("Moth", 0, { co: "Tank", pr: "Bodyguard", rst0: true, rst1: true, rst2: true, rst3: true, coolc: true, flexc: true }),
       ["gm", "POST", "/api/table/session"],
